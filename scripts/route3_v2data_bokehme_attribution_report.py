@@ -83,6 +83,8 @@ def collect_rows(output):
         failures.extend(dict(scene=scene,frame=frame,**x) for x in info["skips"])
         ref=reference_labels(unit,frame)
         by_id={c["id"]:c for c in meta["cases"]}
+        corrected=output/"area-frames"/scene/f"f{frame:03d}.json"
+        area=read(corrected) if corrected.is_file() else None
         with np.load(file.with_suffix(".npz")) as a:
             for row in info["rows"]:
                 key=row["case"]
@@ -91,6 +93,15 @@ def collect_rows(output):
                     case=by_id[key]
                     group=REGIONS[row["focus_index"]]
                     images={label:a[f"{key}/{label}"] for label in row["available"]}
+                    if area is not None:
+                        with np.load(corrected.with_suffix(".npz")) as corrected_rgb:
+                            images["edge_a"]=corrected_rgb[key] if key in corrected_rgb else images["F2"]
+                        row["area"]=area["area"]
+                        row["zero"]["edge_a"]=area["zero"]["edge_a"]
+                    elif (output/"area-render.json").is_file():
+                        images.pop("edge_a",None)
+                        row["zero"].pop("edge_a",None)
+                    row["available"]=list(images)
                     metrics={label:{k:region_sse(value,truth,mask) for k,mask in masks.items()}
                              for label,value in images.items()}
                     if any(m["pixels"]!=int(masks[k].sum()) for a in metrics.values() for k,m in a.items()):
@@ -211,6 +222,10 @@ def report(output):
     bright={k:{arm:dict(totals[k,arm]) for arm in EDGE if (k,arm) in totals} for k in ("near","far")}
     archive=read(output/"archived-four.json")
     counts=dict(Counter(arm for r in rows for arm in r["available"]))
+    supported_frames={(r["scene"],r["frame"]):r["area"] for r in rows}
+    area_support={k:int(sum(x.get(k,0) for x in supported_frames.values())) for k in
+        ("pixels","good_gt_mixture_pixels","contour_mixture_pixels","different_ordered_v2_sides")}
+    area_support["nonempty_frames"]=sum(x["pixels"]>0 for x in supported_frames.values())
     result=dict(at=datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds"),
         protocol=dict(development_scenes=15,frames=[1,30,60],stops=[1.4,2.],test=0,
             domain="Three mutually exclusive contour-distance partitions. Gap and hidden-background labels overlap.",
@@ -224,7 +239,8 @@ def report(output):
         ), aperture_ratio_percent=ratio, cards=qual, render=read(output/"render.json"),
         archive=dict(full=archive["full"],target=archive["target"],panels=archive["panels"],failures=archive["failures"]),
         coverage=counts,tables=results,zero_aperture=zeros,bright_edges=bright,edge_panels=edge_panels,
-        skipped_cases=len(failures),
+        skipped_cases=len(failures), area_support=area_support,
+        area_correction=read(output/"area-render.json") if (output/"area-render.json").is_file() else None,
         reuse=dict(f2_from_archive=sum(r["F2_source"].startswith("E-Query") for r in rows),query_cached=counts.get("Query",0)))
     write(output/"cases.json",dict(rows=rows,failures=failures))
     lines=["# BokehMe 同深度归因","","## 怎么读","",
@@ -258,7 +274,11 @@ def report(output):
             for region,metric in both["edge_target"].items():
                 wide=both["edge_full"][region]
                 lines.append(f"| {arm} | {region} | {metric['pixels']:,} | {metric['sse_delta']:+.3f} | {wide['sse_delta']:+.3f} |")
-    lines.extend(["","## 零光圈与同位置亮边","","| 方法 | 计分帧 | 零光圈 dB | 同支持 F2 dB | 差值 dB |",
+    lines.extend(["","## 零光圈与同位置亮边","",
+                  f"(a) 使用与分层颜色配套的轴向亚像素面积标签，{area_support['nonempty_frames']} 帧共 {area_support['pixels']:,} 个混合像素。"
+                  "前后分别选取邻近纯表面的 v2@4k 深度，并要求两者保持前后顺序。"
+                  "初次归因读了只有 0/1 的中心前景标记，原 (a) 零支持结果只保留在原输出中。",
+                  "", "| 方法 | 计分帧 | 零光圈 dB | 同支持 F2 dB | 差值 dB |",
                     "|---|---:|---:|---:|---:|"])
     for arm,v in zeros.items():
         lines.append(f"| {arm} | {v['frames']} | {n(v['current']['psnr'])} | {n(v['reference']['psnr'])} | {v['delta_db']:+.4f} |")

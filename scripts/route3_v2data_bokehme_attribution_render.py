@@ -39,7 +39,7 @@ def nearest_map(depth, mask):
 def area_setup(unit,frame,ref,src,depth,K):
     labels=unit/"labels"
     with np.load(labels/f"f{frame:03d}-pinhole.npz") as a:
-        alpha=a["foreground_alpha"].astype(np.float32)
+        alpha=a["alpha"].astype(np.float32)
         known=a["valid_alpha"]
     with np.load(labels/f"f{frame:03d}-colors.npz") as colors:
         fg=colors["foreground_rgb"].astype(np.float32)
@@ -49,9 +49,16 @@ def area_setup(unit,frame,ref,src,depth,K):
     depth_np=depth.cpu().numpy()
     eligible=ref["valid"] & np.isfinite(depth_np) & (depth_np>0)
     foreground=np.isin(ref["object_id"],ref["foreground"])
-    front=nearest_map(depth_np,eligible&foreground&(alpha>=.999))
-    back=nearest_map(depth_np,eligible&~foreground&(alpha<=.001))
-    mask=eligible & known & (alpha>0) & (alpha<1) & (back>front)
+    pure=eligible&(alpha>=.999)
+    front=nearest_map(depth_np,pure&foreground)
+    back=nearest_map(depth_np,pure&~foreground)
+    neighborhood=np.ones((7,7),np.uint8)
+    contour=(cv2.dilate(foreground.astype(np.uint8),neighborhood)>0) & (cv2.dilate((~foreground).astype(np.uint8),neighborhood)>0)
+    mixed=eligible & known & (alpha>0) & (alpha<1)
+    supported=mixed & contour
+    mask=supported & (back>front)
+    metadata=dict(good_gt_mixture_pixels=int(mixed.sum()),contour_mixture_pixels=int(supported.sum()),
+                  different_ordered_v2_sides=int(mask.sum()))
     raw=alpha[...,None]*fg+(1-alpha[...,None])*bg
     # Give both GT colors the same additive offset from the measured pinhole.
     # Their contrast remains F-B and the exact area sum is the measured RGB.
@@ -60,12 +67,12 @@ def area_setup(unit,frame,ref,src,depth,K):
     mask &= (front_rgb>=0).all(-1)&(front_rgb<=1).all(-1)&(back_rgb>=0).all(-1)&(back_rgb<=1).all(-1)
     split_pixels=int(mask.sum())
     if not split_pixels:
-        return None,dict(pixels=0)
+        return None,dict(pixels=0,**metadata)
     residual=alpha[...,None]*(1-alpha[...,None])*(fg-bg)
     pair=delta_layers(K.new_tensor(residual),K.new_tensor(front),K.new_tensor(back),
                       torch.as_tensor(mask,device=K.device),K)
     err=np.abs(offset[mask]).mean(-1)
-    return pair,dict(pixels=split_pixels,raw_gt_mix_error_p50=float(np.median(err)),raw_gt_mix_error_p95=float(np.quantile(err,.95)))
+    return pair,dict(pixels=split_pixels,**metadata,raw_gt_mix_error_p50=float(np.median(err)),raw_gt_mix_error_p95=float(np.quantile(err,.95)))
 
 
 def replaced_f2(unit,frame,K,focus,rays,peeled,ref):
@@ -267,9 +274,60 @@ def run(output,only):
                peak_allocated_gib=torch.cuda.max_memory_allocated()/2**30,peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30))
 
 
+@torch.inference_mode()
+def area_only(output,only):
+    configure_gpu(8)
+    start=monotonic()
+    q=read(output/"cards/qualification.json")
+    if not q["zero_area"] or not all(a["passed"] for a in q["zero_area"]):
+        raise ValueError("The area-transport pinhole card must pass before development rendering")
+    model,tear,geometry_sha=optics.checkpoint("v2",4000,stitch=True)
+    inputs=EInputs(optics.v3.MODE)
+    units={p.name:p for p in library_unit_paths("dev")}
+    failures=[]
+    for scene,frame,_,meta in packets(BASELINE):
+        if only and f"{scene.split('-')[1]}/{frame}" not in only:
+            continue
+        dest=output/"area-frames"/scene/f"f{frame:03d}"
+        if dest.with_suffix(".json").is_file():
+            continue
+        try:
+            unit=units[scene]
+            x,_=optics.base.sample(("B",scene,optics.base.ovg.TRAIN_FRAMES.index(frame)))
+            K=x["K"][0]
+            rgb=x["rgb"][0].permute(1,2,0)
+            clean,depth,_=optics.build_visible(model,tear,inputs.native(scene,frame),x)
+            src=reference_labels(unit,frame)
+            correction,stats=area_setup(unit,frame,src,rgb,depth,K)
+            pictures={}
+            center=K.new_zeros(1,2)
+            if correction is not None:
+                for case in meta["cases"]:
+                    rays=pupil(K,case["fstop"])
+                    own=case["our_focus"]
+                    fill=f2_for(unit,None,frame,x,own,rays)
+                    pictures[case["id"]]=area_rgb(correction,clean,K,own,rays,fill)
+            f0=f2_for(unit,None,frame,x,1.4,center)
+            origin=gallery.display(raster(clean,K,1.4,center,512,512,f0)[0].cpu().numpy())
+            alternate=area_rgb(correction,clean,K,1.4,center,f0) if correction is not None else origin
+            pinhole=gallery.display(rgb.cpu().numpy())
+            mask=np.ones((512,512),bool)
+            zero=dict(F2=region_sse(origin,pinhole,mask),edge_a=region_sse(alternate,pinhole,mask))
+            arrays(dest.with_suffix(".npz"),**pictures)
+            write(dest.with_suffix(".json"),dict(area=stats,zero=zero))
+            print("ATTRIBUTION_AREA",scene,frame,stats,flush=True)
+        except (ValueError, KeyError, OSError, RuntimeError, FloatingPointError, AssertionError) as error:
+            failures.append(dict(scene=scene,frame=frame,reason=str(error)))
+            print("ATTRIBUTION_AREA_SKIP",scene,frame,str(error),flush=True)
+            torch.cuda.empty_cache()
+    write(output/"area-render.json",dict(geometry_sha256=geometry_sha,failures=failures,
+        peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30,wall_seconds=monotonic()-start))
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,default=OUT)
     parser.add_argument("--only",nargs="*",default=[])
+    parser.add_argument("--area-only",action="store_true")
     args=parser.parse_args()
-    run(args.output,args.only)
+    (area_only if args.area_only else run)(args.output,args.only)
