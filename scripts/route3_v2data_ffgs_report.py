@@ -166,8 +166,17 @@ def text_pair(v):
     return f"{v['median_db']:+.2f} ({v['positive']}/{v['negative']})"
 
 
+def appearance_groups(arms, camera_fix):
+    if not camera_fix:
+        return [("",list(arms))]
+    return [("原样输出",[a for a in arms if not a.endswith(" · anchored")]),
+            ("逐帧颜色优化 1,000 步，非纯前馈",[a for a in arms if a.endswith(" · anchored")])]
+
+
 def write_table(file,result):
-    out=["# 前馈高斯与 Route 3 的光学对比","","## 怎么读","",
+    camera_fix=result.get("camera_qualification")
+    title="# 前馈高斯与 Route 3 的光学对比" + (" · 相机对位修正" if camera_fix else "")
+    out=[title,"","## 怎么读","",
          "每个前馈方法使用发布权重和相同 K64／F2 渲染。P 从各方法自己的渲染深度在共享主体区域取中位数。"
          "G 使用真值主体距离。native 为方法尺度，GT 依同一批有效像素深度中位数之比做逐帧全局缩放。"
          "as-is 保留原颜色，anchored 用输入 RGB 对高斯颜色逐帧优化 1,000 步。末两列的比较项顺序均为近焦／远焦／边界／全图。",
@@ -176,6 +185,22 @@ def write_table(file,result):
          "前馈方法零光圈按目标帧计，Route 3 归档沿用 P 对焦案例计数。横线表示该项暂无同口径产物。"
          "Route 3 行复用四臂和 E0 第四版归档，归档只有 f/1.4 的目标区及零光圈可直接并列。",
          ""]
+    if camera_fix:
+        out.extend(["AnySplat、Flash3D 和 InfiniSplat v2 自估位姿档使用各自预测的目标相机，内参换算到 512×512。"
+                    "F2 保持原目标像素网格，G 对焦与评分掩码沿用真值，P 从各方法深度求取。"
+                    "GT 尺度时，高斯位置、尺度和相机平移同比缩放。SHARP、给定位姿的 InfiniSplat 和 Route 3 各行来自原归档。",
+                    "", "## 零光圈资格检查", "",
+                    "| 方法 | 场景 | 修正前 dB | 修正后 dB |", "|---|---|---:|---:|"])
+        for row in camera_fix["cases"]:
+            out.append(f"| {row['method']} | {row['scene'].split('-')[1]} | {show(row['before']['psnr'])} | {show(row['after']['psnr'])} |")
+        out.append("")
+        for panel in camera_fix["panels"]:
+            out.append(f"- 全云、无 F2 的输入对照 [{Path(panel).stem}]({panel})")
+        flash_archive=camera_fix.get("original_development_zero",{}).get("Flash3D",{})
+        if flash_archive:
+            value=show(flash_archive["visible"]["psnr"])
+            out.extend(["",f"Flash3D 原记录的 {value} dB 属于仅可见层。三张资格图的原相机行已按全云、无 F2 重新计算。"])
+        out.append("")
     alignment=result["diagnostics"].get("anysplat_center_alignment",{})
     if alignment:
         out.extend([f"AnySplat 的 {alignment['collinear_scenes']} 个共线轨迹用相机朝向确定绕轨迹轴的旋转。"
@@ -193,20 +218,26 @@ def write_table(file,result):
     for scope,report in result["summary"].items():
         out.extend([f"## {names[scope]}",""])
         for condition,arms in report["tables"].items():
-            out.extend([f"### f/{condition}","",
-                "| 方法／尺度／颜色 | 近焦 | 远焦 | 边界 2 px | 全图 | 对 v2@4k | 对 SHARP 锚定 |",
-                "|---|---|---|---|---|---|---|"])
-            for arm,metrics in arms.items():
-                vals=[f"{show(metrics[k]['psnr'])}／{show(metrics[k]['patch_lpips'],3)}" for k in REGIONS]
-                comparisons=["／".join(text_pair(metrics[k]["paired"][b]) for k in REGIONS) for b in PAIRS]
-                out.append("| "+" | ".join([arm,*vals,*comparisons])+" |")
+            for title_suffix,group in appearance_groups(arms,camera_fix):
+                heading=f"### f/{condition}"+(f" · {title_suffix}" if title_suffix else "")
+                out.extend([heading,"",
+                    "| 方法／尺度／颜色 | 近焦 | 远焦 | 边界 2 px | 全图 | 对 v2@4k | 对 SHARP 锚定 |",
+                    "|---|---|---|---|---|---|---|"])
+                for arm in group:
+                    metrics=arms[arm]
+                    vals=[f"{show(metrics[k]['psnr'])}／{show(metrics[k]['patch_lpips'],3)}" for k in REGIONS]
+                    comparisons=["／".join(text_pair(metrics[k]["paired"][b]) for k in REGIONS) for b in PAIRS]
+                    out.append("| "+" | ".join([arm,*vals,*comparisons])+" |")
+                out.append("")
+        for title_suffix,arms in appearance_groups(report["zero"],camera_fix):
+            heading="### 零光圈"+(f" · {title_suffix}" if title_suffix else "")
+            out.extend([heading,"","| 方法／尺度／颜色 | 仅可见层 PSNR（数目） | 全云无 F2 PSNR（数目） | 完整 PSNR（数目） |",
+                        "|---|---|---|---|"])
+            for arm in arms:
+                group=report["zero"][arm]
+                values=[f"{show(group[k]['psnr'])} ({group[k]['cases']})" for k in ("visible","native_unfilled","combined")]
+                out.append("| "+" | ".join((arm,*values))+" |")
             out.append("")
-        out.extend(["### 零光圈","","| 方法／尺度／颜色 | 仅可见层 PSNR（数目） | 全云无 F2 PSNR（数目） | 完整 PSNR（数目） |",
-                    "|---|---|---|---|"])
-        for arm,group in report["zero"].items():
-            values=[f"{show(group[k]['psnr'])} ({group[k]['cases']})" for k in ("visible","native_unfilled","combined")]
-            out.append("| "+" | ".join((arm,*values))+" |")
-        out.append("")
     out.extend(["## RTX 5090 耗时与显存","","| 方法 | 输入张数 | 推理次数／输出帧 | 推理中位 s | 推理峰值显存 GiB（分配／预留） | K64 每案例 s | A-color 每帧 s |",
                 "|---|---:|---:|---:|---:|---:|---:|"])
     for method,d in result["resources"].items():
@@ -262,7 +293,7 @@ def data(path):
         return {k:arrays[k].astype(np.float32) for k in arrays.files}
 
 
-def panels(output):
+def panels(output,*,native_camera=False):
     produced=[]
     variants=("as-is","native","P")
     captions=("Cycles 真值","v2@4k＋Query",*METHODS)
@@ -272,6 +303,11 @@ def panels(output):
       "004":"看墙上的细线与方块遮挡边界。自估位姿的 InfiniSplat 在方块周围留下明显误差。",
       "005":"看远焦橙色构件附近的栏杆。SHARP 原色保留了清晰的竖杆，Cycles 与 v2@4k 的杆更虚。",
       "008":"看深色物体下方的小部件与画面的侧墙。AnySplat 的构图发生偏移，Flash3D 的前景在统一目标内参下被放大。"}
+    if native_camera:
+        evidence.update({"003":"看杆位对齐后仍可见的杆宽和网格纹理误差。",
+                         "004":"看方块和细线之间的间隙，以及近远焦下的边缘误差。",
+                         "005":"看远焦橙色构件附近，同框内栏杆的散焦宽度。",
+                         "008":"看深色物体、小部件和墙地交界，比较对位修正后各方法的虚化。"})
     roster=load(output/"inventory.json")
     for scene in (r["name"] for r in roster if r["cohort"]=="development"):
         short=scene.split("-")[1]
@@ -316,7 +352,7 @@ def panels(output):
                     ("仅可见层",[cropped_input,ours[1],*[
                         gallery.rgb_image(p["as-is/native/zero_visible"]).crop(box) if "as-is/native/zero_visible" in p else None
                         for p in predictions.values()]]),
-                    ("全云无 F2（无原生分层）",[cropped_input,None,*[
+                    ("全云无 F2",[cropped_input,None,*[
                         gallery.rgb_image(p["as-is/native/zero_native_unfilled"]).crop(box)
                         if "as-is/native/zero_native_unfilled" in p else None for p in predictions.values()]])]
                 pin_path=output/"panels"/"zero-aperture-dev003.png"
@@ -326,7 +362,7 @@ def panels(output):
     return produced
 
 
-def run(output,register):
+def run(output,register,*,record=None,camera_qualification=None):
     reports=native_methods(output)
     rows=[dict(v,cohort=r["cohort"],method=r["method"],scene=r["scene"],frame=r["frame"])
           for r in reports.values() for v in r["rows"]]
@@ -346,7 +382,7 @@ def run(output,register):
     alignment={r["scene"]:r.get("inference",{}).get("collinear_center_roll_from_camera_rotations")
                for r in reports.values() if r["method"]=="AnySplat"}
     diagnostic={}
-    if alignment:
+    if any(value is not None for value in alignment.values()):
         diagnostic["anysplat_center_alignment"]=dict(collinear_scenes=sum(v is True for v in alignment.values()),
           threshold_second_to_first_singular_value=1e-4,per_scene=alignment)
     camera_check=output/"flash3d-camera-check.json"
@@ -363,13 +399,17 @@ def run(output,register):
         focus=dict(P="median predicted depth on the common nominal subject",G="median GT depth on that subject")),
         summary=summarize(rows),resources=resources(reports),failed_case_rows=len(failures),archived_stage3_A=old_a,
         diagnostics=diagnostic,
-        panels=panels(output),archive_sources=dict(OVG_V0="cd762ed",E_query="3e135e5",E_v4="374ddc5 and 8652906",
+        panels=panels(output,native_camera=camera_qualification is not None),archive_sources=dict(OVG_V0="cd762ed",E_query="3e135e5",E_v4="374ddc5 and 8652906",
         A_color="archived stage 3 A (2026-11-24) remains available in its original record"))
+    if camera_qualification:
+        result["camera_qualification"]=camera_qualification
+        result["evaluation"]["camera_protocol"]="native predicted target poses/intrinsics for the three corrected methods; common original F2, scoring masks, and P/G protocol"
+        result["archive_sources"]["original_baseline"]="142ae84"
     save_json(output/"skips.json",failures)
     save_json(output/"summary.json",result)
     write_table(output/"汇总.md",result)
     if register:
-        save_json(ROOT/"03_实验记录/records/route3-v2data-ffgs-baselines-2026-11-30.json",result)
+        save_json(record or ROOT/"03_实验记录/records/route3-v2data-ffgs-baselines-2026-11-30.json",result)
 
 
 if __name__=="__main__":

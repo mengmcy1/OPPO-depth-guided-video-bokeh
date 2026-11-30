@@ -1,6 +1,7 @@
 """Fixed-view 3D Gaussian baselines with the frozen Route 3 lens evaluation."""
 import argparse
 from dataclasses import replace
+import json
 import os
 from pathlib import Path
 import sys
@@ -29,6 +30,7 @@ OUT = ROOT / "outputs/route3-v2data-ffgs-baselines-2026-11-30"
 FRAMES = (1, 30, 60)
 STOPS = (1.4, 2.)
 METHODS = ("InfiniSplat-v2-provided", "InfiniSplat-v2-da3-pose", "AnySplat", "Flash3D", "SHARP")
+NATIVE_CAMERA_METHODS = ("InfiniSplat-v2-da3-pose", "AnySplat", "Flash3D")
 PANEL_SCENES = {"002": (30,), "003": (1, 30), "004": (30,), "005": (30,), "008": (30,)}
 NATIVE = 512
 
@@ -180,17 +182,50 @@ def anchored(cloud, K, fill, target, path):
 
 
 def load_json(path):
-    import json
     return json.loads(path.read_text())
 
 
-def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_panels=False):
+def case_targets(cases, unit, name, ref, intrinsics, *, cache=None):
+    if cache is not None and cache.is_file():
+        with np.load(cache) as stored:
+            rows=[]
+            for case in cases:
+                key=case["id"]
+                if key+"/subject" not in stored:
+                    continue
+                area="near_in_focus" if case["focus_index"]==0 else "far_recoverable"
+                masks={k:stored[key+"/"+k] for k in ("full_image","boundary_2px",area)}
+                rows.append((case,stored[key+"/subject"],stored[key+"/truth"],masks))
+            return rows,json.loads(stored["skips"].item())
+
+    prepared,failure=[],[]
+    for case in cases:
+        try:
+            subject = near_subject(ref["gt"],ref["valid"],intrinsics,case["focus_m"])
+            truth = optical_target(unit,name,case)
+            masks = score_support(unit,name,case,ref,intrinsics)
+            prepared.append((case,subject,truth,masks))
+        except (ValueError,KeyError,RuntimeError,FloatingPointError,OSError) as error:
+            failure.append(dict(case=case["id"],focus_index=case["focus_index"],fstop=case["fstop"],error=str(error)))
+    if cache is not None:
+        fields={"skips":np.asarray(json.dumps(failure,ensure_ascii=False))}
+        for case,subject,truth,masks in prepared:
+            key=case["id"]
+            fields[key+"/subject"]=subject
+            fields[key+"/truth"]=truth
+            fields.update({key+"/"+k:m for k,m in masks.items()})
+        save_npz(cache,**fields)
+    return prepared,failure
+
+
+def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_panels=False, camera=None):
     cohort, name, frame, unit, entry, cases = job
     rgb, intrinsics = observed_target(unit, name, frame)
-    K = torch.as_tensor(intrinsics, device="cuda", dtype=torch.float32)
-    render_input = {"K": K[None], "rgb": torch.as_tensor(rgb.transpose(2,0,1)[None],device="cuda")}
+    sensor_K = torch.as_tensor(intrinsics, device="cuda", dtype=torch.float32)
+    K = sensor_K if camera is None else sensor_K.new_tensor(camera["K"])
+    render_input = {"K": sensor_K[None], "rgb": torch.as_tensor(rgb.transpose(2,0,1)[None],device="cuda")}
     target = disp(render_input["rgb"][0].permute(1,2,0))
-    ref = reference(unit, name, frame, K)
+    ref = reference(unit, name, frame, sensor_K)
     dest = output / "evaluation" / method / name / f"f{frame:03d}"
     dest.mkdir(parents=True, exist_ok=True)
     center = K.new_zeros((1,2))
@@ -212,18 +247,12 @@ def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_pa
     full = np.ones((NATIVE,NATIVE),bool)
     panels = {}
     rows = []
-    prepared = []
-    for case in cases:
-        if supplement_panels and case["fstop"] != 1.4:
-            continue
-        try:
-            subject = near_subject(ref["gt"],ref["valid"],intrinsics,case["focus_m"])
-            truth = optical_target(unit,name,case)
-            masks = score_support(unit,name,case,ref,intrinsics)
-            offsets = aperture_disk(64,.05/(2*case["fstop"]),device="cuda",dtype=K.dtype)
-            prepared.append((case,subject,truth,masks,offsets))
-        except (ValueError,KeyError,RuntimeError,FloatingPointError,OSError) as error:
-            failure.append(dict(case=case["id"],focus_index=case["focus_index"],fstop=case["fstop"],error=str(error)))
+    case_specs=[case for case in cases if not supplement_panels or case["fstop"]==1.4]
+    cache=output/"optical-support"/name/f"f{frame:03d}.npz" if camera is not None and not supplement_panels else None
+    targets,target_skips=case_targets(case_specs,unit,name,ref,intrinsics,cache=cache)
+    failure.extend(target_skips)
+    prepared=[(case,subject,truth,masks,aperture_disk(64,.05/(2*case["fstop"]),device="cuda",dtype=K.dtype))
+              for case,subject,truth,masks in targets]
     keep_panel = cohort == "development" and frame in PANEL_SCENES.get(name.split("-")[1],())
     if keep_panel:
         panels.update(input=target, ground_depth=ref["gt"].astype(np.float32))
@@ -244,16 +273,17 @@ def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_pa
                 own = np.where(ze_alpha.cpu().numpy()>=.1,depth,0)
                 zero_full = disp(ze_rgb+(1-ze_alpha[...,None])*fill0)
                 zero_front = disp(center_render(cloud_subset(current,current.source_frames==0),K)[0]) if has_front else None
+                zero_unfilled = disp(ze_rgb) if camera is not None or not has_front else None
                 zero = dict(combined=region_sse(zero_full,target,full),
                             visible=region_sse(zero_front,target,full) if has_front else None,
-                            native_unfilled=region_sse(disp(ze_rgb),target,full) if not has_front else None)
+                            native_unfilled=region_sse(zero_unfilled,target,full) if zero_unfilled is not None else None)
                 if keep_panel:
                     panels[f"{appearance}/{geometry}/depth"]=own.astype(np.float16)
                     panels[f"{appearance}/{geometry}/zero_combined"]=zero_full.astype(np.float16)
                     if has_front:
                         panels[f"{appearance}/{geometry}/zero_visible"]=zero_front.astype(np.float16)
-                    else:
-                        panels[f"{appearance}/{geometry}/zero_native_unfilled"]=disp(ze_rgb).astype(np.float16)
+                    if zero_unfilled is not None:
+                        panels[f"{appearance}/{geometry}/zero_native_unfilled"]=zero_unfilled.astype(np.float16)
                 for case,subject,truth,masks,offsets in prepared:
                     for mode,focus in (("P",p2_focus(own,subject)),("G",p2_focus(ref["gt"],subject))):
                         if supplement_panels and mode != "P":
@@ -286,12 +316,19 @@ def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_pa
         save_npz(dest/"panels.npz",**panels)
     if supplement_panels:
         return
+    cameras = None
+    if camera is not None:
+        cameras = {"native":camera, "gt_scaled_c2w":None}
+        if scale is not None:
+            pose=np.array(camera["c2w"],dtype=np.float64)
+            pose[:3,3]*=scale
+            cameras["gt_scaled_c2w"]=pose.tolist()
     save_json(dest/"report.json",dict(cohort=cohort,scene=name,frame=frame,method=method,rows=rows,
-              skips=failure,gt_scale=scale,gt_scale_pixels=int(visible.sum()),inference=timing,anchor=audit))
+              skips=failure,gt_scale=scale,gt_scale_pixels=int(visible.sum()),inference=timing,anchor=audit, cameras=cameras))
 
 
-def evaluate(output, method, selection, *, supplement_panels=False):
-    gpu_setup(dict(training=dict(max_process_gpu_gib=28)))
+def evaluate(output, method, selection, *, supplement_panels=False, native_camera=False):
+    gpu_setup(dict(training=dict(max_process_gpu_gib=12 if native_camera else 28)))
     torch.set_num_threads(2)
     lpips = None if supplement_panels else lpips_model()
     sharp = None
@@ -320,7 +357,8 @@ def evaluate(output, method, selection, *, supplement_panels=False):
                 raise RuntimeError(load_json(directory/"failure.json")["error"])
             else:
                 raise FileNotFoundError("Inference cloud has not been exported")
-            frame_evaluation(output,job,method,cloud,timing,lpips,supplement_panels=supplement_panels)
+            camera=load_json(directory/"camera.json") if native_camera else None
+            frame_evaluation(output,job,method,cloud,timing,lpips,supplement_panels=supplement_panels,camera=camera)
             del cloud
         except (ValueError,KeyError,RuntimeError,FloatingPointError,OSError) as error:
             if supplement_panels:
@@ -396,6 +434,7 @@ if __name__ == "__main__":
     parser.add_argument("stage",choices=("inputs","evaluate","ours-panels"))
     parser.add_argument("--output",type=Path,default=OUT)
     parser.add_argument("--method",choices=METHODS)
+    parser.add_argument("--native-camera",action="store_true")
     parser.add_argument("--only",nargs="*",help="Optional short scene number/frame, e.g. 003/30")
     parser.add_argument("--supplement-panels",action="store_true",help="Render absent panel pixels without rescoring")
     args=parser.parse_args()
@@ -406,4 +445,8 @@ if __name__ == "__main__":
     else:
         if args.method is None:
             parser.error("--method is required for evaluation")
-        evaluate(args.output,args.method,args.only,supplement_panels=args.supplement_panels)
+        if args.native_camera and args.method not in NATIVE_CAMERA_METHODS:
+            parser.error("Native predicted cameras only apply to AnySplat, Flash3D and InfiniSplat-v2-da3-pose")
+        if args.native_camera and not load_json(args.output/"zero-camera-qualification.json")["passed"]:
+            parser.error("Native-camera optical evaluation requires the preflight to pass")
+        evaluate(args.output,args.method,args.only,supplement_panels=args.supplement_panels,native_camera=args.native_camera)

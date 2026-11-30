@@ -108,13 +108,55 @@ def camera_cloud(means, quats, scales, opacities, colors, transform, c2w, layers
     return values
 
 
-def write_cloud(output, method, scene, frame, values, timing):
+def write_cloud(output, method, scene, frame, values, timing, camera=None):
     folder=output/"clouds"/method/scene/f"f{frame:03d}"
     folder.mkdir(parents=True,exist_ok=True)
     pending=folder/"cloud.part"
     torch.save({k:t.detach().cpu() for k,t in values.items()},pending)
     pending.replace(folder/"cloud.pt")
+    if camera is not None:
+        path = folder/"camera.json"
+        staged = path.with_suffix(".part")
+        staged.write_text(json.dumps(camera,ensure_ascii=False,allow_nan=False,indent=2)+"\n")
+        staged.replace(path)
     (folder/"inference.json").write_text(json.dumps(timing,ensure_ascii=False,allow_nan=False,indent=2)+"\n")
+
+
+def camera_record(K, target_c2w, *, source, input_wh, original_wh=(512,512), crop_box=None):
+    """Map the model's pixel camera back to the uncropped target raster."""
+    w,h = input_wh
+    ow,oh = original_wh
+    x0,y0,x1,y1 = crop_box if crop_box is not None else (0,0,ow,oh)
+    scaled = np.array([[(x1-x0)/w,0,x0],[0,(y1-y0)/h,y0],[0,0,1]]) @ K
+    c2w = np.array(target_c2w,copy=True)
+    if not (scaled.shape==(3,3) and np.isfinite(scaled).all() and (np.diag(scaled)[:2]>0).all()
+            and c2w.shape==(4,4) and np.isfinite(c2w).all() and np.allclose(c2w[3],[0,0,0,1],atol=1e-6,rtol=0)
+            and np.allclose(c2w[:3,:3].T @ c2w[:3,:3],np.eye(3),atol=2e-4)
+            and np.linalg.det(c2w[:3,:3])>0):
+        rot=c2w[:3,:3]
+        raise ValueError(f"Invalid native target camera: K shape {scaled.shape}, fx/fy {np.diag(scaled)[:2]}, "
+                         f"c2w shape {c2w.shape}, bottom row {c2w[-1]}, "
+                         f"rotation det {np.linalg.det(rot):.7f}, orthogonality error {np.max(abs(rot.T@rot-np.eye(3))):.7f}")
+    c2w[3]=[0,0,0,1]
+    return dict(K=scaled.tolist(),c2w=c2w.tolist(),source=source,
+                model_image_wh=list(input_wh),target_image_wh=list(original_wh))
+
+
+def selected(args, name):
+    return not args.scene or any(name.startswith(prefix) for prefix in args.scene)
+
+
+def target_frames(args, item, available):
+    return [t["frame"] for t in item["targets"] if t["frame"] in available
+            and (not args.frames or t["frame"] in args.frames)]
+
+
+def complete_export(args, method, scene, frames):
+    def ready(frame):
+        folder = args.output/"clouds"/method/scene/f"f{frame:03d}"
+        return ((folder/"cloud.pt").is_file() and (folder/"inference.json").is_file()
+                and (not args.native_camera or (folder/"camera.json").is_file()))
+    return not args.smoke and all(ready(frame) for frame in frames)
 
 
 def save_failure(output, method, scene, frames, error):
@@ -130,8 +172,7 @@ def infinisplat(args):
     from infinisplat import Pipeline
     net=Pipeline.from_pretrained(str(args.weights),device="cuda:0")
     items=read(args.output/"inventory.json")
-    if args.scene:
-        items=[item for item in items if item["name"].startswith(args.scene)]
+    items=[item for item in items if selected(args,item["name"])]
     modes=args.mode or ("provided","da3-pose")
     for item in items:
         scene=item["name"]
@@ -139,13 +180,14 @@ def infinisplat(args):
         with np.load(folder/"cameras.npz") as orig:
             allframes=orig["frames"]
             view_indices=np.unique(np.rint(np.linspace(0,len(allframes)-1,args.smoke)).astype(int)) if args.smoke else np.arange(len(allframes))
-            frames, poses, k=allframes[view_indices],orig["c2w"][view_indices],orig["K"][view_indices]
+            frames=allframes[view_indices]
+            poses,k=(None,None) if args.native_camera else (orig["c2w"][view_indices],orig["K"][view_indices])
         paths=[folder/f"f{frame:03d}.png" for frame in frames]
         for mode in modes:
             method="InfiniSplat-v2-"+mode
             try:
-                required=[t["frame"] for t in item["targets"] if t["frame"] in frames]
-                if not args.smoke and all((args.output/"clouds"/method/scene/f"f{f:03d}/cloud.pt").is_file() for f in required):
+                required=target_frames(args,item,frames)
+                if complete_export(args,method,scene,required):
                     continue
                 incoming=dict(c2w=poses,intrinsics=k) if mode=="provided" else None
                 result,timing=measure(lambda:net(paths,cameras=incoming,pose_mode=mode,long_side=args.long_side,max_views=13))
@@ -174,7 +216,13 @@ def infinisplat(args):
                         index=int(np.flatnonzero(frames==f)[0])
                         values=camera_cloud(*(cloud[key] for key in ("means","quats","scales","opacities")),
                                               colors,transform,targets[index])
-                        write_cloud(args.output,method,scene,f,values,timing)
+                        camera=None
+                        if args.native_camera:
+                            prep=result["metadata"]["inputs"][index]
+                            camera=camera_record(result["intrinsics"][index].cpu().numpy(),targets[index],
+                                source="InfiniSplat effective DA3 target camera in the native restored gauge",
+                                input_wh=prep["processed_wh"],original_wh=prep["original_wh"],crop_box=prep["crop_box"])
+                        write_cloud(args.output,method,scene,f,values,timing,camera)
                     print("INFINI_EXPORT",scene,mode,timing,flush=True)
                 del result,cloud
             except (RuntimeError,ValueError,KeyError,OSError) as error:
@@ -227,16 +275,19 @@ def anysplat(args):
     net=init_anysplat(args)
     for item in read(args.output/"inventory.json"):
         scene=item["name"]
-        if args.scene and not scene.startswith(args.scene):
+        if not selected(args,scene):
             continue
         dest=args.output/"input"/scene
         with np.load(dest/"cameras.npz") as camera:
-            frames,truth=camera["frames"],camera["c2w"]
+            frames=camera["frames"]
+            truth=None if args.native_camera else camera["c2w"]
         if args.smoke:
             indices=np.unique(np.rint(np.linspace(0,len(frames)-1,args.smoke)).astype(int))
-            frames,truth=frames[indices],truth[indices]
-        required=[t["frame"] for t in item["targets"] if t["frame"] in frames]
-        if not args.smoke and all((args.output/"clouds"/"AnySplat"/scene/f"f{f:03d}/cloud.pt").is_file() for f in required):
+            frames=frames[indices]
+            if truth is not None:
+                truth=truth[indices]
+        required=target_frames(args,item,frames)
+        if complete_export(args,"AnySplat",scene,required):
             continue
         try:
             def infer():
@@ -244,27 +295,38 @@ def anysplat(args):
                 return net.inference((views+1)*.5)
             (cloud,estimated),timing=measure(infer)
             poses=estimated["extrinsic"][0].cpu().numpy().astype(np.float64)
-            transform, roll_resolved=align_estimated_poses(poses,truth)
+            if args.native_camera:
+                transform,targets=identity(),poses
+                intrinsics=estimated["intrinsic"][0].cpu().numpy()
+                timing.update(alignment="Native predicted OpenCV camera, no world alignment",scale=1.)
+            else:
+                transform,roll_resolved=align_estimated_poses(poses,truth)
+                targets=truth
+                timing.update(alignment="Umeyama of estimated 13-view centers to GT; raster from target GT pose",
+                    scale=transform[0],camera_center_rms=transform[3],collinear_center_roll_from_camera_rotations=roll_resolved)
             means,quats,scales=(getattr(cloud,key)[0] for key in ("means","rotations","scales"))
             expected=build_covariance(scales.float(),quats.float())
             if not torch.allclose(expected,cloud.covariances[0].float(),atol=1e-7,rtol=1e-4):
                 raise ValueError("Predicted scales and rotations do not reconstruct the exported world covariance")
             quats=quats[:,[3,0,1,2]]
-            timing.update(input_views=len(frames),input_side=448,gaussians=len(means),scale=transform[0],
-                camera_center_rms=transform[3],alignment="Umeyama of estimated 13-view centers to GT; raster from target GT pose",
-                collinear_center_roll_from_camera_rotations=roll_resolved,
-                color="gsplat SH evaluation at the aligned target center; sRGB to linear")
+            timing.update(input_views=len(frames),input_side=448,gaussians=len(means),
+                color="gsplat SH evaluation at the target center; sRGB to linear")
             if args.smoke:
                 print("ANYSPLAT_SMOKE",scene,timing,flush=True)
             else:
                 for frame in required:
                     index=int(np.flatnonzero(frames==frame)[0])
-                    world_center=truth[index,:3,3]
+                    world_center=targets[index,:3,3]
                     s,r,t,_=transform
                     src_center=(world_center-t)@r/s
                     colors=native_color(means,means.new_tensor(src_center),cloud.harmonics[0].transpose(1,2))
-                    fields=camera_cloud(means,quats,scales,cloud.opacities[0],colors,transform,truth[index])
-                    write_cloud(args.output,"AnySplat",scene,frame,fields,timing)
+                    fields=camera_cloud(means,quats,scales,cloud.opacities[0],colors,transform,targets[index])
+                    camera=None
+                    if args.native_camera:
+                        pixel_K=np.diag([448,448,1]) @ intrinsics[index]
+                        camera=camera_record(pixel_K,targets[index],source="AnySplat predicted normalized intrinsics and c2w",
+                                             input_wh=(448,448))
+                    write_cloud(args.output,"AnySplat",scene,frame,fields,timing,camera)
                 print("ANYSPLAT_EXPORT",scene,timing,flush=True)
             del cloud,estimated
         except (RuntimeError,ValueError,KeyError,OSError) as error:
@@ -347,12 +409,11 @@ def flash3d(args):
     net=init_flash3d(args)
     for item in read(args.output/"inventory.json"):
         scene=item["name"]
-        if args.scene and not scene.startswith(args.scene):
+        if not selected(args,scene):
             continue
-        targets=item["targets"][:1] if args.smoke else item["targets"]
-        for entry in targets:
-            frame=entry["frame"]
-            if not args.smoke and (args.output/"clouds"/"Flash3D"/scene/f"f{frame:03d}/cloud.pt").is_file():
+        frames=target_frames(args,item,{t["frame"] for t in item["targets"]})
+        for frame in (frames[:1] if args.smoke else frames):
+            if complete_export(args,"Flash3D",scene,(frame,)):
                 continue
             try:
                 image=args.output/"input"/scene/f"f{frame:03d}.png"
@@ -378,7 +439,11 @@ def flash3d(args):
                 if args.smoke:
                     print("FLASH3D_SMOKE",scene,frame,timing,flush=True)
                 else:
-                    write_cloud(args.output,"Flash3D",scene,frame,fields,timing)
+                    camera=None
+                    if args.native_camera:
+                        camera=camera_record(raw[("K_src",0)][0].cpu().numpy(),np.eye(4),
+                            source="Flash3D UniDepth camera at the input frame",input_wh=(args.long_side,args.long_side))
+                    write_cloud(args.output,"Flash3D",scene,frame,fields,timing,camera)
                     print("FLASH3D_EXPORT",scene,frame,timing,flush=True)
                 del raw,fields
             except (RuntimeError,ValueError,KeyError,OSError) as error:
@@ -395,7 +460,9 @@ def main():
     parser.add_argument("--source",type=Path,required=True)
     parser.add_argument("--weights",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
-    parser.add_argument("--scene")
+    parser.add_argument("--scene",nargs="+")
+    parser.add_argument("--frames",type=int,nargs="+")
+    parser.add_argument("--native-camera",action="store_true")
     parser.add_argument("--backbone",type=Path)
     parser.add_argument("--nystrom-source",type=Path,help="xFormers release Nystrom module needed by UniDepth v1")
     parser.add_argument("--long-side",type=int)
@@ -406,6 +473,8 @@ def main():
         args.long_side=512 if args.method=="flash3d" else 518
     if args.method=="flash3d" and args.long_side%32:
         parser.error("Flash3D input side must be divisible by 32")
+    if args.native_camera and args.method=="infinisplat" and args.mode!=["da3-pose"]:
+        parser.error("The native predicted InfiniSplat camera applies to --mode da3-pose")
     subprocess.run(["nvidia-smi","--query-gpu=memory.used,memory.total,utilization.gpu","--format=csv"],check=True)
     {"infinisplat":infinisplat,"anysplat":anysplat,"flash3d":flash3d}[args.method](args)
 
