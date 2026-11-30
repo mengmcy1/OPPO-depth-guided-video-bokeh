@@ -130,12 +130,13 @@ def pose_error(output, name):
 
 
 @torch.inference_mode()
-def evaluate_job(net, arm, job, root, data):
+def evaluate_job(net, arm, job, root, data, *, prediction=None, panel=None):
     cohort, name, frame, unit, entry, _ = job
     item, x, K_numpy, ref, valid, masks, cases, skipped = data
     destination = root/"evaluation"/arm/name/f"f{frame:03d}"
-    inputs = adapted(x,item,arm,root)
-    prediction = net(inputs,protect_residual=True,render_heads=False)
+    if prediction is None:
+        inputs = adapted(x,item,arm,root)
+        prediction = net(inputs,protect_residual=True,render_heads=False)
     z = prediction["depth1"][0].cpu().numpy()
     rho_gt = inverse(ref["gt"])
     err = prediction["inverse1"][0].cpu().numpy()-rho_gt
@@ -147,7 +148,7 @@ def evaluate_job(net, arm, job, root, data):
     cloud = fixed_visible_surfels(prediction,optics)
     rows, skips = [],list(skipped)
     panels = {}
-    selected = (unit and frame==30 and name.split("-")[1] in PANEL_SCENES)
+    selected = (unit and frame==30 and name.split("-")[1] in PANEL_SCENES) if panel is None else panel
     if selected:
         panels.update(depth=z,gt=ref["gt"],inverse_error=np.where(valid,abs(err),0.))
     for case, subject, truth, support, area, gt_focus in cases:

@@ -145,7 +145,7 @@ def store_checkpoint(path, net, ema, opt, step, phase, branch, inventory, counts
     pending.rename(path)
 
 
-def train(args, *, inventory=None, phase_steps=TOTAL):
+def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, extra_objective=None):
     base = args.run.resolve()
     base.mkdir(parents=True,exist_ok=True)
     args.output.mkdir(parents=True,exist_ok=True)
@@ -162,7 +162,7 @@ def train(args, *, inventory=None, phase_steps=TOTAL):
     if inventory is None:
         inventory = TrainingData()
     frozen = frozen_inventory(inventory,base)
-    net = model("cuda").train()
+    net = network_factory("cuda").train()
     net.footprint.requires_grad_(False)
     trainable = tuple(p for p in net.parameters() if p.requires_grad)
     rate = ONE_A["learning_rate"] if args.phase=="1a" else ONE_B["learning_rate"]
@@ -218,8 +218,17 @@ def train(args, *, inventory=None, phase_steps=TOTAL):
         item,spec,seed=batch_plan(inventory,args.phase,step,tier,reference)
         generator=torch.Generator(device="cuda").manual_seed(seed)
         opt.zero_grad(set_to_none=True)
-        terms,support,loss_weights=stage_objective(net,inventory,item,args.phase,generator,spec=spec)
+        prepared = None
+        if extra_objective is not None:
+            batch = inventory.load(item, "cuda")
+            prediction = net(batch[0], protect_residual=True, render_heads=args.phase=="1a")
+            prepared = (batch, prediction)
+        terms,support,loss_weights=stage_objective(net,inventory,item,args.phase,generator,spec=spec,prepared=prepared)
         total=sum(loss_weights[name]*value for name,value in terms.items() if name!="same_surface")
+        extra_log = {}
+        if extra_objective is not None:
+            direct, extra_log = extra_objective(prediction, batch, item, step)
+            total = total + direct
         if candidate_weight and "same_surface" in terms:
             total=total+candidate_weight*terms["same_surface"]
         if not torch.isfinite(total):
@@ -244,7 +253,8 @@ def train(args, *, inventory=None, phase_steps=TOTAL):
         receipts.append(hashlib.sha256(json.dumps(identity).encode()).hexdigest())
         row = dict(step=step,tier=tier,total=float(total.detach()),grad_norm=float(gradient),
                    same_surface_unweighted=float(terms["same_surface"].detach()) if "same_surface" in terms else None,
-                   optical=spec is not None, support_same_surface=support.get("same_surface",0))
+                   optical=spec is not None, support_same_surface=support.get("same_surface",0),
+                   **extra_log)
         with (args.output/"steps.jsonl").open("a") as stream:
             stream.write(json.dumps(row)+"\n")
         if step%50==0 or step==args.steps:

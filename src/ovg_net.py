@@ -72,6 +72,8 @@ def protect_inverse_depth(fused, final, priors, confidence):
 
 
 class OVGNet(nn.Module):
+    needs_search_context = False
+
     def __init__(self, encoder, learned_prior_selection=False):
         super().__init__()
         self.encoder = encoder.eval().requires_grad_(False)
@@ -128,6 +130,7 @@ class OVGNet(nn.Module):
         short[:,1]*=h/H
         ray=rays(short,(h,w),rgb.dtype,rgb.device)
         deltas,all_costs=[],[]
+        best_scores = []
         for i in range(b):
             pick=mask[i].nonzero()
             y,x=pick.T
@@ -154,7 +157,15 @@ class OVGNet(nn.Module):
             costs[:,y,x]=cost.T
             correction[y,x]=delta
             deltas.append(correction);all_costs.append(costs)
-        return torch.stack(deltas)[:,None],torch.stack(all_costs),mask
+            if self.needs_search_context:
+                best = features.new_full((h,w), -2.)
+                best[y,x] = torch.where(count>0, cost, -2.).amax(dim=-1)
+                best_scores.append(best)
+        context = (target, other, ray, static, torch.stack(best_scores)) if self.needs_search_context else None
+        return torch.stack(deltas)[:,None],torch.stack(all_costs),mask,context
+
+    def prior_hypothesis(self, local, phi, rgb, confidence, motion, context, inputs):
+        return local, {}
 
     def forward(self, sample, *, protect_residual=False, render_heads=True, return_features=False):
         rgb=sample['rgb']
@@ -183,13 +194,14 @@ class OVGNet(nn.Module):
         else:
             fused,confidence=fusion_depth(priors,conf)
         if sample['neighbors'].shape[1]:
-            delta, cost, mask=self.local_cost(phi,rgb,sample['neighbors'],fused,confidence,motion,
+            delta, cost, mask, context=self.local_cost(phi,rgb,sample['neighbors'],fused,confidence,motion,
                                   sample['K'],sample['neighbor_K'],sample['pose'],sample['neighbor_pose'],
                                   sample['neighbor_depth'],sample['neighbor_conf'])
         else:
             delta=phi.new_zeros(len(phi),1,h,w)
             cost=phi.new_zeros(len(phi),8,h,w)
             mask=motion.new_zeros(len(phi),h,w)
+            context=None
         refined=self.refine(torch.cat([phi,cost,delta],1))
         half=self.half_decoder(torch.cat([resize(refined,half.shape[-2:]),half],1))
         phi=self.full(torch.cat([resize(half,rgb.shape[-2:]),rgb],1))
@@ -197,13 +209,15 @@ class OVGNet(nn.Module):
         conf_out=g[:,5].sigmoid()
         gate=(F.interpolate(mask[:,None].float(),rgb.shape[-2:],mode='nearest')[:,0]>.5)&~motion
         correction=resize(delta,rgb.shape[-2:])[:,0]*gate*conf_out
-        inverse1=((fused+correction).clamp(.005,20)*torch.exp(1.25*g[:,0].tanh())).clamp(.005,20)
+        selected, hypotheses = self.prior_hypothesis(
+            (fused+correction).clamp(.005,20), phi, rgb, confidence, motion, context, sample)
+        inverse1=(selected*torch.exp(1.25*g[:,0].tanh())).clamp(.005,20)
         if protect_residual:
             inverse1 = protect_inverse_depth(fused, inverse1, priors, conf)
         inverse2=inverse1*(.985-.94*g[:,1].sigmoid())
         result=dict(depth1=inverse1.reciprocal(),depth2=inverse2.reciprocal(),inverse1=inverse1,inverse2=inverse2,
                     alpha=self.coverage(phi)[:,0].sigmoid(),confidence=conf_out,
-                    mv_mask=gate,fused_depth=fused.reciprocal())
+                    mv_mask=gate,fused_depth=fused.reciprocal(),**hypotheses)
         if render_heads:
             footprint=self.footprint(phi)
             result.update(normal=F.normalize(torch.cat([g[:,2:4],-F.softplus(g[:,4:5])],1),dim=1),

@@ -1,0 +1,135 @@
+{
+  "at": "2026-11-30T23:05:06+08:00",
+  "stage": "configured",
+  "source_ablation": "27af4af",
+  "official_geometry_sha256": "dfb1d7e52eb67fb756186b252312aee3b136096e3835cbcaf60f5d8250e1c220",
+  "ablation_training_manifest_sha256": "5a28d3347be28e5e1589882e61ae95e7e5f3fb0ea5d54763eacd4e3920581955",
+  "original_inventory_sha256": "b0add0ff164a91ab06e49e2253636643c679d78aa4cf64016b26ba8b7cc29a4e",
+  "seed": 20261118,
+  "ema": 0.999,
+  "training_windows": {
+    "B": 295,
+    "C": 4500,
+    "G": 2195,
+    "R": 397
+  },
+  "optical_reference_pools": {
+    "step-000000.json": {
+      "scenes": 54,
+      "sha256": "efeb4202c4583dd920994168750536756c14eb6095fe2901f79bfcbd92554c59"
+    },
+    "step-005000.json": {
+      "scenes": 56,
+      "sha256": "9c9697b023ac27f4dd791f305bbfb25391fd4e339bead8b6e895a5f7009eb213"
+    },
+    "step-010000.json": {
+      "scenes": 58,
+      "sha256": "150061bb31c2284072b5f00529b0e5bdf80d766b2a8f3c0c5508f9c5d551dc82"
+    },
+    "step-015000.json": {
+      "scenes": 60,
+      "sha256": "19d4735e4c2cf04aa2596c45805476c5cf0df120f76260a3f6c8a46b30ac05ef"
+    },
+    "step-020000.json": {
+      "scenes": 62,
+      "sha256": "2f57309210720c329a8bb8b404390d35e62e2c57deafb937080a8bf43a323ad4"
+    },
+    "step-025000.json": {
+      "scenes": 62,
+      "sha256": "c03cb9900424e79d626a3f038e77b07bd4a61c744dbd884117c023bc7117e5fe"
+    }
+  },
+  "steps": {
+    "A": [
+      30000,
+      30000
+    ],
+    "B": [
+      30000,
+      30000
+    ],
+    "R6b": [
+      5000,
+      5000
+    ]
+  },
+  "mix": {
+    "1a": {
+      "G": 60,
+      "C": 25,
+      "B": 15
+    },
+    "1b": {
+      "C": 40,
+      "B": 35,
+      "G": 15,
+      "R": 10
+    }
+  },
+  "variants": {
+    "A": "DA3 provided; unchanged R5 input interface",
+    "B": "A plus discrete far hypothesis and supervised full-resolution selection",
+    "R6b": "Estimated DA3 poses with validated translation scale, sensor intrinsics"
+  },
+  "far": {
+    "coarse_depth_m": [
+      0.5,
+      20.0
+    ],
+    "coarse_bins": 16,
+    "coarse_neighbor_depth_ratio": 1.2788040393997409,
+    "fine_bins": 8,
+    "fine": "Eight log-uniform hypotheses within half a coarse interval around its winner on each side.",
+    "match": "Original normalized descriptors and mean neighbor correlation. Fine argmax with a softmax straight-through gradient.",
+    "search_resolution": "Quarter resolution on all static pixels. Full-resolution selector uses native decoded features.",
+    "occlusion": {
+      "neighbor_confidence": 0.6,
+      "depth_margin": 1.05,
+      "rejected_count": "Coarse bins visible in at least one neighbor but rejected by all visible neighbors."
+    },
+    "selector": "64 decoder features + 10 depth/evidence channels, 1x1 conv 16, GELU, 1x1 logit, initial logit bias -2.",
+    "train": "Soft mixture of local and far before the existing geometry head and residual protection.",
+    "infer": "Hard s>0.5; defaults to local where no far candidate survives.",
+    "loss": {
+      "weight": 1.0,
+      "definition": "BCE on valid GT pixels and supported far proposals. Compare pre-head inverse-depth absolute errors. Ties choose local. R has no GT selector supervision."
+    },
+    "training_diagnostic": "B samples with rods within the first ten attempts of each 250-step interval.",
+    "residual_protection": "Existing rule and anchoring to the original fused DA3 inverse depth."
+  },
+  "evaluation": {
+    "development": 15,
+    "legacy": 3,
+    "test": 0,
+    "frames": [
+      1,
+      30,
+      60
+    ],
+    "stops": [
+      1.4,
+      2.0
+    ],
+    "focus": [
+      "P",
+      "G"
+    ],
+    "render": "Fixed visible surfels and F2 with 64 pupil rays. No learned hidden layer."
+  },
+  "r6b": {
+    "scale_range": [
+      0.25,
+      4.0
+    ],
+    "track": "Adjacent observed RGB KLT tracks with a forward-backward check",
+    "split": "Alternate adjacent frame pairs for fitting and held-out evaluation",
+    "threshold": ">=0.10 px and >=5% held-out median reprojection improvement, at least 32 tracks on each side",
+    "use_sensor_intrinsics": true,
+    "frozen_schedule": "R5/R6 ablation 10k training inventory and step-000000 reference pool"
+  },
+  "learning_rates": {
+    "phase1a": 0.0002,
+    "phase1b": 0.0001
+  },
+  "same_surface_weight": 20.0
+}
