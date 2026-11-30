@@ -1,0 +1,3107 @@
+{
+  "at": "2026-11-30T23:06:11+08:00",
+  "protocol": {
+    "development_scenes": 15,
+    "test": 0,
+    "frames": [
+      1,
+      30,
+      60
+    ],
+    "stops": [
+      1.4,
+      2.0
+    ],
+    "focus": [
+      "P",
+      "G"
+    ],
+    "sensor_size": 512,
+    "reference": "FFGS camfix Cycles 64 pupil samples and optical-support masks",
+    "relative_focusing": "P1 robust affine disparity fit on common visible GT background; G uses GT subject median",
+    "shared_depth": [
+      "bokehme",
+      "mpib",
+      "drbokeh"
+    ],
+    "shared_front": "v2@4k decoded front",
+    "patch_lpips": "AlexNet, 64×64 fixed grid",
+    "psnr_pool": "SSE/(3*pixels)",
+    "radius_mapping": "Frozen 11-20 per adapter and stored diffusion calibration"
+  },
+  "preparation": {
+    "frames": 45,
+    "geometry_sha256": "f298e4db4c89c2f532cbc13e14620c591899d836b0204e22fbee8bf12f93f434",
+    "failures": []
+  },
+  "coverage": {
+    "bokehdiff-native": 296,
+    "bokehme-native": 296,
+    "bokehme-shared-depth": 348,
+    "deeplens-native": 296,
+    "drbokeh-ideal": 174,
+    "drbokeh-native": 296,
+    "drbokeh-shared-depth": 348,
+    "magicbokeh-native": 296,
+    "mpib-native": 296,
+    "mpib-shared-depth": 348,
+    "v2-4k-query": 348
+  },
+  "tables": {
+    "1.4/P": {
+      "v2-4k-query": {
+        "near_in_focus": {
+          "psnr": 35.86770632453787,
+          "patch_lpips": 0.0416042420344258,
+          "pixels": 1487075,
+          "sse": 1155.2699974730863,
+          "cases": 42,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 14,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "far_recoverable": {
+          "psnr": 27.604060882254856,
+          "patch_lpips": 0.06720305760785673,
+          "pixels": 167431,
+          "sse": 872.0693794977221,
+          "cases": 45,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "boundary_2px": {
+          "psnr": 29.158288381779293,
+          "patch_lpips": 0.03930845274152396,
+          "pixels": 1170597,
+          "sse": 4262.847764337646,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "full_image": {
+          "psnr": 39.162038618787044,
+          "patch_lpips": 0.02925481465626477,
+          "pixels": 22806528,
+          "sse": 8298.059936847036,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        }
+      },
+      "bokehme-native": {
+        "near_in_focus": {
+          "psnr": 23.995679918957475,
+          "patch_lpips": 0.11519797623177983,
+          "pixels": 1010860,
+          "sse": 12084.933767418732,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.07527116721521,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -11.24957319640276
+          }
+        },
+        "far_recoverable": {
+          "psnr": 18.806884548912553,
+          "patch_lpips": 0.16446614387058767,
+          "pixels": 149247,
+          "sse": 5893.026716458731,
+          "cases": 38,
+          "paired": {
+            "median_db": -9.080631127382931,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.496088583912655
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.608171068422195,
+          "patch_lpips": 0.13228490442464466,
+          "pixels": 971424,
+          "sse": 20123.93828689202,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.19767083631557,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.298165361157885
+          }
+        },
+        "full_image": {
+          "psnr": 31.15541701093059,
+          "patch_lpips": 0.052488465061139765,
+          "pixels": 19398656,
+          "sse": 44601.67772321559,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.571378072107848,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.014098409336619
+          }
+        }
+      },
+      "mpib-native": {
+        "near_in_focus": {
+          "psnr": 24.715783845259892,
+          "patch_lpips": 0.10589171469479487,
+          "pixels": 1010860,
+          "sse": 10238.442177843173,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.640923118633825,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.529469270100343
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.190019289697617,
+          "patch_lpips": 0.14272605114504394,
+          "pixels": 149247,
+          "sse": 5395.416005355322,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.491075800900703,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.112953843127592
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.682684981563604,
+          "patch_lpips": 0.11994715147530206,
+          "pixels": 971424,
+          "sse": 19781.607728856958,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.939337324624079,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.223651448016476
+          }
+        },
+        "full_image": {
+          "psnr": 31.00974709884003,
+          "patch_lpips": 0.04572960899791384,
+          "pixels": 19398656,
+          "sse": 46123.06785859302,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.688618189379715,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.15976832142718
+          }
+        }
+      },
+      "drbokeh-native": {
+        "near_in_focus": {
+          "psnr": 23.630563753396963,
+          "patch_lpips": 0.1110382457834124,
+          "pixels": 1010860,
+          "sse": 13144.857763989507,
+          "cases": 36,
+          "paired": {
+            "median_db": -10.501485910935052,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -11.614689361963272
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.950300690787707,
+          "patch_lpips": 0.13861454623917666,
+          "pixels": 149247,
+          "sse": 4528.942384813247,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.623785848677073,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.352672442037502
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.6915918024283,
+          "patch_lpips": 0.12722428133538471,
+          "pixels": 971424,
+          "sse": 19741.079770417433,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.003564242515571,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.214744627151781
+          }
+        },
+        "full_image": {
+          "psnr": 31.126275667812315,
+          "patch_lpips": 0.047161998052373116,
+          "pixels": 19398656,
+          "sse": 44901.963201494415,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.056812735620127,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.043239752454895
+          }
+        }
+      },
+      "bokehdiff-native": {
+        "near_in_focus": {
+          "psnr": 27.694992819724,
+          "patch_lpips": 0.03723678891030188,
+          "pixels": 1010860,
+          "sse": 5156.000899927293,
+          "cases": 36,
+          "paired": {
+            "median_db": -5.667657329943076,
+            "positive": 1,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.550260295636235
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.65446945451093,
+          "patch_lpips": 0.16431024174589245,
+          "pixels": 149247,
+          "sse": 4848.193215086658,
+          "cases": 38,
+          "paired": {
+            "median_db": -9.101129674579582,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.6485036783142775
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.496428622876085,
+          "patch_lpips": 0.107898947863027,
+          "pixels": 971424,
+          "sse": 16401.637962738943,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.017276041383521,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.409907806703995
+          }
+        },
+        "full_image": {
+          "psnr": 30.138336847787087,
+          "patch_lpips": 0.04582444399193121,
+          "pixels": 19398656,
+          "sse": 56371.450731108336,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.18706675072734,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.031178572480123
+          }
+        }
+      },
+      "deeplens-native": {
+        "near_in_focus": {
+          "psnr": 26.745802928903977,
+          "patch_lpips": 0.05308934895659201,
+          "pixels": 1010860,
+          "sse": 6415.521630318697,
+          "cases": 36,
+          "paired": {
+            "median_db": -3.8921699257767983,
+            "positive": 2,
+            "negative": 11,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.499450186456258
+          }
+        },
+        "far_recoverable": {
+          "psnr": 22.334060360962024,
+          "patch_lpips": 0.10623535550207355,
+          "pixels": 149247,
+          "sse": 2615.8981384049457,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.545606191764067,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.9689127718631845
+          }
+        },
+        "boundary_2px": {
+          "psnr": 23.982570669709254,
+          "patch_lpips": 0.07974840131326545,
+          "pixels": 971424,
+          "sse": 11648.58080535952,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.155001577759853,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.923765759870825
+          }
+        },
+        "full_image": {
+          "psnr": 32.286172818828646,
+          "patch_lpips": 0.0419929995009664,
+          "pixels": 19398656,
+          "sse": 34377.60478648408,
+          "cases": 74,
+          "paired": {
+            "median_db": -4.870255569190483,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.883342601438564
+          }
+        }
+      },
+      "magicbokeh-native": {
+        "near_in_focus": {
+          "psnr": 25.66004697847972,
+          "patch_lpips": 0.04609469838566804,
+          "pixels": 1010860,
+          "sse": 8237.73028828158,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.875626891066826,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.585206136880515
+          }
+        },
+        "far_recoverable": {
+          "psnr": 16.903856772940948,
+          "patch_lpips": 0.20965819278220263,
+          "pixels": 149247,
+          "sse": 9133.583165953018,
+          "cases": 38,
+          "paired": {
+            "median_db": -10.452022117512083,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.39911635988426
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.096896477572123,
+          "patch_lpips": 0.11156955627937662,
+          "pixels": 971424,
+          "sse": 22638.124077038534,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.310102058641084,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.809439952007956
+          }
+        },
+        "full_image": {
+          "psnr": 29.657070054330777,
+          "patch_lpips": 0.06336993274516244,
+          "pixels": 19398656,
+          "sse": 62977.568792077036,
+          "cases": 74,
+          "paired": {
+            "median_db": -10.376847027235975,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.512445365936433
+          }
+        }
+      },
+      "bokehme-shared-depth": {
+        "near_in_focus": {
+          "psnr": 33.8734512030013,
+          "patch_lpips": 0.024314009591448076,
+          "pixels": 1487075,
+          "sse": 1828.5591228365931,
+          "cases": 42,
+          "paired": {
+            "median_db": -0.9030744091330867,
+            "positive": 5,
+            "negative": 9,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -1.9942551215365683
+          }
+        },
+        "far_recoverable": {
+          "psnr": 28.97814765774094,
+          "patch_lpips": 0.039235920690125124,
+          "pixels": 167431,
+          "sse": 635.5392250249457,
+          "cases": 45,
+          "paired": {
+            "median_db": 1.8482485525054244,
+            "positive": 13,
+            "negative": 2,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 1.3740867754860844
+          }
+        },
+        "boundary_2px": {
+          "psnr": 29.15528598272926,
+          "patch_lpips": 0.030400665627958418,
+          "pixels": 1170597,
+          "sse": 4265.795808972074,
+          "cases": 87,
+          "paired": {
+            "median_db": 1.3712297224865182,
+            "positive": 13,
+            "negative": 2,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -0.0030023990500325226
+          }
+        },
+        "full_image": {
+          "psnr": 39.70268694393742,
+          "patch_lpips": 0.015853602254444304,
+          "pixels": 22806528,
+          "sse": 7326.75610544621,
+          "cases": 87,
+          "paired": {
+            "median_db": 1.2547968439560506,
+            "positive": 11,
+            "negative": 4,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.5406483251503786
+          }
+        }
+      },
+      "mpib-shared-depth": {
+        "near_in_focus": {
+          "psnr": 28.398510820346313,
+          "patch_lpips": 0.03415056610700933,
+          "pixels": 1487075,
+          "sse": 6450.643563790561,
+          "cases": 42,
+          "paired": {
+            "median_db": -6.1807079238095035,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.469195504191557
+          }
+        },
+        "far_recoverable": {
+          "psnr": 23.92532379368173,
+          "patch_lpips": 0.06360215290944066,
+          "pixels": 167431,
+          "sse": 2034.345658645732,
+          "cases": 45,
+          "paired": {
+            "median_db": -4.274966077632719,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -3.6787370885731256
+          }
+        },
+        "boundary_2px": {
+          "psnr": 25.02290324028399,
+          "patch_lpips": 0.048178465862870175,
+          "pixels": 1170597,
+          "sse": 11046.846960257617,
+          "cases": 87,
+          "paired": {
+            "median_db": -4.584318341937902,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.135385141495302
+          }
+        },
+        "full_image": {
+          "psnr": 34.652750894522306,
+          "patch_lpips": 0.0220900668532342,
+          "pixels": 22806528,
+          "sse": 23437.179156710794,
+          "cases": 87,
+          "paired": {
+            "median_db": -3.1670272284329997,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.509287724264738
+          }
+        }
+      },
+      "drbokeh-shared-depth": {
+        "near_in_focus": {
+          "psnr": 27.828429257200717,
+          "patch_lpips": 0.03940704831206055,
+          "pixels": 1487075,
+          "sse": 7355.483092394789,
+          "cases": 42,
+          "paired": {
+            "median_db": -5.032310793716878,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.039277067337153
+          }
+        },
+        "far_recoverable": {
+          "psnr": 22.305383072450727,
+          "patch_lpips": 0.06993625177207805,
+          "pixels": 167431,
+          "sse": 2954.05664361166,
+          "cases": 45,
+          "paired": {
+            "median_db": -3.625626407542512,
+            "positive": 5,
+            "negative": 10,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.298677809804129
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.455887589927826,
+          "patch_lpips": 0.0545824168621488,
+          "pixels": 1170597,
+          "sse": 12587.512142391248,
+          "cases": 87,
+          "paired": {
+            "median_db": -4.038760858402242,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.702400791851467
+          }
+        },
+        "full_image": {
+          "psnr": 34.35250152100012,
+          "patch_lpips": 0.02244866586201586,
+          "pixels": 22806528,
+          "sse": 25114.83198840861,
+          "cases": 87,
+          "paired": {
+            "median_db": -3.8347317697615537,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.809537097786922
+          }
+        }
+      }
+    },
+    "1.4/G": {
+      "v2-4k-query": {
+        "near_in_focus": {
+          "psnr": 34.246657711834,
+          "patch_lpips": 0.042010635019059425,
+          "pixels": 1487075,
+          "sse": 1677.9860889664953,
+          "cases": 42,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 14,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "far_recoverable": {
+          "psnr": 29.109892304125303,
+          "patch_lpips": 0.04980478502490172,
+          "pixels": 167431,
+          "sse": 616.5494226724104,
+          "cases": 45,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "boundary_2px": {
+          "psnr": 29.15311549654855,
+          "patch_lpips": 0.0320599093560501,
+          "pixels": 1170597,
+          "sse": 4267.928270996327,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "full_image": {
+          "psnr": 39.46626234210524,
+          "patch_lpips": 0.02492400453641765,
+          "pixels": 22806528,
+          "sse": 7736.672177410857,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        }
+      },
+      "bokehme-native": {
+        "near_in_focus": {
+          "psnr": 23.749619972481423,
+          "patch_lpips": 0.12870009271860894,
+          "pixels": 1010860,
+          "sse": 12789.402905912202,
+          "cases": 36,
+          "paired": {
+            "median_db": -8.41692289965043,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.521988437329103
+          }
+        },
+        "far_recoverable": {
+          "psnr": 18.822462386522393,
+          "patch_lpips": 0.16267006366119283,
+          "pixels": 149247,
+          "sse": 5871.926708850506,
+          "cases": 38,
+          "paired": {
+            "median_db": -9.568266438481857,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.066679980549615
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.596734343670626,
+          "patch_lpips": 0.1342452257191336,
+          "pixels": 971424,
+          "sse": 20177.00256938323,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.9695678639359215,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.202513781649422
+          }
+        },
+        "full_image": {
+          "psnr": 31.088888894845933,
+          "patch_lpips": 0.05380814762807358,
+          "pixels": 19398656,
+          "sse": 45290.175847779,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.741182738364833,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.239241163598923
+          }
+        }
+      },
+      "mpib-native": {
+        "near_in_focus": {
+          "psnr": 24.54977624886326,
+          "patch_lpips": 0.11427142967772823,
+          "pixels": 1010860,
+          "sse": 10637.379209186565,
+          "cases": 36,
+          "paired": {
+            "median_db": -8.820077620016136,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.721832160947265
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.183596638940486,
+          "patch_lpips": 0.1432368902986374,
+          "pixels": 149247,
+          "sse": 5403.401027113496,
+          "cases": 38,
+          "paired": {
+            "median_db": -9.06030187199228,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.705545728131522
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.653069592006872,
+          "patch_lpips": 0.12237628784121127,
+          "pixels": 971424,
+          "sse": 19916.963362048344,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.99177088637718,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.146178533313176
+          }
+        },
+        "full_image": {
+          "psnr": 30.96728938747146,
+          "patch_lpips": 0.047067568326102,
+          "pixels": 19398656,
+          "sse": 46576.18977725348,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.493567804569544,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.360840670973396
+          }
+        }
+      },
+      "drbokeh-native": {
+        "near_in_focus": {
+          "psnr": 23.508693609230242,
+          "patch_lpips": 0.1188685017508726,
+          "pixels": 1010860,
+          "sse": 13518.948248340144,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.638985679021385,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.762914800580283
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.945981385985895,
+          "patch_lpips": 0.13927835295187513,
+          "pixels": 149247,
+          "sse": 4533.448915366053,
+          "cases": 38,
+          "paired": {
+            "median_db": -9.698143491177687,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.943160981086113
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.676233906679826,
+          "patch_lpips": 0.12907417807526775,
+          "pixels": 971424,
+          "sse": 19811.013457895693,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.750768060445921,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.123014218640222
+          }
+        },
+        "full_image": {
+          "psnr": 31.072924239052053,
+          "patch_lpips": 0.048522967510153274,
+          "pixels": 19398656,
+          "sse": 45456.96881404599,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.846784430896479,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.255205819392803
+          }
+        }
+      },
+      "bokehdiff-native": {
+        "near_in_focus": {
+          "psnr": 27.553301178683313,
+          "patch_lpips": 0.03865098436092497,
+          "pixels": 1010860,
+          "sse": 5326.993275881801,
+          "cases": 36,
+          "paired": {
+            "median_db": -5.505787340017399,
+            "positive": 1,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.718307231127213
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.671178895459015,
+          "patch_lpips": 0.16347504053690476,
+          "pixels": 149247,
+          "sse": 4829.57567387757,
+          "cases": 38,
+          "paired": {
+            "median_db": -9.928962313169551,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.217963471612993
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.455259765676104,
+          "patch_lpips": 0.1089781130349484,
+          "pixels": 971424,
+          "sse": 16557.856220745933,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.808126558284108,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.343988359643944
+          }
+        },
+        "full_image": {
+          "psnr": 30.13955270393938,
+          "patch_lpips": 0.04559446743115812,
+          "pixels": 19398656,
+          "sse": 56355.671119640945,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.98944674408936,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.188577354505476
+          }
+        }
+      },
+      "deeplens-native": {
+        "near_in_focus": {
+          "psnr": 26.727792746805736,
+          "patch_lpips": 0.05260013603943053,
+          "pixels": 1010860,
+          "sse": 6442.182025740571,
+          "cases": 36,
+          "paired": {
+            "median_db": -4.1553945613084835,
+            "positive": 2,
+            "negative": 11,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.543815663004789
+          }
+        },
+        "far_recoverable": {
+          "psnr": 22.30980756213647,
+          "patch_lpips": 0.10440665633045647,
+          "pixels": 149247,
+          "sse": 2630.5472600754997,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.440254308358734,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.579334804935538
+          }
+        },
+        "boundary_2px": {
+          "psnr": 23.970397823942022,
+          "patch_lpips": 0.07897975475120567,
+          "pixels": 971424,
+          "sse": 11681.2764277746,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.6225449472891444,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.828850301378026
+          }
+        },
+        "full_image": {
+          "psnr": 32.29412140669509,
+          "patch_lpips": 0.042014506286559915,
+          "pixels": 19398656,
+          "sse": 34314.74340605015,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.366722986197125,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.034008651749765
+          }
+        }
+      },
+      "magicbokeh-native": {
+        "near_in_focus": {
+          "psnr": 25.66243601897339,
+          "patch_lpips": 0.04630349983148303,
+          "pixels": 1010860,
+          "sse": 8233.199984531748,
+          "cases": 36,
+          "paired": {
+            "median_db": -10.736441109944323,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.609172390837134
+          }
+        },
+        "far_recoverable": {
+          "psnr": 16.900257675789906,
+          "patch_lpips": 0.2099263970566913,
+          "pixels": 149247,
+          "sse": 9141.155511318411,
+          "cases": 38,
+          "paired": {
+            "median_db": -11.31691359083756,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -11.988884691282102
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.095693334840387,
+          "patch_lpips": 0.11169670679750635,
+          "pixels": 971424,
+          "sse": 22644.396472543867,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.66758448047821,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.703554790479661
+          }
+        },
+        "full_image": {
+          "psnr": 29.65538082914299,
+          "patch_lpips": 0.06339910347843043,
+          "pixels": 19398656,
+          "sse": 63002.0692156209,
+          "cases": 74,
+          "paired": {
+            "median_db": -10.837717680391098,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.672749229301864
+          }
+        }
+      },
+      "bokehme-shared-depth": {
+        "near_in_focus": {
+          "psnr": 32.9766432112592,
+          "patch_lpips": 0.02593565612437609,
+          "pixels": 1487075,
+          "sse": 2247.966350892453,
+          "cases": 42,
+          "paired": {
+            "median_db": -0.23602939044465643,
+            "positive": 7,
+            "negative": 7,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -1.2700145005747956
+          }
+        },
+        "far_recoverable": {
+          "psnr": 31.30637572010513,
+          "patch_lpips": 0.027132391715968374,
+          "pixels": 167431,
+          "sse": 371.8087052710747,
+          "cases": 45,
+          "paired": {
+            "median_db": 1.9117394776825947,
+            "positive": 12,
+            "negative": 3,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 2.196483415979827
+          }
+        },
+        "boundary_2px": {
+          "psnr": 29.274470849897554,
+          "patch_lpips": 0.025212649545618138,
+          "pixels": 1170597,
+          "sse": 4150.319936100466,
+          "cases": 87,
+          "paired": {
+            "median_db": 1.3915774536894823,
+            "positive": 10,
+            "negative": 5,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.12135535334900283
+          }
+        },
+        "full_image": {
+          "psnr": 39.982053900335586,
+          "patch_lpips": 0.013915759619178375,
+          "pixels": 22806528,
+          "sse": 6870.289524152231,
+          "cases": 87,
+          "paired": {
+            "median_db": 1.3135908038742912,
+            "positive": 10,
+            "negative": 5,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.5157915582303474
+          }
+        }
+      },
+      "mpib-shared-depth": {
+        "near_in_focus": {
+          "psnr": 28.117375225984887,
+          "patch_lpips": 0.03755410685300933,
+          "pixels": 1487075,
+          "sse": 6882.030684535553,
+          "cases": 42,
+          "paired": {
+            "median_db": -5.8497740459560905,
+            "positive": 3,
+            "negative": 11,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.12928248584911
+          }
+        },
+        "far_recoverable": {
+          "psnr": 24.670888876253116,
+          "patch_lpips": 0.05434049807063152,
+          "pixels": 167431,
+          "sse": 1713.4373841895765,
+          "cases": 45,
+          "paired": {
+            "median_db": -4.85530899015734,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.439003427872187
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.729038479945437,
+          "patch_lpips": 0.048071603231621574,
+          "pixels": 1170597,
+          "sse": 11820.199688244675,
+          "cases": 87,
+          "paired": {
+            "median_db": -5.240049430135276,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.424077016603114
+          }
+        },
+        "full_image": {
+          "psnr": 34.52257165984767,
+          "patch_lpips": 0.02155311541445072,
+          "pixels": 22806528,
+          "sse": 24150.34077683798,
+          "cases": 87,
+          "paired": {
+            "median_db": -4.522639729079387,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.943690682257568
+          }
+        }
+      },
+      "drbokeh-shared-depth": {
+        "near_in_focus": {
+          "psnr": 27.066014263282625,
+          "patch_lpips": 0.043737535779285186,
+          "pixels": 1487075,
+          "sse": 8767.03420391887,
+          "cases": 42,
+          "paired": {
+            "median_db": -4.069540885692026,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.180643448551372
+          }
+        },
+        "far_recoverable": {
+          "psnr": 22.95916880256421,
+          "patch_lpips": 0.06339279184920285,
+          "pixels": 167431,
+          "sse": 2541.2081855282536,
+          "cases": 45,
+          "paired": {
+            "median_db": -4.288340580124554,
+            "positive": 3,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.150723501561092
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.255486294534656,
+          "patch_lpips": 0.05920949050843062,
+          "pixels": 1170597,
+          "sse": 13181.961292318885,
+          "cases": 87,
+          "paired": {
+            "median_db": -5.203542618793481,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.897629202013896
+          }
+        },
+        "full_image": {
+          "psnr": 34.280349857845735,
+          "patch_lpips": 0.022998683810972986,
+          "pixels": 22806528,
+          "sse": 25535.563354030888,
+          "cases": 87,
+          "paired": {
+            "median_db": -4.351462903200847,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.185912484259504
+          }
+        }
+      },
+      "drbokeh-ideal": {
+        "near_in_focus": {
+          "psnr": 39.13723307132541,
+          "patch_lpips": 0.03323813057309768,
+          "pixels": 1487075,
+          "sse": 544.1652694503415,
+          "cases": 42,
+          "paired": {
+            "median_db": 2.450257025949588,
+            "positive": 13,
+            "negative": 1,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": 4.8905753594914145
+          }
+        },
+        "far_recoverable": {
+          "psnr": 30.065712633042576,
+          "patch_lpips": 0.1073725005114855,
+          "pixels": 167431,
+          "sse": 494.7500679562984,
+          "cases": 45,
+          "paired": {
+            "median_db": 0.18940067953934658,
+            "positive": 8,
+            "negative": 7,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.9558203289172731
+          }
+        },
+        "boundary_2px": {
+          "psnr": 27.24459152118274,
+          "patch_lpips": 0.05662037640239023,
+          "pixels": 1170597,
+          "sse": 6623.225007610766,
+          "cases": 87,
+          "paired": {
+            "median_db": -0.3379219296622793,
+            "positive": 6,
+            "negative": 9,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -1.90852397536581
+          }
+        },
+        "full_image": {
+          "psnr": 37.76676677572087,
+          "patch_lpips": 0.031802837848853606,
+          "pixels": 22806528,
+          "sse": 11442.047641583298,
+          "cases": 87,
+          "paired": {
+            "median_db": -0.03885257768371986,
+            "positive": 7,
+            "negative": 8,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -1.6994955663843712
+          }
+        }
+      }
+    },
+    "2/P": {
+      "v2-4k-query": {
+        "near_in_focus": {
+          "psnr": 39.06251881368286,
+          "patch_lpips": 0.030296206576044465,
+          "pixels": 2623770,
+          "sse": 976.7763491436278,
+          "cases": 42,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 14,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "far_recoverable": {
+          "psnr": 27.51007800797854,
+          "patch_lpips": 0.05555860168649004,
+          "pixels": 132410,
+          "sse": 704.7486286848437,
+          "cases": 45,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "boundary_2px": {
+          "psnr": 30.306973759466263,
+          "patch_lpips": 0.030227017810201692,
+          "pixels": 1170597,
+          "sse": 3272.1355446295443,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "full_image": {
+          "psnr": 40.186388943130424,
+          "patch_lpips": 0.028215654361377678,
+          "pixels": 22806528,
+          "sse": 6554.529689281666,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        }
+      },
+      "bokehme-native": {
+        "near_in_focus": {
+          "psnr": 27.53740438968692,
+          "patch_lpips": 0.06409180690454701,
+          "pixels": 1669450,
+          "sse": 8829.868426534162,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.306670971172132,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.92360677990802
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.855194498647833,
+          "patch_lpips": 0.11925956327372104,
+          "pixels": 118412,
+          "sse": 3672.8020430778456,
+          "cases": 38,
+          "paired": {
+            "median_db": -6.852168702392413,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.360948311731704
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.70640320342126,
+          "patch_lpips": 0.0904584292486308,
+          "pixels": 971424,
+          "sse": 15627.509202861405,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.645308118640386,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.275876147893488
+          }
+        },
+        "full_image": {
+          "psnr": 32.48851808242031,
+          "patch_lpips": 0.04043277926301928,
+          "pixels": 19398656,
+          "sse": 32812.633534430715,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.22582211793274,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.690364600771758
+          }
+        }
+      },
+      "mpib-native": {
+        "near_in_focus": {
+          "psnr": 27.738516531847726,
+          "patch_lpips": 0.06482685645004747,
+          "pixels": 1669450,
+          "sse": 8430.29977362511,
+          "cases": 36,
+          "paired": {
+            "median_db": -10.124356563323893,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.722494637747214
+          }
+        },
+        "far_recoverable": {
+          "psnr": 20.300525811013834,
+          "patch_lpips": 0.10635761037745688,
+          "pixels": 118412,
+          "sse": 3314.853886167496,
+          "cases": 38,
+          "paired": {
+            "median_db": -7.44153101204453,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.915616999365703
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.372239021463315,
+          "patch_lpips": 0.08753849650237339,
+          "pixels": 971424,
+          "sse": 16877.42479702445,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.298576298512879,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.610040329851433
+          }
+        },
+        "full_image": {
+          "psnr": 32.00814612811997,
+          "patch_lpips": 0.03655763752814716,
+          "pixels": 19398656,
+          "sse": 36650.36326700115,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.561875442129153,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.170736555072104
+          }
+        }
+      },
+      "drbokeh-native": {
+        "near_in_focus": {
+          "psnr": 26.549957512221113,
+          "patch_lpips": 0.07096918400931983,
+          "pixels": 1669450,
+          "sse": 11084.06132560836,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.871936460952604,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -11.911053657373827
+          }
+        },
+        "far_recoverable": {
+          "psnr": 21.020176986669455,
+          "patch_lpips": 0.10191256754510157,
+          "pixels": 118412,
+          "sse": 2808.660668160955,
+          "cases": 38,
+          "paired": {
+            "median_db": -7.7902933504895024,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.1959658237100825
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.392836404308806,
+          "patch_lpips": 0.09445593431481382,
+          "pixels": 971424,
+          "sse": 16797.56936760007,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.408322973439583,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.589442947005942
+          }
+        },
+        "full_image": {
+          "psnr": 32.007373960088515,
+          "patch_lpips": 0.03847621479618057,
+          "pixels": 19398656,
+          "sse": 36656.88021714694,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.98093837450879,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.171508723103557
+          }
+        }
+      },
+      "bokehdiff-native": {
+        "near_in_focus": {
+          "psnr": 29.65949438030141,
+          "patch_lpips": 0.028760526587815936,
+          "pixels": 1669450,
+          "sse": 5416.8303382016375,
+          "cases": 36,
+          "paired": {
+            "median_db": -6.5810008282910815,
+            "positive": 1,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.80151678929353
+          }
+        },
+        "far_recoverable": {
+          "psnr": 21.08652020305657,
+          "patch_lpips": 0.11622301216033273,
+          "pixels": 118412,
+          "sse": 2766.081365364552,
+          "cases": 38,
+          "paired": {
+            "median_db": -7.132256510481797,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.129622607322968
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.19438546159887,
+          "patch_lpips": 0.0633639044402917,
+          "pixels": 971424,
+          "sse": 11094.086238962687,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.337311510849103,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.787893889715878
+          }
+        },
+        "full_image": {
+          "psnr": 31.14507465594093,
+          "patch_lpips": 0.03576243069323141,
+          "pixels": 19398656,
+          "sse": 44708.01940998992,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.711089995447633,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.03380802725114
+          }
+        }
+      },
+      "deeplens-native": {
+        "near_in_focus": {
+          "psnr": 29.164878114294087,
+          "patch_lpips": 0.043714341362202126,
+          "pixels": 1669450,
+          "sse": 6070.253943453407,
+          "cases": 36,
+          "paired": {
+            "median_db": -4.897914195523832,
+            "positive": 1,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.296133055300853
+          }
+        },
+        "far_recoverable": {
+          "psnr": 23.092461952462227,
+          "patch_lpips": 0.07668255803630063,
+          "pixels": 118412,
+          "sse": 1742.893201938119,
+          "cases": 38,
+          "paired": {
+            "median_db": -6.695743212302055,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.123680857917311
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.698138423399087,
+          "patch_lpips": 0.06037856586987559,
+          "pixels": 971424,
+          "sse": 9879.074062933287,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.376609438286785,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.2841409279156615
+          }
+        },
+        "full_image": {
+          "psnr": 33.28981862205184,
+          "patch_lpips": 0.03533780232807616,
+          "pixels": 19398656,
+          "sse": 27284.188053311762,
+          "cases": 74,
+          "paired": {
+            "median_db": -4.119424983315827,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -6.889064061140232
+          }
+        }
+      },
+      "magicbokeh-native": {
+        "near_in_focus": {
+          "psnr": 27.050721181403944,
+          "patch_lpips": 0.04285090896889209,
+          "pixels": 1669450,
+          "sse": 9876.94312728058,
+          "cases": 36,
+          "paired": {
+            "median_db": -11.779461899660873,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -11.410289988190996
+          }
+        },
+        "far_recoverable": {
+          "psnr": 17.315840674930946,
+          "patch_lpips": 0.17383209328645402,
+          "pixels": 118412,
+          "sse": 6590.720641030201,
+          "cases": 38,
+          "paired": {
+            "median_db": -10.502500582690464,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.900302135448591
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.508958898935703,
+          "patch_lpips": 0.09094115984227082,
+          "pixels": 971424,
+          "sse": 20588.949755445294,
+          "cases": 74,
+          "paired": {
+            "median_db": -9.092364150167485,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.473320452379046
+          }
+        },
+        "full_image": {
+          "psnr": 30.149709935064823,
+          "patch_lpips": 0.05749343066690005,
+          "pixels": 19398656,
+          "sse": 56224.021112509385,
+          "cases": 74,
+          "paired": {
+            "median_db": -10.745315029416604,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.029172748127248
+          }
+        }
+      },
+      "bokehme-shared-depth": {
+        "near_in_focus": {
+          "psnr": 36.239834505358225,
+          "patch_lpips": 0.02051309174458464,
+          "pixels": 2623770,
+          "sse": 1870.9559659690794,
+          "cases": 42,
+          "paired": {
+            "median_db": -1.3736591893716152,
+            "positive": 4,
+            "negative": 10,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -2.8226843083246322
+          }
+        },
+        "far_recoverable": {
+          "psnr": 30.02795589515405,
+          "patch_lpips": 0.028798154216178817,
+          "pixels": 132410,
+          "sse": 394.6812098091326,
+          "cases": 45,
+          "paired": {
+            "median_db": 2.5498261687088473,
+            "positive": 12,
+            "negative": 3,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 2.517877887175512
+          }
+        },
+        "boundary_2px": {
+          "psnr": 29.741398537348363,
+          "patch_lpips": 0.023438023887093762,
+          "pixels": 1170597,
+          "sse": 3727.2524402982262,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.34012574351020675,
+            "positive": 9,
+            "negative": 6,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -0.5655752221179
+          }
+        },
+        "full_image": {
+          "psnr": 40.46316742087772,
+          "patch_lpips": 0.01398275163097543,
+          "pixels": 22806528,
+          "sse": 6149.838163265695,
+          "cases": 87,
+          "paired": {
+            "median_db": 1.0947325603733375,
+            "positive": 11,
+            "negative": 4,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.2767784777472926
+          }
+        }
+      },
+      "mpib-shared-depth": {
+        "near_in_focus": {
+          "psnr": 30.728510729684402,
+          "patch_lpips": 0.028823476873404703,
+          "pixels": 2623770,
+          "sse": 6655.733800763641,
+          "cases": 42,
+          "paired": {
+            "median_db": -6.542112729225529,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.334008083998455
+          }
+        },
+        "far_recoverable": {
+          "psnr": 24.090029509465015,
+          "patch_lpips": 0.05022863175413275,
+          "pixels": 132410,
+          "sse": 1548.9560287846482,
+          "cases": 45,
+          "paired": {
+            "median_db": -5.305474006146341,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -3.4200484985135233
+          }
+        },
+        "boundary_2px": {
+          "psnr": 25.208364197056188,
+          "patch_lpips": 0.040701505944060114,
+          "pixels": 1170597,
+          "sse": 10585.0336207249,
+          "cases": 87,
+          "paired": {
+            "median_db": -5.676218267250466,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.098609562410076
+          }
+        },
+        "full_image": {
+          "psnr": 35.163280825868846,
+          "patch_lpips": 0.020050302175856214,
+          "pixels": 22806528,
+          "sse": 20837.823094230327,
+          "cases": 87,
+          "paired": {
+            "median_db": -4.261079470084873,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.023108117261579
+          }
+        }
+      },
+      "drbokeh-shared-depth": {
+        "near_in_focus": {
+          "psnr": 30.708898009662335,
+          "patch_lpips": 0.03340999291345454,
+          "pixels": 2623770,
+          "sse": 6685.859037346458,
+          "cases": 42,
+          "paired": {
+            "median_db": -6.113377588957331,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.353620804020522
+          }
+        },
+        "far_recoverable": {
+          "psnr": 23.051513998592526,
+          "patch_lpips": 0.050595465276906046,
+          "pixels": 132410,
+          "sse": 1967.390819174863,
+          "cases": 45,
+          "paired": {
+            "median_db": -3.4126682215080955,
+            "positive": 2,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.458564009386013
+          }
+        },
+        "boundary_2px": {
+          "psnr": 25.34424684122973,
+          "patch_lpips": 0.04270368461215133,
+          "pixels": 1170597,
+          "sse": 10258.975138886126,
+          "cases": 87,
+          "paired": {
+            "median_db": -5.091860218675645,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.962726918236534
+          }
+        },
+        "full_image": {
+          "psnr": 34.88791652217452,
+          "patch_lpips": 0.020141817692410444,
+          "pixels": 22806528,
+          "sse": 22201.830211989745,
+          "cases": 87,
+          "paired": {
+            "median_db": -4.973850088291435,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.298472420955903
+          }
+        }
+      }
+    },
+    "2/G": {
+      "v2-4k-query": {
+        "near_in_focus": {
+          "psnr": 38.028384112499445,
+          "patch_lpips": 0.03006102390163083,
+          "pixels": 2623770,
+          "sse": 1239.3917630942167,
+          "cases": 42,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 14,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "far_recoverable": {
+          "psnr": 28.798964361732015,
+          "patch_lpips": 0.04479815370678308,
+          "pixels": 132410,
+          "sse": 523.776011362704,
+          "cases": 45,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "boundary_2px": {
+          "psnr": 30.50866976272698,
+          "patch_lpips": 0.025728453876841056,
+          "pixels": 1170597,
+          "sse": 3123.6451040286147,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        },
+        "full_image": {
+          "psnr": 40.5826512722146,
+          "patch_lpips": 0.02497828547567477,
+          "pixels": 22806528,
+          "sse": 5982.949017003866,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.0,
+            "positive": 0,
+            "negative": 0,
+            "ties": 15,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.0
+          }
+        }
+      },
+      "bokehme-native": {
+        "near_in_focus": {
+          "psnr": 27.303233960118412,
+          "patch_lpips": 0.07117691535407732,
+          "pixels": 1669450,
+          "sse": 9319.042131327045,
+          "cases": 36,
+          "paired": {
+            "median_db": -8.038410905748542,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.803211845528217
+          }
+        },
+        "far_recoverable": {
+          "psnr": 19.86839663576888,
+          "patch_lpips": 0.11803291646307416,
+          "pixels": 118412,
+          "sse": 3661.6540289723534,
+          "cases": 38,
+          "paired": {
+            "median_db": -7.684276991202363,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.68979268149182
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.67474362509914,
+          "patch_lpips": 0.09241076041676134,
+          "pixels": 971424,
+          "sse": 15741.848236860575,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.837542573686871,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.43953074996595
+          }
+        },
+        "full_image": {
+          "psnr": 32.41825657740537,
+          "patch_lpips": 0.04160096098720936,
+          "pixels": 19398656,
+          "sse": 33347.80387504654,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.3724169984431605,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.037345880214815
+          }
+        }
+      },
+      "mpib-native": {
+        "near_in_focus": {
+          "psnr": 27.52491382471076,
+          "patch_lpips": 0.07085950014125178,
+          "pixels": 1669450,
+          "sse": 8855.300202069853,
+          "cases": 36,
+          "paired": {
+            "median_db": -9.374636510332582,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.581531980935868
+          }
+        },
+        "far_recoverable": {
+          "psnr": 20.292915549492392,
+          "patch_lpips": 0.10685718731347889,
+          "pixels": 118412,
+          "sse": 3320.6676880569285,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.025496785143131,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.26527376776831
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.31011680100845,
+          "patch_lpips": 0.08988635191986122,
+          "pixels": 971424,
+          "sse": 17120.57724946531,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.02523318073299,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.804157574056639
+          }
+        },
+        "full_image": {
+          "psnr": 31.913418443035418,
+          "patch_lpips": 0.037815530007052074,
+          "pixels": 19398656,
+          "sse": 37458.55776576054,
+          "cases": 74,
+          "paired": {
+            "median_db": -7.462250267527541,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.54218401458477
+          }
+        }
+      },
+      "drbokeh-native": {
+        "near_in_focus": {
+          "psnr": 26.461023634881027,
+          "patch_lpips": 0.07632554075912297,
+          "pixels": 1669450,
+          "sse": 11313.378254990042,
+          "cases": 36,
+          "paired": {
+            "median_db": -10.113800157646672,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.645422170765602
+          }
+        },
+        "far_recoverable": {
+          "psnr": 21.01768903539306,
+          "patch_lpips": 0.10251444108811711,
+          "pixels": 118412,
+          "sse": 2810.2701320450874,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.73719701808684,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.54050028186764
+          }
+        },
+        "boundary_2px": {
+          "psnr": 22.377796747652795,
+          "patch_lpips": 0.09641475794895851,
+          "pixels": 971424,
+          "sse": 16855.840338399474,
+          "cases": 74,
+          "paired": {
+            "median_db": -8.300233041580533,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.736477627412295
+          }
+        },
+        "full_image": {
+          "psnr": 31.96058312606768,
+          "patch_lpips": 0.03974069986622577,
+          "pixels": 19398656,
+          "sse": 37053.95619824386,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.822979153804319,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.495019331552509
+          }
+        }
+      },
+      "bokehdiff-native": {
+        "near_in_focus": {
+          "psnr": 29.704064991206142,
+          "patch_lpips": 0.028128860894971644,
+          "pixels": 1669450,
+          "sse": 5361.522983893472,
+          "cases": 36,
+          "paired": {
+            "median_db": -6.262264984899701,
+            "positive": 1,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.4023808144404875
+          }
+        },
+        "far_recoverable": {
+          "psnr": 21.039639960594375,
+          "patch_lpips": 0.1167723356353991,
+          "pixels": 118412,
+          "sse": 2796.101774684983,
+          "cases": 38,
+          "paired": {
+            "median_db": -8.274982102599795,
+            "positive": 1,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.518549356666327
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.190630713774187,
+          "patch_lpips": 0.06294969520690771,
+          "pixels": 971424,
+          "sse": 11103.681918850963,
+          "cases": 74,
+          "paired": {
+            "median_db": -5.5671448411266375,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.923643661290903
+          }
+        },
+        "full_image": {
+          "psnr": 31.150081179574848,
+          "patch_lpips": 0.0348623970968978,
+          "pixels": 19398656,
+          "sse": 44656.50993919125,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.351830842066374,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -9.30552127804534
+          }
+        }
+      },
+      "deeplens-native": {
+        "near_in_focus": {
+          "psnr": 29.15255198462248,
+          "patch_lpips": 0.04365956040462404,
+          "pixels": 1669450,
+          "sse": 6087.506987574391,
+          "cases": 36,
+          "paired": {
+            "median_db": -4.148341738306872,
+            "positive": 1,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.953893821024149
+          }
+        },
+        "far_recoverable": {
+          "psnr": 23.0587953739094,
+          "patch_lpips": 0.07566758939745842,
+          "pixels": 118412,
+          "sse": 1756.4566423400472,
+          "cases": 38,
+          "paired": {
+            "median_db": -7.01497144713808,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.499393943351301
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.677142926643665,
+          "patch_lpips": 0.05993247518664335,
+          "pixels": 971424,
+          "sse": 9926.949007302686,
+          "cases": 74,
+          "paired": {
+            "median_db": -6.5841504294622695,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.437131448421425
+          }
+        },
+        "full_image": {
+          "psnr": 33.29286877226474,
+          "patch_lpips": 0.03535677051364081,
+          "pixels": 19398656,
+          "sse": 27265.032466874796,
+          "cases": 74,
+          "paired": {
+            "median_db": -4.542012040666478,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.162733685355448
+          }
+        }
+      },
+      "magicbokeh-native": {
+        "near_in_focus": {
+          "psnr": 27.051839991995212,
+          "patch_lpips": 0.042849103611752364,
+          "pixels": 1669450,
+          "sse": 9874.398999786206,
+          "cases": 36,
+          "paired": {
+            "median_db": -11.75578494908686,
+            "positive": 0,
+            "negative": 13,
+            "ties": 0,
+            "paired_scenes": 13,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.054605813651417
+          }
+        },
+        "far_recoverable": {
+          "psnr": 17.312683057111606,
+          "patch_lpips": 0.17418558564972025,
+          "pixels": 118412,
+          "sse": 6595.5142880004805,
+          "cases": 38,
+          "paired": {
+            "median_db": -10.773696998186857,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -11.245506260149096
+          }
+        },
+        "boundary_2px": {
+          "psnr": 21.50648721633065,
+          "patch_lpips": 0.09112573929072551,
+          "pixels": 971424,
+          "sse": 20600.670796135462,
+          "cases": 74,
+          "paired": {
+            "median_db": -9.046155341036746,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.607787158734439
+          }
+        },
+        "full_image": {
+          "psnr": 30.147801313247612,
+          "patch_lpips": 0.05752015223004958,
+          "pixels": 19398656,
+          "sse": 56248.73567404938,
+          "cases": 74,
+          "paired": {
+            "median_db": -11.553419845934972,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -10.307801144372576
+          }
+        }
+      },
+      "bokehme-shared-depth": {
+        "near_in_focus": {
+          "psnr": 35.72787668502446,
+          "patch_lpips": 0.0212217669697153,
+          "pixels": 2623770,
+          "sse": 2105.035131459818,
+          "cases": 42,
+          "paired": {
+            "median_db": -0.9841322155120764,
+            "positive": 4,
+            "negative": 10,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -2.300507427474983
+          }
+        },
+        "far_recoverable": {
+          "psnr": 31.700327250969092,
+          "patch_lpips": 0.02192068082383737,
+          "pixels": 132410,
+          "sse": 268.540204425056,
+          "cases": 45,
+          "paired": {
+            "median_db": 2.3766189307703875,
+            "positive": 12,
+            "negative": 3,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 2.9013628892370775
+          }
+        },
+        "boundary_2px": {
+          "psnr": 30.059774736636896,
+          "patch_lpips": 0.020616697372789074,
+          "pixels": 1170597,
+          "sse": 3463.7870789656304,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.5266788784220751,
+            "positive": 8,
+            "negative": 7,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -0.448895026090085
+          }
+        },
+        "full_image": {
+          "psnr": 40.808305754072535,
+          "patch_lpips": 0.012770030265579563,
+          "pixels": 22806528,
+          "sse": 5680.019855721216,
+          "cases": 87,
+          "paired": {
+            "median_db": 0.8389637922183653,
+            "positive": 10,
+            "negative": 5,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.22565448185793713
+          }
+        }
+      },
+      "mpib-shared-depth": {
+        "near_in_focus": {
+          "psnr": 30.56959695507309,
+          "patch_lpips": 0.02971918898056461,
+          "pixels": 2623770,
+          "sse": 6903.786006321438,
+          "cases": 42,
+          "paired": {
+            "median_db": -6.348345843227632,
+            "positive": 2,
+            "negative": 12,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -7.458787157426354
+          }
+        },
+        "far_recoverable": {
+          "psnr": 24.571527891124923,
+          "patch_lpips": 0.04429954562095296,
+          "pixels": 132410,
+          "sse": 1386.4022392892302,
+          "cases": 45,
+          "paired": {
+            "median_db": -4.357065367867847,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -4.227436470607092
+          }
+        },
+        "boundary_2px": {
+          "psnr": 25.079550888214598,
+          "patch_lpips": 0.04046355951580956,
+          "pixels": 1170597,
+          "sse": 10903.691932773616,
+          "cases": 87,
+          "paired": {
+            "median_db": -6.410019350379827,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.429118874512383
+          }
+        },
+        "full_image": {
+          "psnr": 35.103054877807544,
+          "patch_lpips": 0.019401082853325553,
+          "pixels": 22806528,
+          "sse": 21128.805317636557,
+          "cases": 87,
+          "paired": {
+            "median_db": -5.381554936244818,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.479596394407054
+          }
+        }
+      },
+      "drbokeh-shared-depth": {
+        "near_in_focus": {
+          "psnr": 29.864347911211233,
+          "patch_lpips": 0.035630016763479315,
+          "pixels": 2623770,
+          "sse": 8121.050771975092,
+          "cases": 42,
+          "paired": {
+            "median_db": -5.172203078835828,
+            "positive": 0,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": -8.164036201288212
+          }
+        },
+        "far_recoverable": {
+          "psnr": 23.598862810252097,
+          "patch_lpips": 0.04586030874581519,
+          "pixels": 132410,
+          "sse": 1734.4259362498437,
+          "cases": 45,
+          "paired": {
+            "median_db": -3.804724336370505,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.200101551479918
+          }
+        },
+        "boundary_2px": {
+          "psnr": 24.955702861101766,
+          "patch_lpips": 0.0468915759680509,
+          "pixels": 1170597,
+          "sse": 11219.109204646547,
+          "cases": 87,
+          "paired": {
+            "median_db": -6.113619708274264,
+            "positive": 0,
+            "negative": 15,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.552966901625215
+          }
+        },
+        "full_image": {
+          "psnr": 34.70461135100741,
+          "patch_lpips": 0.02073021955727674,
+          "pixels": 22806528,
+          "sse": 23158.97288179327,
+          "cases": 87,
+          "paired": {
+            "median_db": -5.088222551093132,
+            "positive": 1,
+            "negative": 14,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -5.87803992120719
+          }
+        }
+      },
+      "drbokeh-ideal": {
+        "near_in_focus": {
+          "psnr": 39.89330264374234,
+          "patch_lpips": 0.02147536528538748,
+          "pixels": 2623770,
+          "sse": 806.7087218555968,
+          "cases": 42,
+          "paired": {
+            "median_db": 1.3416936358911755,
+            "positive": 12,
+            "negative": 2,
+            "ties": 0,
+            "paired_scenes": 14,
+            "support_mismatch_cases": 0,
+            "pooled_db": 1.8649185312428926
+          }
+        },
+        "far_recoverable": {
+          "psnr": 29.168896718089236,
+          "patch_lpips": 0.09945698817879944,
+          "pixels": 132410,
+          "sse": 481.00807638518665,
+          "cases": 45,
+          "paired": {
+            "median_db": -0.5487360308153093,
+            "positive": 7,
+            "negative": 8,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": 0.36993235635722144
+          }
+        },
+        "boundary_2px": {
+          "psnr": 26.97003626822816,
+          "patch_lpips": 0.046895341357183574,
+          "pixels": 1170597,
+          "sse": 7055.45513665131,
+          "cases": 87,
+          "paired": {
+            "median_db": -2.2053466121544396,
+            "positive": 5,
+            "negative": 10,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -3.5386334944988214
+          }
+        },
+        "full_image": {
+          "psnr": 38.09205387374489,
+          "patch_lpips": 0.029637367874604418,
+          "pixels": 22806528,
+          "sse": 10616.345453111562,
+          "cases": 87,
+          "paired": {
+            "median_db": -0.21995901095469605,
+            "positive": 7,
+            "negative": 8,
+            "ties": 0,
+            "paired_scenes": 15,
+            "support_mismatch_cases": 0,
+            "pooled_db": -2.49059739846971
+          }
+        }
+      }
+    }
+  },
+  "panels": [
+    "panels/dev003-f030-focus0-N1.4.png",
+    "panels/dev003-f030-focus1-N1.4.png",
+    "panels/dev004-f030-focus0-N1.4.png",
+    "panels/dev004-f030-focus1-N1.4.png",
+    "panels/dev005-f030-focus0-N1.4.png",
+    "panels/dev005-f030-focus1-N1.4.png",
+    "panels/dev008-f030-focus0-N1.4.png",
+    "panels/dev008-f030-focus1-N1.4.png"
+  ],
+  "any_to_bokeh": {
+    "status": "待跑"
+  },
+  "camfix_baseline_replay": {
+    "P/near_in_focus": {
+      "current_psnr": 35.86770632453787,
+      "archived_psnr": 35.86770632453787,
+      "median_db": 0.0,
+      "positive": 0,
+      "negative": 0,
+      "ties": 14,
+      "paired_scenes": 14,
+      "support_mismatch_cases": 0
+    },
+    "P/far_recoverable": {
+      "current_psnr": 27.604060882254856,
+      "archived_psnr": 27.604060882254856,
+      "median_db": 0.0,
+      "positive": 0,
+      "negative": 0,
+      "ties": 15,
+      "paired_scenes": 15,
+      "support_mismatch_cases": 0
+    },
+    "G/near_in_focus": {
+      "current_psnr": 34.246657711834,
+      "archived_psnr": 34.246657711834,
+      "median_db": 0.0,
+      "positive": 0,
+      "negative": 0,
+      "ties": 14,
+      "paired_scenes": 14,
+      "support_mismatch_cases": 0
+    },
+    "G/far_recoverable": {
+      "current_psnr": 29.109892304125303,
+      "archived_psnr": 29.109892304125303,
+      "median_db": 0.0,
+      "positive": 0,
+      "negative": 0,
+      "ties": 15,
+      "paired_scenes": 15,
+      "support_mismatch_cases": 0
+    }
+  },
+  "inventory": {
+    "bokehdiff-native": {
+      "method": "bokehdiff",
+      "arm": "native",
+      "author_commit": "38ff9372ab146ab20468832a0424fa0b2888dffd",
+      "config": "bokehdiff-adapter-recovery.json",
+      "config_sha256": "9e2e94732a1d19d6c3cfd364d7e0e25b5f4bd882a50495cf2657fd50c3bed3e5",
+      "depth": "Official Depth-Anything-V2-Base-hf",
+      "environment": "bokehdiff",
+      "calibration": {
+        "scene": "independent two-plane edge",
+        "rows": [
+          {
+            "strength": 4.0,
+            "radius_px": 0.5943816869026214,
+            "ringing": 0.07201568921599343,
+            "K": 4.0,
+            "focus_used": 0.75,
+            "seed": 42
+          },
+          {
+            "strength": 8.0,
+            "radius_px": 0.596785079007017,
+            "ringing": 0.07186250624687095,
+            "K": 8.0,
+            "focus_used": 0.75,
+            "seed": 42
+          },
+          {
+            "strength": 16.0,
+            "radius_px": 4.5725988085203335,
+            "ringing": 0.0064080331632332885,
+            "K": 16.0,
+            "focus_used": 0.75,
+            "seed": 42
+          },
+          {
+            "strength": 32.0,
+            "radius_px": 20.228061446571584,
+            "ringing": 0.0018076230983245017,
+            "K": 32.0,
+            "focus_used": 0.75,
+            "seed": 42
+          }
+        ],
+        "radius_per_native_strength": 1.0700166979504155,
+        "monotonic": true,
+        "rmse_px": 3.2215843247805154
+      },
+      "completed": 296,
+      "wall_seconds": 347.78043330833316,
+      "failure_count": 7
+    },
+    "bokehme-native": {
+      "method": "bokehme",
+      "arm": "native",
+      "author_commit": "8b3ed556dc146207c9bb39fccd078a113f8d1bd8",
+      "config": "bokehme-track-a-frozen.json",
+      "config_sha256": "4e22a50d891265bab713d539da72aef7014a47cf0ea242fedf9a69d44ba45dc0",
+      "depth": "MiDaS v2.1 384",
+      "environment": "conda-magicbokeh",
+      "completed": 296,
+      "wall_seconds": 19.12922650948167,
+      "failure_count": 7
+    },
+    "bokehme-shared-depth": {
+      "method": "bokehme",
+      "arm": "shared-depth",
+      "author_commit": "8b3ed556dc146207c9bb39fccd078a113f8d1bd8",
+      "config": "bokehme-track-a-frozen.json",
+      "config_sha256": "4e22a50d891265bab713d539da72aef7014a47cf0ea242fedf9a69d44ba45dc0",
+      "depth": "v2@4k decoded front",
+      "environment": "conda-magicbokeh",
+      "completed": 348,
+      "wall_seconds": 14.968233522027731,
+      "failure_count": 0
+    },
+    "deeplens-native": {
+      "method": "deeplens",
+      "arm": "native",
+      "author_commit": "3dbc1b04ba082b3b6b1dc0d944b3d18fa542ae2c",
+      "config": "deeplens-track-a-frozen.json",
+      "config_sha256": "716bafef59772952d2bd8889671f1bed2b9755e4cdfc06f65ced99257ec2561c",
+      "depth": "Official DeepLens DepthNet",
+      "completed": 296,
+      "wall_seconds": 781.6776439398527,
+      "failure_count": 7
+    },
+    "drbokeh-ideal": {
+      "completed": 174,
+      "archived_cases": 172,
+      "source": "2026-11-24 Stage 3 development baselines, GT axial depth and GT foreground coverage",
+      "wall_seconds": 19.299017298966646,
+      "failure_count": 0
+    },
+    "drbokeh-native": {
+      "method": "drbokeh",
+      "arm": "native",
+      "author_commit": "24d96e4fb76a698494e86835c84a7c45ae2ebc10",
+      "config": "drbokeh-track-a-frozen.json",
+      "config_sha256": "39d318a4fa69ce444a09a5643ba8441dc60020c95b8ee0ee6e0a5369375e9b8b",
+      "depth": "Author DPT-Large and LDF alpha",
+      "completed": 300,
+      "wall_seconds": 403.34418803080916,
+      "failure_count": 11
+    },
+    "drbokeh-shared-depth": {
+      "method": "drbokeh",
+      "arm": "shared-depth",
+      "author_commit": "24d96e4fb76a698494e86835c84a7c45ae2ebc10",
+      "config": "drbokeh-track-a-frozen.json",
+      "config_sha256": "39d318a4fa69ce444a09a5643ba8441dc60020c95b8ee0ee6e0a5369375e9b8b",
+      "depth": "v2@4k decoded front",
+      "completed": 348,
+      "wall_seconds": 381.5533959046006,
+      "failure_count": 0
+    },
+    "magicbokeh-native": {
+      "method": "magicbokeh",
+      "arm": "native",
+      "author_commit": "c672e630be350148131c119f8e8c2d669ac197b5",
+      "config": "magicbokeh-track-a-frozen.json",
+      "config_sha256": "cb6c741c7bc682f025f7300c5f27c4f09a0a27814d6e1eb661d7df3f0e0aa30e",
+      "depth": "Official DAdepth ViT-L",
+      "environment": "conda-magicbokeh",
+      "calibration": {
+        "scene": "independent two-plane edge",
+        "rows": [
+          {
+            "strength": 4.0,
+            "radius_px": 2.6836940505711904,
+            "ringing": 0.014322981572873329,
+            "K": 4.0,
+            "focus_xy": [
+              250,
+              26
+            ],
+            "focus_used": 0.7490196078431373,
+            "seed": 42
+          },
+          {
+            "strength": 8.0,
+            "radius_px": 6.025877728810809,
+            "ringing": 0.017035832825308482,
+            "K": 8.0,
+            "focus_xy": [
+              250,
+              26
+            ],
+            "focus_used": 0.7490196078431373,
+            "seed": 42
+          },
+          {
+            "strength": 16.0,
+            "radius_px": 9.398019133889408,
+            "ringing": 0.016296722354395575,
+            "K": 16.0,
+            "focus_xy": [
+              250,
+              26
+            ],
+            "focus_used": 0.7490196078431373,
+            "seed": 42
+          },
+          {
+            "strength": 32.0,
+            "radius_px": 15.685892087300196,
+            "ringing": 0.007976272265704666,
+            "K": 32.0,
+            "focus_xy": [
+              250,
+              26
+            ],
+            "focus_used": 0.7490196078431373,
+            "seed": 42
+          }
+        ],
+        "radius_per_native_strength": 1.0459686043656,
+        "monotonic": true,
+        "rmse_px": 1.2151420829197752
+      },
+      "completed": 296,
+      "wall_seconds": 442.457012552768,
+      "failure_count": 7
+    },
+    "mpib-native": {
+      "method": "mpib",
+      "arm": "native",
+      "author_commit": "d77d93dd29b9ae75bcd18b3b70d89d715c1b56f8",
+      "config": "mpib-track-a-frozen.json",
+      "config_sha256": "7928200ccb6c2dd5463729252258068776bfb4f2ac1f3c3c055b21e45a263337",
+      "depth": "DPT-Large MiDaS checkpoint",
+      "environment": "conda-magicbokeh",
+      "completed": 296,
+      "wall_seconds": 99.28792071342468,
+      "failure_count": 7
+    },
+    "mpib-shared-depth": {
+      "method": "mpib",
+      "arm": "shared-depth",
+      "author_commit": "d77d93dd29b9ae75bcd18b3b70d89d715c1b56f8",
+      "config": "mpib-track-a-frozen.json",
+      "config_sha256": "7928200ccb6c2dd5463729252258068776bfb4f2ac1f3c3c055b21e45a263337",
+      "depth": "v2@4k decoded front",
+      "environment": "conda-magicbokeh",
+      "completed": 348,
+      "wall_seconds": 207.71305043250322,
+      "failure_count": 0
+    },
+    "v2-4k-query": {
+      "completed": 348,
+      "geometry_sha256": "f298e4db4c89c2f532cbc13e14620c591899d836b0204e22fbee8bf12f93f434",
+      "query_sha256": "1c19181f296f858a4ff6a6efcb75f8839a3b1a0d066ac7fb744bc7b72486e300",
+      "wall_seconds": 293.14936140179634,
+      "failure_count": 0
+    }
+  },
+  "score_failures": 0,
+  "unscored_shared": 6,
+  "scoring_seconds": 104.45990467816591
+}
