@@ -145,7 +145,7 @@ def store_checkpoint(path, net, ema, opt, step, phase, branch, inventory, counts
     pending.rename(path)
 
 
-def train(args):
+def train(args, *, inventory=None, phase_steps=TOTAL):
     base = args.run.resolve()
     base.mkdir(parents=True,exist_ok=True)
     args.output.mkdir(parents=True,exist_ok=True)
@@ -159,7 +159,8 @@ def train(args):
     total_memory = torch.cuda.get_device_properties(0).total_memory
     torch.cuda.set_per_process_memory_fraction(args.memory_gib*GIB/total_memory,0)
     torch.cuda.reset_peak_memory_stats()
-    inventory = TrainingData()
+    if inventory is None:
+        inventory = TrainingData()
     frozen = frozen_inventory(inventory,base)
     net = model("cuda").train()
     net.footprint.requires_grad_(False)
@@ -190,7 +191,7 @@ def train(args):
             counts.update(saved["counts"])
             receipts=list(saved["batches"])
             reference_usage=saved.get("reference_usage",{})
-        elif args.phase!="1b" or saved["phase"]!="1a" or saved["step"]!=TOTAL:
+        elif args.phase!="1b" or saved["phase"]!="1a" or saved["step"]!=phase_steps:
             raise ValueError("1b requires its branch's complete 1a checkpoint")
         else:
             del saved
