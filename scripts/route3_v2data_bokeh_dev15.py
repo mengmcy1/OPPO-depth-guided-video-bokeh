@@ -105,7 +105,7 @@ def prepare(output):
     write(output / "preparation.json", dict(frames=prepared, geometry_sha256=geometry_sha, failures=failures))
 
 
-def render_frozen(output, method, arm):
+def render_frozen(output, method, arm, *, packet_source=None, optical_support=None, memory_gib=24, inventory_tag=""):
     started = time.monotonic()
     conf_path = ROOT / "configs" / CONFIGS[method]
     config = read(conf_path)
@@ -121,7 +121,7 @@ def render_frozen(output, method, arm):
     try:
         if commit != old["author_commit"] or config_sha != old["config_sha256"]:
             raise ValueError("Repository or config does not match the frozen 11-20 inventory")
-        torch = configure_gpu() if method != "deeplens" else None
+        torch = configure_gpu(memory_gib) if method != "deeplens" else None
         cv2.setNumThreads(2)
         infer, render = renderer(method, repo, config, arm)
         response = 1.
@@ -129,7 +129,7 @@ def render_frozen(output, method, arm):
             control = read(LEGACY / "calibration" / method / "control.json")
             response = control["radius_per_native_strength"]
             inventory["calibration"] = control
-        for scene, frame, path, meta in packets(output):
+        for scene, frame, path, meta in (packets(output) if packet_source is None else packet_source):
             dest = output_frame(output, label, scene, frame)
             if dest.with_suffix(".json").is_file() and method != "bokehdiff":
                 rows += len(read(dest.with_suffix(".json"))["rows"])
@@ -148,7 +148,8 @@ def render_frozen(output, method, arm):
                         a = 1 / np.ptp(inv)
                         b = -float(inv.min()) * a
                         fit = None
-                support = CAMFIX / "optical-support" / scene / f"f{frame:03d}.npz"
+                root = CAMFIX/"optical-support" if optical_support is None else optical_support
+                support = root / scene / f"f{frame:03d}.npz"
                 with np.load(support) as cached:
                     subjects = {case["id"]:cached[case["id"] + "/subject"] for case in meta["cases"]}
             except (ValueError, KeyError, OSError, RuntimeError, FloatingPointError) as error:
@@ -192,7 +193,7 @@ def render_frozen(output, method, arm):
         raise
     finally:
         inventory.update(completed=rows, wall_seconds=time.monotonic() - started)
-        write(output / "inventory" / f"{label}.json", inventory)
+        write(output / "inventory" / f"{label}{inventory_tag}.json", inventory)
 
 
 def main():
