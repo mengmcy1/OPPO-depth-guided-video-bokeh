@@ -20,7 +20,7 @@ OUT = PAIR.with_name("route3-v2data-da3-scale-diagnostic-2026-12-01")
 RECORD = PAIR_RECORD.with_name(OUT.name+".json")
 ARMS = ("A", "R6", "R6b")
 MODES = ("raw", "frame_aligned", "scene_aligned")
-ARCHIVES = {"A":PAIR, "R6":ABLATION, "R6b":PAIR}
+ARCHIVES = {"A":PAIR, "R5":ABLATION, "R6":ABLATION, "R6b":PAIR}
 OPTICAL_REGIONS = ("near_in_focus", "far_recoverable")
 PROTOCOL = {
     "frame_ids": list(FRAMES),
@@ -67,14 +67,14 @@ def save_scale_inputs(output, scene, frame, predicted, valid):
     save_npz(folder/f"f{frame:03d}.npz", inverse_depth=predicted, valid=valid)
 
 
-def analyze(output):
+def analyze(output, *, arms=ARMS):
     units = library_unit_paths("dev")
     if len(units)!=15:
         raise ValueError("Expected the registered set of 15 development scenes")
     output.mkdir(parents=True, exist_ok=True)
     write_json(output/"protocol.json",PROTOCOL)
     started = monotonic()
-    results = {arm:dict(scenes={},rmse={},regions={}) for arm in ARMS}
+    results = {arm:dict(scenes={},rmse={},regions={}) for arm in arms}
     errors = defaultdict(list)
     totals = defaultdict(float)
     counts = defaultdict(int)
@@ -89,7 +89,7 @@ def analyze(output):
             truth = inverse(ref["gt"])
             frames.append((frame,truth,valid,masks))
 
-        for arm in ARMS:
+        for arm in arms:
             frame_data = []
             for frame, truth, valid, masks in frames:
                 residual = residual_from_archive(archived_frame(arm,scene,frame),valid,masks)
@@ -121,7 +121,7 @@ def analyze(output):
                 frame_inverse_max_over_min=max(scale_list)/min(scale_list),frames=frame_rows)
         print("SCALE_ANALYSIS",scene,round(monotonic()-started,1),flush=True)
 
-    for arm in ARMS:
+    for arm in arms:
         for mode in MODES:
             results[arm]["rmse"][mode] = float(np.sqrt(totals[arm,mode]/counts[arm]))
             results[arm]["regions"][mode] = {k:stats(errors.pop((arm,mode,k))) for k in REGION_NAMES}
