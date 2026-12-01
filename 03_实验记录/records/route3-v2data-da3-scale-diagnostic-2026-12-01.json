@@ -1,0 +1,2233 @@
+{
+  "protocol": {
+    "frame_ids": [
+      1,
+      30,
+      60
+    ],
+    "development_scenes": 15,
+    "test_scenes": 0,
+    "valid_support": "Same positive, finite GT and valid masks used in the published DA3 evaluations.",
+    "scale": "Multiply predicted inverse depth by median(GT inverse depth / predicted inverse depth). Scene medians use all valid pixels in the three frames, with no per-frame reweighting.",
+    "time_variation": "Maximum / minimum of the three per-frame inverse-depth alignment factors.",
+    "regions": "Existing rod/gap/normal/boundary masks, including their existing overlaps.",
+    "optics": "Native frozen fixed surfels and original F2 assets, recomputed at the new P focus. Scale axial depth by 1 / scene inverse-depth factor with fixed intrinsics. f/1.4, 64 sub-apertures, same target images and score masks, A and unscaled R6b reused.",
+    "interpretation": "R6b approaching A after alignment supports a global scale error. A substantial residual supports persistent depth shape error."
+  },
+  "geometry": {
+    "A": {
+      "scenes": {
+        "development-000-8e840e827a5e835c": {
+          "inverse_multiplier": 1.0471846404345968,
+          "depth_multiplier": 0.954941431899713,
+          "frame_inverse_max_over_min": 1.0026866366077225,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.0469944403632028,
+              "depth_multiplier": 0.9551149093524314,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.028831857048055437,
+                "frame_aligned": 0.024113658504686063,
+                "scene_aligned": 0.024125566022992834
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0487090765436125,
+              "depth_multiplier": 0.953553299353382,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.028734715495651725,
+                "frame_aligned": 0.024017264043355066,
+                "scene_aligned": 0.023914931377765052
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0458991256646168,
+              "depth_multiplier": 0.9561151505548394,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.029060778408480776,
+                "frame_aligned": 0.022863684291589612,
+                "scene_aligned": 0.022898827679477478
+              }
+            }
+          ]
+        },
+        "development-001-c2e77289a531d9c6": {
+          "inverse_multiplier": 1.077630253163328,
+          "depth_multiplier": 0.9279620696101948,
+          "frame_inverse_max_over_min": 1.0067012200614125,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.0726844482010516,
+              "depth_multiplier": 0.9322406059648323,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0389849059944532,
+                "frame_aligned": 0.0325214664432976,
+                "scene_aligned": 0.03276977777366813
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0791939961653203,
+              "depth_multiplier": 0.9266174603947772,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0387171774353157,
+                "frame_aligned": 0.031206949814210915,
+                "scene_aligned": 0.031136695768651468
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0798727427449017,
+              "depth_multiplier": 0.9260350413680456,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.04038863427223418,
+                "frame_aligned": 0.031962663097815404,
+                "scene_aligned": 0.03190620898826149
+              }
+            }
+          ]
+        },
+        "development-002-9d1be93b64c29ff2": {
+          "inverse_multiplier": 1.0297418998074481,
+          "depth_multiplier": 0.9711171315715039,
+          "frame_inverse_max_over_min": 1.0364535561552757,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.049740145897499,
+              "depth_multiplier": 0.9526167060563616,
+              "valid_pixels": 220732,
+              "rmse": {
+                "raw": 0.016532568517580042,
+                "frame_aligned": 0.01906080734471691,
+                "scene_aligned": 0.017351910811159374
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0349595350555705,
+              "depth_multiplier": 0.966221350814751,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.030963566509810206,
+                "frame_aligned": 0.032146466579404356,
+                "scene_aligned": 0.031821422705892916
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0128192813496728,
+              "depth_multiplier": 0.9873429726450409,
+              "valid_pixels": 220732,
+              "rmse": {
+                "raw": 0.033160461067056904,
+                "frame_aligned": 0.03396506607129014,
+                "scene_aligned": 0.03545848187909532
+              }
+            }
+          ]
+        },
+        "development-003-8c92e9e93c0ff003": {
+          "inverse_multiplier": 1.1693323484882492,
+          "depth_multiplier": 0.8551888616549713,
+          "frame_inverse_max_over_min": 1.0013691790617436,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.1698422398880783,
+              "depth_multiplier": 0.8548161161420128,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.07694244487097535,
+                "frame_aligned": 0.03949811835376467,
+                "scene_aligned": 0.039464757016751256
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.1682427064353924,
+              "depth_multiplier": 0.8559865124698753,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0785725755328126,
+                "frame_aligned": 0.04723326741927753,
+                "scene_aligned": 0.04732294475565491
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.168944558919928,
+              "depth_multiplier": 0.8554725648613924,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.07704463855554454,
+                "frame_aligned": 0.045090641199039654,
+                "scene_aligned": 0.045125660368566425
+              }
+            }
+          ]
+        },
+        "development-004-403a5734469f072d": {
+          "inverse_multiplier": 1.048383885967372,
+          "depth_multiplier": 0.9538490751193425,
+          "frame_inverse_max_over_min": 1.0186074016238864,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.0598140971319348,
+              "depth_multiplier": 0.9435617083280894,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.09061206454444962,
+                "frame_aligned": 0.10200139506863574,
+                "scene_aligned": 0.0996025988544693
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0404539525653904,
+              "depth_multiplier": 0.9611189399918706,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.09406557308823815,
+                "frame_aligned": 0.10203296067696806,
+                "scene_aligned": 0.10374538941067445
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0469332913763405,
+              "depth_multiplier": 0.9551706954369173,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.09362843087867699,
+                "frame_aligned": 0.10283708503078566,
+                "scene_aligned": 0.10314914391487365
+              }
+            }
+          ]
+        },
+        "development-005-35442efa18790d0a": {
+          "inverse_multiplier": 0.954250264746199,
+          "depth_multiplier": 1.0479431203154752,
+          "frame_inverse_max_over_min": 1.2065490622394481,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.946993071584749,
+              "depth_multiplier": 1.055973934768653,
+              "valid_pixels": 254996,
+              "rmse": {
+                "raw": 0.24220620007379817,
+                "frame_aligned": 0.22639419562206056,
+                "scene_aligned": 0.22852295657039576
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8411908148736259,
+              "depth_multiplier": 1.1887909167793664,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.25431631048093617,
+                "frame_aligned": 0.20771857384494719,
+                "scene_aligned": 0.24012517477558457
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0149379888502106,
+              "depth_multiplier": 0.985281870405567,
+              "valid_pixels": 254996,
+              "rmse": {
+                "raw": 0.22364360222588095,
+                "frame_aligned": 0.22770683348926246,
+                "scene_aligned": 0.2115088953437512
+              }
+            }
+          ]
+        },
+        "development-006-cfa2a67575eca884": {
+          "inverse_multiplier": 1.195750975251599,
+          "depth_multiplier": 0.8362945301295608,
+          "frame_inverse_max_over_min": 1.0108374029621447,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.190827403999231,
+              "depth_multiplier": 0.8397522568271747,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.10776849882621635,
+                "frame_aligned": 0.09695172222153324,
+                "scene_aligned": 0.0982383093711271
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.1920671132956968,
+              "depth_multiplier": 0.8388789430112784,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.10685316044893121,
+                "frame_aligned": 0.09653628797490567,
+                "scene_aligned": 0.09751792053386889
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.2037328804347354,
+              "depth_multiplier": 0.8307490941336121,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.11406560195333905,
+                "frame_aligned": 0.10328355048885844,
+                "scene_aligned": 0.10132400403550405
+              }
+            }
+          ]
+        },
+        "development-007-7f68b7245eb4f8a2": {
+          "inverse_multiplier": 1.0271302984284376,
+          "depth_multiplier": 0.9735863127882135,
+          "frame_inverse_max_over_min": 1.047762745655425,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9972459195005406,
+              "depth_multiplier": 1.0027616864061362,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.04328987574782302,
+                "frame_aligned": 0.04312378730728668,
+                "scene_aligned": 0.0469257095739862
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0389266554915,
+              "depth_multiplier": 0.9625318541152605,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.04490317009480542,
+                "frame_aligned": 0.04621589289423916,
+                "scene_aligned": 0.045062526216884495
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0448771227095555,
+              "depth_multiplier": 0.9570503346908573,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.045455745300742305,
+                "frame_aligned": 0.046496771377700516,
+                "scene_aligned": 0.04493743411230787
+              }
+            }
+          ]
+        },
+        "development-008-6feda700c49fc611": {
+          "inverse_multiplier": 1.0812852607176002,
+          "depth_multiplier": 0.9248253317874185,
+          "frame_inverse_max_over_min": 1.0036543406050147,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.0783845848204898,
+              "depth_multiplier": 0.9273129587311952,
+              "valid_pixels": 235639,
+              "rmse": {
+                "raw": 0.022722914710403025,
+                "frame_aligned": 0.025368941180808655,
+                "scene_aligned": 0.02562795628042408
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0823253693966213,
+              "depth_multiplier": 0.9239365797712786,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.024700534357020316,
+                "frame_aligned": 0.02478716096008558,
+                "scene_aligned": 0.024727114778349685
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.081304950137238,
+              "depth_multiplier": 0.9248084916961502,
+              "valid_pixels": 234950,
+              "rmse": {
+                "raw": 0.02142497500295942,
+                "frame_aligned": 0.022488955928843153,
+                "scene_aligned": 0.02248743538299024
+              }
+            }
+          ]
+        },
+        "development-009-082e653bca2a3be9": {
+          "inverse_multiplier": 0.8840213997059403,
+          "depth_multiplier": 1.1311943357170298,
+          "frame_inverse_max_over_min": 1.0161517949147065,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.8918803991383234,
+              "depth_multiplier": 1.1212265691298235,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0765660727728566,
+                "frame_aligned": 0.04357335177068501,
+                "scene_aligned": 0.0444248017362678
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8841663501403032,
+              "depth_multiplier": 1.131008887458017,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.080382259875794,
+                "frame_aligned": 0.04693546642052364,
+                "scene_aligned": 0.04695044402944606
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.8777039056582937,
+              "depth_multiplier": 1.1393363907273286,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.08182407394439221,
+                "frame_aligned": 0.04878898744078306,
+                "scene_aligned": 0.04805252305034748
+              }
+            }
+          ]
+        },
+        "development-010-41701db7e3333e89": {
+          "inverse_multiplier": 0.9960245717126965,
+          "depth_multiplier": 1.0039912953959234,
+          "frame_inverse_max_over_min": 1.003500565791783,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9981480884957252,
+              "depth_multiplier": 1.0018553474435499,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.1267634177566908,
+                "frame_aligned": 0.12644127523861468,
+                "scene_aligned": 0.12609699460544205
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.9946661940426167,
+              "depth_multiplier": 1.0053624080011256,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.13526453985103767,
+                "frame_aligned": 0.1343079943321372,
+                "scene_aligned": 0.13453632752959516
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.9956498989006031,
+              "depth_multiplier": 1.0043691071572451,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.11843655786005629,
+                "frame_aligned": 0.1177050687767434,
+                "scene_aligned": 0.11776337427940808
+              }
+            }
+          ]
+        },
+        "development-011-d0fd8daa5ce0ec59": {
+          "inverse_multiplier": 0.9303003760913291,
+          "depth_multiplier": 1.0749216335927056,
+          "frame_inverse_max_over_min": 1.0392359765316135,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9129200128319473,
+              "depth_multiplier": 1.09538621778914,
+              "valid_pixels": 229008,
+              "rmse": {
+                "raw": 0.22651232356163795,
+                "frame_aligned": 0.2015883578867553,
+                "scene_aligned": 0.20575205607649752
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.9147368393664316,
+              "depth_multiplier": 1.0932105901546763,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.23300742785257625,
+                "frame_aligned": 0.2069855961582236,
+                "scene_aligned": 0.2109397903710543
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.9487393210306618,
+              "depth_multiplier": 1.0540303093094647,
+              "valid_pixels": 228640,
+              "rmse": {
+                "raw": 0.16819823731394826,
+                "frame_aligned": 0.15606824107119704,
+                "scene_aligned": 0.15247595255239657
+              }
+            }
+          ]
+        },
+        "development-012-edecf4a38be3ec1d": {
+          "inverse_multiplier": 1.006780589504218,
+          "depth_multiplier": 0.9932650772423444,
+          "frame_inverse_max_over_min": 1.0041971857279826,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.0066219769409033,
+              "depth_multiplier": 0.993421585170406,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.027403595974955165,
+                "frame_aligned": 0.026840314429097754,
+                "scene_aligned": 0.026836863286432117
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0045554886342614,
+              "depth_multiplier": 0.9954651697334761,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0276691374731462,
+                "frame_aligned": 0.027341007730696067,
+                "scene_aligned": 0.027320488953569526
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0087717945941237,
+              "depth_multiplier": 0.9913044807149342,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.027708039156253958,
+                "frame_aligned": 0.026647388012785437,
+                "scene_aligned": 0.026764634827600657
+              }
+            }
+          ]
+        },
+        "development-013-ce68041af26e6e53": {
+          "inverse_multiplier": 1.0056875921777308,
+          "depth_multiplier": 0.9943445735813297,
+          "frame_inverse_max_over_min": 1.0159438203392372,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9965630578460207,
+              "depth_multiplier": 1.0034487954644917,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.03402395105741959,
+                "frame_aligned": 0.03378799947658426,
+                "scene_aligned": 0.03456700039545217
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.0124520801970385,
+              "depth_multiplier": 0.9877010671017485,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.035487791756982676,
+                "frame_aligned": 0.03633789196157516,
+                "scene_aligned": 0.03577120617543695
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.0100179454827913,
+              "depth_multiplier": 0.9900814183276687,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0384635062108433,
+                "frame_aligned": 0.038993041890409565,
+                "scene_aligned": 0.03870027965816657
+              }
+            }
+          ]
+        },
+        "development-014-46267e4acd6e6f30": {
+          "inverse_multiplier": 0.5269782072912521,
+          "depth_multiplier": 1.8976116776064642,
+          "frame_inverse_max_over_min": 1.0326628975405359,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.5185839781488425,
+              "depth_multiplier": 1.928327989556559,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.326230907372798,
+                "frame_aligned": 0.12057197364718626,
+                "scene_aligned": 0.11819207488334589
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.5274627396806904,
+              "depth_multiplier": 1.8958685131112183,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.310884804944629,
+                "frame_aligned": 0.11972432185161284,
+                "scene_aligned": 0.11987482830507609
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.5355224334932817,
+              "depth_multiplier": 1.8673354045634867,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.30083257276281733,
+                "frame_aligned": 0.12018008502984932,
+                "scene_aligned": 0.1229398572305183
+              }
+            }
+          ]
+        }
+      },
+      "rmse": {
+        "raw": 0.13099555150349126,
+        "frame_aligned": 0.09847279847597747,
+        "scene_aligned": 0.09972182995684403
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.051495492458343506,
+            "p95": 0.23272885382175446,
+            "signed_p50": -0.04740804433822632
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.09253039956092834,
+            "p95": 0.5005339533090591,
+            "signed_p50": 0.015835881233215332
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.018983207643032074,
+            "p95": 0.32903945147991176,
+            "signed_p50": -0.006810858845710754
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.07672613859176636,
+            "p95": 0.503488093614578,
+            "signed_p50": 0.03089851140975952
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.07661736011505127,
+            "p95": 0.2514362037181854,
+            "signed_p50": -0.0221230611205101
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04639953188598156,
+            "p95": 0.4504784196615219,
+            "signed_p50": 0.03815600275993347
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.010515849106013775,
+            "p95": 0.14431499764323158,
+            "signed_p50": -0.0005651100073009729
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.09628617763519287,
+            "p95": 0.4641325831413263,
+            "signed_p50": 0.060517944395542145
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.0709008276462555,
+            "p95": 0.2389780879020691,
+            "signed_p50": -0.0201108381152153
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.047042595222592354,
+            "p95": 0.47009439021348953,
+            "signed_p50": 0.0405559167265892
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.010869469027966261,
+            "p95": 0.14518308192491503,
+            "signed_p50": -0.0005613538669422269
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.09380053728818893,
+            "p95": 0.472623473405838,
+            "signed_p50": 0.060913391411304474
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0159438203392372,
+        "max": 1.2065490622394481
+      }
+    },
+    "R6": {
+      "scenes": {
+        "development-000-8e840e827a5e835c": {
+          "inverse_multiplier": 0.9842382328427508,
+          "depth_multiplier": 1.0160141789165462,
+          "frame_inverse_max_over_min": 1.00326308972537,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9848593367487646,
+              "depth_multiplier": 1.0153734271344963,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.061414425646877484,
+                "frame_aligned": 0.06150407367396464,
+                "scene_aligned": 0.06152282559404386
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.9850836514253399,
+              "depth_multiplier": 1.015142215133788,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.057158194462296905,
+                "frame_aligned": 0.05703947768774148,
+                "scene_aligned": 0.05705510832319997
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.9818796898976853,
+              "depth_multiplier": 1.0184547152657806,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0755265164192909,
+                "frame_aligned": 0.07501893613390571,
+                "scene_aligned": 0.07503740613388733
+              }
+            }
+          ]
+        },
+        "development-001-c2e77289a531d9c6": {
+          "inverse_multiplier": 0.43944622593792526,
+          "depth_multiplier": 2.2755912805159846,
+          "frame_inverse_max_over_min": 1.0008976143074517,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.4395021619004721,
+              "depth_multiplier": 2.2753016633088965,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.3131604661969181,
+                "frame_aligned": 0.17640181036955754,
+                "scene_aligned": 0.17641571483223834
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.4395703632239395,
+              "depth_multiplier": 2.2749486399986187,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.3140754613809024,
+                "frame_aligned": 0.17550823880967456,
+                "scene_aligned": 0.17553833256703535
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.43917615242603025,
+              "depth_multiplier": 2.2769906664465993,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.314363134772565,
+                "frame_aligned": 0.17063801268246248,
+                "scene_aligned": 0.17057144437073266
+              }
+            }
+          ]
+        },
+        "development-002-9d1be93b64c29ff2": {
+          "inverse_multiplier": 0.6524848082325194,
+          "depth_multiplier": 1.5326027324817655,
+          "frame_inverse_max_over_min": 2.38808221473162,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.3731531408694897,
+              "depth_multiplier": 2.679864887830999,
+              "valid_pixels": 220732,
+              "rmse": {
+                "raw": 0.3119656681641528,
+                "frame_aligned": 0.05244065787768159,
+                "scene_aligned": 0.1393002462230762
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8732958212114643,
+              "depth_multiplier": 1.1450873526599126,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2702095662638361,
+                "frame_aligned": 0.2129083797174187,
+                "scene_aligned": 0.12417832086294475
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.8911203790816711,
+              "depth_multiplier": 1.1221828424915308,
+              "valid_pixels": 220732,
+              "rmse": {
+                "raw": 0.21514076671080182,
+                "frame_aligned": 0.17502877648526305,
+                "scene_aligned": 0.10572100699830962
+              }
+            }
+          ]
+        },
+        "development-003-8c92e9e93c0ff003": {
+          "inverse_multiplier": 0.8620416795671586,
+          "depth_multiplier": 1.1600367171365913,
+          "frame_inverse_max_over_min": 1.006815729153764,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.8656197013952349,
+              "depth_multiplier": 1.1552417284266594,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.08143356320795726,
+                "frame_aligned": 0.024421472788664387,
+                "scene_aligned": 0.024434601400038797
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8646575535897246,
+              "depth_multiplier": 1.1565272238106123,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.08001714871380104,
+                "frame_aligned": 0.02351384269424292,
+                "scene_aligned": 0.023610334128726467
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.8597598113835533,
+              "depth_multiplier": 1.163115543154742,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.08783755662873934,
+                "frame_aligned": 0.040042341902847424,
+                "scene_aligned": 0.04000115158922021
+              }
+            }
+          ]
+        },
+        "development-004-403a5734469f072d": {
+          "inverse_multiplier": 0.6279723583731613,
+          "depth_multiplier": 1.592426779087254,
+          "frame_inverse_max_over_min": 1.6025590659291162,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.6526845423779658,
+              "depth_multiplier": 1.532133726281671,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.22715705725429092,
+                "frame_aligned": 0.09697093802646611,
+                "scene_aligned": 0.09339548432099036
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.48287066389947975,
+              "depth_multiplier": 2.0709479261473054,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.48281566576889184,
+                "frame_aligned": 0.1466696884214679,
+                "scene_aligned": 0.22483264848842957
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.7738287601033225,
+              "depth_multiplier": 1.2922755673574071,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.19022685457244656,
+                "frame_aligned": 0.10507196090419953,
+                "scene_aligned": 0.08210351743581817
+              }
+            }
+          ]
+        },
+        "development-005-35442efa18790d0a": {
+          "inverse_multiplier": 0.4459366963916068,
+          "depth_multiplier": 2.2424707544629454,
+          "frame_inverse_max_over_min": 1.6082886241658232,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.5468914168742782,
+              "depth_multiplier": 1.8285165375522512,
+              "valid_pixels": 254996,
+              "rmse": {
+                "raw": 0.26324595653067284,
+                "frame_aligned": 0.14738572327082727,
+                "scene_aligned": 0.14108373423007517
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.3400455668570909,
+              "depth_multiplier": 2.9407823464443648,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.29194807759682767,
+                "frame_aligned": 0.16443043524764028,
+                "scene_aligned": 0.15889194172152102
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.4892018654357564,
+              "depth_multiplier": 2.0441459255459917,
+              "valid_pixels": 254996,
+              "rmse": {
+                "raw": 0.2666062831743212,
+                "frame_aligned": 0.14369241633440266,
+                "scene_aligned": 0.1420885305614465
+              }
+            }
+          ]
+        },
+        "development-006-cfa2a67575eca884": {
+          "inverse_multiplier": 1.8445055693723287,
+          "depth_multiplier": 0.5421507078128761,
+          "frame_inverse_max_over_min": 1.047487313948532,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.9130986457645935,
+              "depth_multiplier": 0.5227121989835175,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2616461293995295,
+                "frame_aligned": 0.6501214007327999,
+                "scene_aligned": 0.6116710573673941
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.8263692746340918,
+              "depth_multiplier": 0.5475343972813753,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.25373944611178967,
+                "frame_aligned": 0.6046024577468218,
+                "scene_aligned": 0.6148626227897768
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.8498643566935946,
+              "depth_multiplier": 0.5405801762608028,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2563166001345737,
+                "frame_aligned": 0.6184726268938336,
+                "scene_aligned": 0.6154436138512124
+              }
+            }
+          ]
+        },
+        "development-007-7f68b7245eb4f8a2": {
+          "inverse_multiplier": 1.153655067118686,
+          "depth_multiplier": 0.8668102178041417,
+          "frame_inverse_max_over_min": 1.045643423628234,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.186926513535814,
+              "depth_multiplier": 0.8425121425765726,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.12915709192715025,
+                "frame_aligned": 0.13940434873413324,
+                "scene_aligned": 0.13408146507781937
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.165311382149343,
+              "depth_multiplier": 0.8581397344249425,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.12644123682012307,
+                "frame_aligned": 0.1387963525636871,
+                "scene_aligned": 0.13669188252225373
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.135115936001728,
+              "depth_multiplier": 0.8809672812121261,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.12709074597369316,
+                "frame_aligned": 0.13200668913571542,
+                "scene_aligned": 0.13473608301021778
+              }
+            }
+          ]
+        },
+        "development-008-6feda700c49fc611": {
+          "inverse_multiplier": 0.4296894615169385,
+          "depth_multiplier": 2.3272621033564254,
+          "frame_inverse_max_over_min": 1.017337357171537,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.42897427705663865,
+              "depth_multiplier": 2.3311421068447125,
+              "valid_pixels": 235639,
+              "rmse": {
+                "raw": 0.2359227575702309,
+                "frame_aligned": 0.0585900413368389,
+                "scene_aligned": 0.05855128199995276
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.43149147404686083,
+              "depth_multiplier": 2.317542895161349,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.23406792309227403,
+                "frame_aligned": 0.05164205200990316,
+                "scene_aligned": 0.051767668529360364
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.42413804133421346,
+              "depth_multiplier": 2.357722964095119,
+              "valid_pixels": 234950,
+              "rmse": {
+                "raw": 0.26304820403905255,
+                "frame_aligned": 0.03394611452019667,
+                "scene_aligned": 0.033997286598010726
+              }
+            }
+          ]
+        },
+        "development-009-082e653bca2a3be9": {
+          "inverse_multiplier": 1.3083331473094852,
+          "depth_multiplier": 0.7643313188666393,
+          "frame_inverse_max_over_min": 1.0116636234290046,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.318170220905396,
+              "depth_multiplier": 0.7586273640085283,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.215529434901782,
+                "frame_aligned": 0.13388939389082172,
+                "scene_aligned": 0.13555443554377317
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.302972836403365,
+              "depth_multiplier": 0.7674757079052622,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2185502939764967,
+                "frame_aligned": 0.1446643340518608,
+                "scene_aligned": 0.1438433206797888
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.3083848055613658,
+              "depth_multiplier": 0.764301141185255,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2033974296128319,
+                "frame_aligned": 0.12207286651988564,
+                "scene_aligned": 0.12208122119317691
+              }
+            }
+          ]
+        },
+        "development-010-41701db7e3333e89": {
+          "inverse_multiplier": 0.4845030123002335,
+          "depth_multiplier": 2.0639706557290234,
+          "frame_inverse_max_over_min": 1.0055479066905935,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.4854538935915976,
+              "depth_multiplier": 2.059927859681108,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.9364246577179168,
+                "frame_aligned": 0.08673146983861106,
+                "scene_aligned": 0.08657077201825689
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.4844746782944756,
+              "depth_multiplier": 2.0640913649405954,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.9487638955869527,
+                "frame_aligned": 0.09576393944876102,
+                "scene_aligned": 0.09576979286865761
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.48277550016418214,
+              "depth_multiplier": 2.0713561472359725,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.9434139339372066,
+                "frame_aligned": 0.08840893571880909,
+                "scene_aligned": 0.08882234814087228
+              }
+            }
+          ]
+        },
+        "development-011-d0fd8daa5ce0ec59": {
+          "inverse_multiplier": 0.8394820394582291,
+          "depth_multiplier": 1.1912107144607444,
+          "frame_inverse_max_over_min": 1.0534368933521006,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.8277495234321338,
+              "depth_multiplier": 1.2080949268972776,
+              "valid_pixels": 229008,
+              "rmse": {
+                "raw": 0.29834926251889426,
+                "frame_aligned": 0.3091237029132719,
+                "scene_aligned": 0.3079273442788344
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8300921747800358,
+              "depth_multiplier": 1.2046854920238077,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2752976468448165,
+                "frame_aligned": 0.2752609211665997,
+                "scene_aligned": 0.2745590394531045
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.8719818864380289,
+              "depth_multiplier": 1.1468128129185275,
+              "valid_pixels": 228640,
+              "rmse": {
+                "raw": 0.2094308660872309,
+                "frame_aligned": 0.22485164179130357,
+                "scene_aligned": 0.22966672662249624
+              }
+            }
+          ]
+        },
+        "development-012-edecf4a38be3ec1d": {
+          "inverse_multiplier": 0.5828742129952613,
+          "depth_multiplier": 1.7156360286745604,
+          "frame_inverse_max_over_min": 1.0011664065044479,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.5831803845940431,
+              "depth_multiplier": 1.7147353141791775,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.5145718327671229,
+                "frame_aligned": 0.01052582634172102,
+                "scene_aligned": 0.010519673123643656
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.5825009516951388,
+              "depth_multiplier": 1.7167353926030424,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.5159302495453857,
+                "frame_aligned": 0.008773525372194715,
+                "scene_aligned": 0.008800954502770991
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.5829110404472614,
+              "depth_multiplier": 1.7155276373436172,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.5154172518279218,
+                "frame_aligned": 0.010316494023714096,
+                "scene_aligned": 0.010314644044571927
+              }
+            }
+          ]
+        },
+        "development-013-ce68041af26e6e53": {
+          "inverse_multiplier": 0.5468970168870628,
+          "depth_multiplier": 1.82849781425395,
+          "frame_inverse_max_over_min": 1.0033477737135679,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.5459865802838275,
+              "depth_multiplier": 1.8315468476902061,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2539235272373462,
+                "frame_aligned": 0.08025255277340795,
+                "scene_aligned": 0.07972055311959433
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.5464382339699657,
+              "depth_multiplier": 1.8300329988530117,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.25314813497463556,
+                "frame_aligned": 0.0774460281407374,
+                "scene_aligned": 0.07717946575528155
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.5478144198052626,
+              "depth_multiplier": 1.825435702031138,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.25344909587046005,
+                "frame_aligned": 0.07855972834333481,
+                "scene_aligned": 0.07909882905514319
+              }
+            }
+          ]
+        },
+        "development-014-46267e4acd6e6f30": {
+          "inverse_multiplier": 0.7700231960929389,
+          "depth_multiplier": 1.2986621767681188,
+          "frame_inverse_max_over_min": 1.0080070814561268,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.7668100721325192,
+              "depth_multiplier": 1.3041038926614168,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.24410417855109226,
+                "frame_aligned": 0.1192737926557958,
+                "scene_aligned": 0.12053811382499897
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.7726923046720937,
+              "depth_multiplier": 1.2941762121267255,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.24289123495729475,
+                "frame_aligned": 0.1226835167304441,
+                "scene_aligned": 0.12165763760278338
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.7729499828414628,
+              "depth_multiplier": 1.2937447728815161,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.23425290517901054,
+                "frame_aligned": 0.12173474887461504,
+                "scene_aligned": 0.12076392572975962
+              }
+            }
+          ]
+        }
+      },
+      "rmse": {
+        "raw": 0.3572442912858073,
+        "frame_aligned": 0.20566537389345135,
+        "scene_aligned": 0.20276419076676172
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.038448214530944824,
+            "p95": 0.3011680245399475,
+            "signed_p50": -0.015173077583312988
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.25994232296943665,
+            "p95": 0.6897757053375244,
+            "signed_p50": 0.25994232296943665
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.18933327496051788,
+            "p95": 0.9990697503089905,
+            "signed_p50": 0.10246811807155609
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.15390515327453613,
+            "p95": 0.6776038467884061,
+            "signed_p50": 0.09877806901931763
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.16553254425525665,
+            "p95": 0.5019835531711578,
+            "signed_p50": -0.16553254425525665
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.05771243944764137,
+            "p95": 0.18339243531227112,
+            "signed_p50": 0.04547976702451706
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.008887323550879955,
+            "p95": 0.4027174726128574,
+            "signed_p50": -0.0005239024758338928
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.08771100640296936,
+            "p95": 0.48018911480903614,
+            "signed_p50": 0.007340331561863422
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.21274691820144653,
+            "p95": 0.4669000804424286,
+            "signed_p50": -0.21274691820144653
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.06630227342247963,
+            "p95": 0.32130247354507446,
+            "signed_p50": 0.04721113294363022
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.01014110166579485,
+            "p95": 0.39473359733819946,
+            "signed_p50": -0.0006021657027304173
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.08979113399982452,
+            "p95": 0.45290308892726894,
+            "signed_p50": 0.00791839323937893
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0116636234290046,
+        "max": 2.38808221473162
+      }
+    },
+    "R6b": {
+      "scenes": {
+        "development-000-8e840e827a5e835c": {
+          "inverse_multiplier": 0.9884330445006492,
+          "depth_multiplier": 1.0117023156638743,
+          "frame_inverse_max_over_min": 1.0022006383186843,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9891857440890158,
+              "depth_multiplier": 1.0109324825752959,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.04652656349500495,
+                "frame_aligned": 0.045616434535484744,
+                "scene_aligned": 0.04557140963821959
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.9887798606581025,
+              "depth_multiplier": 1.011347459417741,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.044207580793377825,
+                "frame_aligned": 0.043023532662178926,
+                "scene_aligned": 0.04299576848982963
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.9870136839550386,
+              "depth_multiplier": 1.0131571793340537,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.07504041928417632,
+                "frame_aligned": 0.07472504143072217,
+                "scene_aligned": 0.0747385482321371
+              }
+            }
+          ]
+        },
+        "development-001-c2e77289a531d9c6": {
+          "inverse_multiplier": 0.4394346583204463,
+          "depth_multiplier": 2.275651182867729,
+          "frame_inverse_max_over_min": 1.0007045616590773,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.4395311230559067,
+              "depth_multiplier": 2.2751517413541698,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.3129241330656069,
+                "frame_aligned": 0.17656355979369082,
+                "scene_aligned": 0.17658753810774963
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.4395127161849024,
+              "depth_multiplier": 2.275247025115199,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.3136190182267619,
+                "frame_aligned": 0.17530004911668473,
+                "scene_aligned": 0.17531905942592335
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.43922166431139675,
+              "depth_multiplier": 2.276754726039711,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.313746169133302,
+                "frame_aligned": 0.17021979179765764,
+                "scene_aligned": 0.17016694078912833
+              }
+            }
+          ]
+        },
+        "development-002-9d1be93b64c29ff2": {
+          "inverse_multiplier": 0.6443422923656417,
+          "depth_multiplier": 1.5519701435840798,
+          "frame_inverse_max_over_min": 2.208980817002447,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.376146568173225,
+              "depth_multiplier": 2.6585381460651125,
+              "valid_pixels": 220732,
+              "rmse": {
+                "raw": 0.2997056536831808,
+                "frame_aligned": 0.0566518155870572,
+                "scene_aligned": 0.12941585054316013
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8309005534759573,
+              "depth_multiplier": 1.2035134599641781,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.27061326568772337,
+                "frame_aligned": 0.1943937491849761,
+                "scene_aligned": 0.12092140096342943
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.8227365787965847,
+              "depth_multiplier": 1.2154558649412406,
+              "valid_pixels": 220732,
+              "rmse": {
+                "raw": 0.23308271311361187,
+                "frame_aligned": 0.16506538606875407,
+                "scene_aligned": 0.11121841793115973
+              }
+            }
+          ]
+        },
+        "development-003-8c92e9e93c0ff003": {
+          "inverse_multiplier": 0.8638420275971118,
+          "depth_multiplier": 1.157619064658881,
+          "frame_inverse_max_over_min": 1.007290015010869,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.867020616074569,
+              "depth_multiplier": 1.1533751118024094,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.07761377415880819,
+                "frame_aligned": 0.02383150829417201,
+                "scene_aligned": 0.024023214816374813
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.8649568604762793,
+              "depth_multiplier": 1.1561270228544815,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.07794178360839737,
+                "frame_aligned": 0.023532130608040693,
+                "scene_aligned": 0.023606813166803933
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.8607457665161244,
+              "depth_multiplier": 1.161783233680612,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.0843639343534633,
+                "frame_aligned": 0.03802515798816018,
+                "scene_aligned": 0.037890351704120986
+              }
+            }
+          ]
+        },
+        "development-004-403a5734469f072d": {
+          "inverse_multiplier": 0.6727932342905746,
+          "depth_multiplier": 1.4863407493305842,
+          "frame_inverse_max_over_min": 1.5542567361796367,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.7072929909728591,
+              "depth_multiplier": 1.4138412408477732,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2001291387650412,
+                "frame_aligned": 0.09766238496553233,
+                "scene_aligned": 0.09209341220001861
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.5147148638461525,
+              "depth_multiplier": 1.942823241061285,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.47386350481435285,
+                "frame_aligned": 0.1581963014722937,
+                "scene_aligned": 0.2483802559349198
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.7999990443446671,
+              "depth_multiplier": 1.2500014932132415,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.1593788982018026,
+                "frame_aligned": 0.09130836417868175,
+                "scene_aligned": 0.07444323110177853
+              }
+            }
+          ]
+        },
+        "development-005-35442efa18790d0a": {
+          "inverse_multiplier": 0.381984600758751,
+          "depth_multiplier": 2.6179065805628308,
+          "frame_inverse_max_over_min": 1.3943573891761838,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.46562633469842724,
+              "depth_multiplier": 2.147644850559561,
+              "valid_pixels": 254996,
+              "rmse": {
+                "raw": 0.2431068430640564,
+                "frame_aligned": 0.14590680480543713,
+                "scene_aligned": 0.14910985251164158
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.3339361474417468,
+              "depth_multiplier": 2.994584466703905,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2751207263899981,
+                "frame_aligned": 0.1699008044155315,
+                "scene_aligned": 0.165076368384458
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.38616065794906695,
+              "depth_multiplier": 2.5895957535163925,
+              "valid_pixels": 254996,
+              "rmse": {
+                "raw": 0.25942085208446247,
+                "frame_aligned": 0.14785456809577577,
+                "scene_aligned": 0.14809481215152218
+              }
+            }
+          ]
+        },
+        "development-006-cfa2a67575eca884": {
+          "inverse_multiplier": 1.8445811316062917,
+          "depth_multiplier": 0.5421284989124786,
+          "frame_inverse_max_over_min": 1.0398429843255983,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.8964301120159694,
+              "depth_multiplier": 0.5273065396208912,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.26318122384241405,
+                "frame_aligned": 0.6361364907209512,
+                "scene_aligned": 0.6073702716109768
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.8237658383067519,
+              "depth_multiplier": 0.5483160058137919,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2557804711961895,
+                "frame_aligned": 0.5960978448436947,
+                "scene_aligned": 0.6077105476311225
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.8512135553367859,
+              "depth_multiplier": 0.5401861914402809,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.258875229981236,
+                "frame_aligned": 0.6117094037709923,
+                "scene_aligned": 0.6080155971207767
+              }
+            }
+          ]
+        },
+        "development-007-7f68b7245eb4f8a2": {
+          "inverse_multiplier": 1.1638678214656282,
+          "depth_multiplier": 0.8592040965104837,
+          "frame_inverse_max_over_min": 1.0403919683198235,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.1936141314433444,
+              "depth_multiplier": 0.8377916896734274,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.12596445333554962,
+                "frame_aligned": 0.13674956894371093,
+                "scene_aligned": 0.13170561088775765
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.1772697433515813,
+              "depth_multiplier": 0.8494230023724977,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.12583503075657226,
+                "frame_aligned": 0.14481691687704662,
+                "scene_aligned": 0.14192588642949638
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.1472734967100586,
+              "depth_multiplier": 0.8716317450613279,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.12354124691647128,
+                "frame_aligned": 0.1252112907107811,
+                "scene_aligned": 0.12741149083370854
+              }
+            }
+          ]
+        },
+        "development-008-6feda700c49fc611": {
+          "inverse_multiplier": 0.4316781134425928,
+          "depth_multiplier": 2.3165408874336784,
+          "frame_inverse_max_over_min": 1.0186934064349893,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.43148205303306314,
+              "depth_multiplier": 2.317593496579041,
+              "valid_pixels": 235639,
+              "rmse": {
+                "raw": 0.2277687281225047,
+                "frame_aligned": 0.06743704990445651,
+                "scene_aligned": 0.06742568457797588
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.43274563508104363,
+              "depth_multiplier": 2.310826312119179,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.23037733093968746,
+                "frame_aligned": 0.05361905875466394,
+                "scene_aligned": 0.05369695879363594
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.4248045902206009,
+              "depth_multiplier": 2.3540235275722896,
+              "valid_pixels": 234950,
+              "rmse": {
+                "raw": 0.25862730031582565,
+                "frame_aligned": 0.03447651467608251,
+                "scene_aligned": 0.034423053215712596
+              }
+            }
+          ]
+        },
+        "development-009-082e653bca2a3be9": {
+          "inverse_multiplier": 1.32830341916126,
+          "depth_multiplier": 0.752840040592109,
+          "frame_inverse_max_over_min": 1.0080484272885692,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 1.3339620341014453,
+              "depth_multiplier": 0.7496465224916228,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2142196776327761,
+                "frame_aligned": 0.12746193298339306,
+                "scene_aligned": 0.12839204237949048
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 1.3233114580511898,
+              "depth_multiplier": 0.7556799980200254,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2221388253585928,
+                "frame_aligned": 0.14281939958903295,
+                "scene_aligned": 0.1420548377295182
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 1.3259203773902832,
+              "depth_multiplier": 0.7541931001680737,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.20321520927841238,
+                "frame_aligned": 0.11647998331928663,
+                "scene_aligned": 0.11610927433183452
+              }
+            }
+          ]
+        },
+        "development-010-41701db7e3333e89": {
+          "inverse_multiplier": 0.48436786240681395,
+          "depth_multiplier": 2.064546551521855,
+          "frame_inverse_max_over_min": 1.004846679864249,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.48515618276975686,
+              "depth_multiplier": 2.0611919120374793,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.9377241492405054,
+                "frame_aligned": 0.08570996045766147,
+                "scene_aligned": 0.08557112778316801
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.4844305134149588,
+              "depth_multiplier": 2.06427954537911,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.9499849216480557,
+                "frame_aligned": 0.0957051439424662,
+                "scene_aligned": 0.0956916715374878
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.4828161275661473,
+              "depth_multiplier": 2.0711818493739047,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.9412553735489102,
+                "frame_aligned": 0.0855706022531502,
+                "scene_aligned": 0.08591656330681681
+              }
+            }
+          ]
+        },
+        "development-011-d0fd8daa5ce0ec59": {
+          "inverse_multiplier": 0.9322213956264235,
+          "depth_multiplier": 1.0727065530694362,
+          "frame_inverse_max_over_min": 1.0139140659232107,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.9270202843958479,
+              "depth_multiplier": 1.0787250471565615,
+              "valid_pixels": 229008,
+              "rmse": {
+                "raw": 0.31747760808505127,
+                "frame_aligned": 0.3204772673942845,
+                "scene_aligned": 0.32018811059681007
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.9280099306286451,
+              "depth_multiplier": 1.0775746756530804,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.27981249631510896,
+                "frame_aligned": 0.2769380522531312,
+                "scene_aligned": 0.276977820818976
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.9399189057450852,
+              "depth_multiplier": 1.0639215722629687,
+              "valid_pixels": 228640,
+              "rmse": {
+                "raw": 0.2267110936640505,
+                "frame_aligned": 0.23289240993448737,
+                "scene_aligned": 0.23376649455202556
+              }
+            }
+          ]
+        },
+        "development-012-edecf4a38be3ec1d": {
+          "inverse_multiplier": 0.5825753036749117,
+          "depth_multiplier": 1.716516291871547,
+          "frame_inverse_max_over_min": 1.0013293396787886,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.5828627285939625,
+              "depth_multiplier": 1.7156698326075783,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.5153877122781347,
+                "frame_aligned": 0.010431816116454735,
+                "scene_aligned": 0.01042272186046735
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.5820889346765132,
+              "depth_multiplier": 1.717950540591764,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.5168417266710016,
+                "frame_aligned": 0.00890826340232153,
+                "scene_aligned": 0.008949605829040957
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.5827302911781773,
+              "depth_multiplier": 1.71605975378108,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.5161520093088415,
+                "frame_aligned": 0.01018184024721294,
+                "scene_aligned": 0.010171442503468886
+              }
+            }
+          ]
+        },
+        "development-013-ce68041af26e6e53": {
+          "inverse_multiplier": 0.5451697304472981,
+          "depth_multiplier": 1.8342911283418561,
+          "frame_inverse_max_over_min": 1.0039731914522205,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.5438302052110696,
+              "depth_multiplier": 1.8388092283544333,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2544271078065963,
+                "frame_aligned": 0.0821621150119489,
+                "scene_aligned": 0.08138314012265928
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.544482033600233,
+              "depth_multiplier": 1.836607892069062,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.25507583521118254,
+                "frame_aligned": 0.079123525626594,
+                "scene_aligned": 0.07872938629942677
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.5459909467338736,
+              "depth_multiplier": 1.8315322002718464,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2557836006825066,
+                "frame_aligned": 0.08010506250424959,
+                "scene_aligned": 0.08058024976924776
+              }
+            }
+          ]
+        },
+        "development-014-46267e4acd6e6f30": {
+          "inverse_multiplier": 0.7751047976539187,
+          "depth_multiplier": 1.290148123230294,
+          "frame_inverse_max_over_min": 1.0077916556964113,
+          "frames": [
+            {
+              "frame": 1,
+              "inverse_multiplier": 0.7722572558676865,
+              "depth_multiplier": 1.2949052824067393,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.24238931299274977,
+                "frame_aligned": 0.12125118269963607,
+                "scene_aligned": 0.12237610322432363
+              }
+            },
+            {
+              "frame": 30,
+              "inverse_multiplier": 0.7782744185144628,
+              "depth_multiplier": 1.2848938320608785,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2415218831205972,
+                "frame_aligned": 0.1250171280471796,
+                "scene_aligned": 0.12379295801589316
+              }
+            },
+            {
+              "frame": 60,
+              "inverse_multiplier": 0.777256318379937,
+              "depth_multiplier": 1.2865768683416245,
+              "valid_pixels": 262144,
+              "rmse": {
+                "raw": 0.2328554635381177,
+                "frame_aligned": 0.12370282933663881,
+                "scene_aligned": 0.12299037963049486
+              }
+            }
+          ]
+        }
+      },
+      "rmse": {
+        "raw": 0.35595016498883225,
+        "frame_aligned": 0.20359042141833952,
+        "scene_aligned": 0.20246593188656611
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.06081712245941162,
+            "p95": 0.2943108081817627,
+            "signed_p50": -0.0183144211769104
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.2177029699087143,
+            "p95": 0.6798039972782135,
+            "signed_p50": 0.2177029699087143
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.1959002986550331,
+            "p95": 0.9988185733556747,
+            "signed_p50": 0.10026891529560089
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.15881168842315674,
+            "p95": 0.673823893070221,
+            "signed_p50": 0.0852929949760437
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.18050619959831238,
+            "p95": 0.5187304317951202,
+            "signed_p50": -0.18050619959831238
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04601643793284893,
+            "p95": 0.20469684898853302,
+            "signed_p50": 0.037758998572826385
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.008497269358485937,
+            "p95": 0.40748550593852984,
+            "signed_p50": -0.00039859075332060456
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.08375555276870728,
+            "p95": 0.4983167767524719,
+            "signed_p50": 0.003828249638900161
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.22458188235759735,
+            "p95": 0.5126819610595703,
+            "signed_p50": -0.22458188235759735
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04915879853069782,
+            "p95": 0.3591289147734642,
+            "signed_p50": 0.033976659178733826
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.009711364284157753,
+            "p95": 0.4011805862188338,
+            "signed_p50": -0.0004697268013842404
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.07716672867536545,
+            "p95": 0.4932887762784957,
+            "signed_p50": 0.004490676801651716
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0080484272885692,
+        "max": 2.208980817002447
+      }
+    }
+  },
+  "optical": {
+    "near_in_focus": {
+      "A": {
+        "psnr": 35.83097831003185,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 1165.081473108194,
+        "cases": 42
+      },
+      "R6b_raw": {
+        "psnr": 32.78921084606681,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 2347.1078320827596,
+        "cases": 42
+      },
+      "R6b_scene_aligned": {
+        "psnr": 34.30926383700724,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 1653.970440153658,
+        "cases": 42
+      },
+      "aligned_vs_A": {
+        "median_db": -0.288617322023347,
+        "positive": 4,
+        "negative": 10,
+        "ties": 0,
+        "paired_scenes": 14,
+        "support_mismatch_cases": 0
+      },
+      "aligned_vs_raw": {
+        "median_db": 0.18189334477584396,
+        "positive": 10,
+        "negative": 4,
+        "ties": 0,
+        "paired_scenes": 14,
+        "support_mismatch_cases": 0
+      }
+    },
+    "far_recoverable": {
+      "A": {
+        "psnr": 30.56629634889203,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 440.8872005424632,
+        "cases": 45
+      },
+      "R6b_raw": {
+        "psnr": 21.25737871595191,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 3760.271942863194,
+        "cases": 45
+      },
+      "R6b_scene_aligned": {
+        "psnr": 19.62009577028048,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 5482.107516818147,
+        "cases": 45
+      },
+      "aligned_vs_A": {
+        "median_db": -5.298593307558594,
+        "positive": 1,
+        "negative": 14,
+        "ties": 0,
+        "paired_scenes": 15,
+        "support_mismatch_cases": 0
+      },
+      "aligned_vs_raw": {
+        "median_db": -0.46383938747430165,
+        "positive": 6,
+        "negative": 9,
+        "ties": 0,
+        "paired_scenes": 15,
+        "support_mismatch_cases": 0
+      }
+    }
+  },
+  "R6b_over_A_rmse_ratio": {
+    "raw": 2.717269104969153,
+    "frame_aligned": 2.0674787816455282,
+    "scene_aligned": 2.0303070247927257
+  },
+  "R6b_removed_inverse_depth_sse_fraction": {
+    "frame_aligned": 0.6728580142541662,
+    "scene_aligned": 0.6764618362334409
+  },
+  "recovered_exterior_pixels": [
+    {
+      "scene": "development-002-9d1be93b64c29ff2",
+      "frame": 1,
+      "pixels": 41412
+    },
+    {
+      "scene": "development-002-9d1be93b64c29ff2",
+      "frame": 60,
+      "pixels": 41412
+    },
+    {
+      "scene": "development-005-35442efa18790d0a",
+      "frame": 1,
+      "pixels": 7148
+    },
+    {
+      "scene": "development-005-35442efa18790d0a",
+      "frame": 60,
+      "pixels": 7148
+    },
+    {
+      "scene": "development-008-6feda700c49fc611",
+      "frame": 1,
+      "pixels": 26505
+    },
+    {
+      "scene": "development-008-6feda700c49fc611",
+      "frame": 60,
+      "pixels": 27194
+    },
+    {
+      "scene": "development-011-d0fd8daa5ce0ec59",
+      "frame": 1,
+      "pixels": 33136
+    },
+    {
+      "scene": "development-011-d0fd8daa5ce0ec59",
+      "frame": 60,
+      "pixels": 33504
+    }
+  ],
+  "optical_wall_seconds": 38.62888028845191
+}
