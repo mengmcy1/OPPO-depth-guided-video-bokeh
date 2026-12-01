@@ -22,7 +22,8 @@ from src.ovg_far_hypothesis import diagnostic
 
 PANEL = {"003","004","005","008","010","014"}
 ARCHIVED = ("full","R0","R5","R6")
-ARMS = ("A","B","R6b")
+PAIR = ("A","B")
+ARMS = (*PAIR,"R6b")
 ABLATION_RECORD = RECORD.with_name("route3-v2data-prior-ablation-da3-2026-11-30.json")
 
 
@@ -183,19 +184,25 @@ def rod_summary(counts):
         for k in ("correct","rod_to_back","gap_to_front")})
 
 
-def summarize(output):
+def summarize(output, arms):
     results={}
     archives={arm:score_sets(output,arm) for arm in ARCHIVED}
     prior=read(ABLATION_RECORD)["results"]
     for scope in ("development","legacy"):
         arm_rows={}
-        for arm in (*ARCHIVED,*ARMS):
+        for arm in (*ARCHIVED,*arms):
             source=archives[arm] if arm in ARCHIVED else score_sets(output,arm)
             arm_rows[arm]=[(row,dest) for row,dest in source if row["cohort"]==scope]
         def optical_rows(arm):
             return [(row["scene"],metric) for row,_ in arm_rows[arm] for metric in row["rows"]]
         result={arm:prior[scope][arm] for arm in ARCHIVED}
-        for arm in ARMS:
+        archived_by_scene={}
+        for reference_arm in ("full","R5","R6"):
+            grouped=defaultdict(list)
+            for scene,metric in optical_rows(reference_arm):
+                grouped[scene].append((scene,metric))
+            archived_by_scene[reference_arm]=grouped
+        for arm in arms:
             pairs=arm_rows[arm]
             groups=defaultdict(list)
             scene_data=defaultdict(list)
@@ -214,6 +221,13 @@ def summarize(output):
                 n=combined["pixels"]
                 item=dict(da3_input_rmse=rmse(combined["da3_sse"],n),output_rmse_shared=rmse(combined["output_sse"],n),
                     shared_pixels=n,rod_gap=rod_summary(sum_dict(v["rod_gap"] for _,v in d)))
+                own_scores=[(scene,metric) for frame,_ in d for metric in frame["rows"]]
+                references=("full","R5","R6") if arm=="R6b" else ("full",)
+                item["optical_pairs"]={}
+                for reference_arm in references:
+                    comparison=metrics.optics_summary(own_scores,archived_by_scene[reference_arm][scene])
+                    item["optical_pairs"][reference_arm]={k:dict(psnr=v["psnr"],delta_db=v["paired"]["median_db"],
+                        cases=v["cases"]) for k,v in comparison.items()}
                 if arm=="B":
                     item["pathways"]={tag:sum_dict(v["pathways"][tag] for _,v in d) for tag in ("rod","gap")}
                 if arm=="R6b":
@@ -229,12 +243,27 @@ def summarize(output):
                 severe_focus=severe, skips=[dict(scene=r["scene"],frame=r["frame"],**s) for r,_ in pairs for s in r["skips"]])
             if arm=="R6b":
                 result[arm]["comparisons"]={a:metrics.optics_summary(optical_rows(arm),optical_rows(a)) for a in ("R5","R6")}
+            else:
+                result[arm]["comparisons"]={a:metrics.optics_summary(optical_rows(arm),optical_rows(a)) for a in ("R0","R5")}
         results[scope]=result
     return results
 
 
-def panels(output):
+def dev005_selector_audit(output, scene, probability, truth_depth, predicted_depth):
+    with np.load(output/"optical-support"/scene/"f030.npz") as support:
+        far_subject=support["f030-focus1-N1.4/subject"]
+    selected=far_subject & (probability>.5)
+    too_near=far_subject & (predicted_depth<.75*truth_depth)
+    return selected & too_near, ~selected & too_near, dict(
+        far_subject_pixels=int(far_subject.sum()), far_selected_pixels=int(selected.sum()),
+        far_selected_too_near_pixels=int((selected & too_near).sum()),
+        local_selected_too_near_pixels=int((~selected & too_near).sum()),
+        cutoff="B output depth is less than 0.75 times the pixel's GT center depth")
+
+
+def panels(output, destination):
     files=[]
+    selector_check={}
     for _,scene,frame,unit,_,_ in metrics.jobs():
         slug=scene.split("-")[1]
         if not unit or slug not in PANEL or frame!=30:
@@ -257,11 +286,37 @@ def panels(output):
         grids=[("轴向深度 m",depth_images),("逆深度绝对误差 0–0.25 m⁻¹",err_images),("远焦 P、f/1.4，同框",far_images)]
         if slug=="005":
             with np.load(path/"B"/scene/"f030/selector.npz") as s:
-                grids.append(("远深度选择概率 s（0–1）",[None,None,None,image_scalar(s["probability"],1.,cv2.COLORMAP_VIRIDIS)]))
-        file=output/"panels"/f"dev{slug}-f030.png"
+                probability=s["probability"]
+            grids.append(("远深度选择概率 s（0–1）",[None,None,None,image_scalar(probability,1.,cv2.COLORMAP_VIRIDIS)]))
+            far_wrong, local_wrong, selector_check=dev005_selector_audit(output,scene,probability,depth,b["depth"])
+            overlay=np.asarray(gallery.rgb_image(truth)).copy()
+            for mask,color in ((far_wrong,(245,100,34)),(local_wrong,(55,200,255))):
+                overlay[mask]=(.38*overlay[mask]+.62*np.asarray(color)).astype(np.uint8)
+            grids.append(("远焦过近 · 橙远蓝局部",[None,None,None,gallery.Image.fromarray(overlay)]))
+        file=destination/"panels"/f"dev{slug}-f030.png"
         draw_grid(file,f"dev{slug} f030 · 固定可见层与 F2",cols,grids)
-        files.append(str(file.relative_to(output)))
-    return files
+        files.append(str(file.relative_to(destination)))
+    return files, selector_check
+
+
+def focus_sse_breakdown(output):
+    focus = {}
+    for arm in ("R0","R5",*PAIR):
+        cases=[(row,v) for row,_ in score_sets(output,arm) if row["cohort"]=="development"
+               for v in row["rows"] if v["fstop"]==1.4 and v["focus_mode"]=="P"]
+        focus[arm]={}
+        for region in ("near_in_focus","far_recoverable"):
+            entries=[(row,v) for row,v in cases if v["region"]==region]
+            sse_total=sum(v["sse"] for _,v in entries)
+            by_scene={}
+            for slug in ("004","005","014"):
+                selected=[(row,v) for row,v in entries if row["scene"].split("-")[1]==slug]
+                sse=sum(v["sse"] for _,v in selected)
+                by_scene["dev"+slug]=dict(sse=sse,share=sse/sse_total if sse_total else None,
+                    frames=[dict(frame=row["frame"],P_m=v["focus_m"],GT_m=v["gt_focus_m"],
+                                 ratio=v["focus_m"]/v["gt_focus_m"]) for row,v in selected])
+            focus[arm][region]=dict(total_sse=sse_total,scenes=by_scene)
+    return focus
 
 
 def receipts(output, arm, phase):
@@ -271,11 +326,14 @@ def receipts(output, arm, phase):
                 batches_sha256=sha256("\n".join(ck["batches"]).encode()).hexdigest())
 
 
-def collect(output):
+def collect(output, *, pair_only=False):
+    arms=PAIR if pair_only else ARMS
+    destination=output/"pair-summary" if pair_only else output
+    destination.mkdir(parents=True,exist_ok=True)
     config=read(output/"run-config.json")
-    result=summarize(output)
-    charts=panels(output)
-    training={arm:{phase:receipts(output,arm,phase) for phase in ("1a","1b")} for arm in ARMS}
+    result=summarize(output,arms)
+    charts,selector_check=panels(output,destination)
+    training={arm:{phase:receipts(output,arm,phase) for phase in ("1a","1b")} for arm in arms}
     for phase in ("1a","1b"):
         if training["A"][phase]["batches_sha256"]!=training["B"][phase]["batches_sha256"]:
             raise ValueError(f"Paired arms did not consume the same {phase} batches")
@@ -284,16 +342,23 @@ def collect(output):
         log=output/"training"/"B"/phase/"steps.jsonl"
         import json
         lines=[json.loads(line) for line in log.read_text().splitlines()]
-        sampled=[x for x in lines if x.get("pathways")]
+        sampled=[x for x in {row["step"]:row for row in lines}.values() if x.get("pathways")]
         diagnostics[phase]=dict(periodic_batches=len(sampled),
-            groups={k:sum_dict(row["pathways"][k] for row in sampled) for k in ("rod","gap")})
-    status=read(output/"translation-summary.json")
-    record=dict(**{k:v for k,v in config.items() if k!="stage"},stage="completed",
+            groups={k:sum_dict(row["pathways"][k] for row in sampled) for k in ("rod","gap")},
+            series=[{k:row[k] for k in ("step","scene","frame","pathways")} for row in sampled])
+    status=dict(status="待补") if pair_only else read(output/"translation-summary.json")
+    record=dict(**{k:v for k,v in config.items() if k!="stage"},stage="A_B_completed" if pair_only else "completed",
         completed_at=datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds"), training=training,
+        pair_evaluation_finished_at=(output/"pair-evaluation-finished.txt").read_text().strip(),
+        launch=(output/"pair-mode.txt").read_text().strip(),
         qualification={a:read(output/f"qualification-{a}.json") for a in ("A","B")},results=result,
-        panels=charts,training_pathways=diagnostics,translation=status)
-    write_summary(output,record)
-    write_json(output/"summary.json",record)
+        panels=charts,training_pathways=diagnostics,translation=status,
+        selected_mainline=dict(arm="A",phase="1b",step=TOTAL,
+            checkpoint=str(checkpoint(output,"A").relative_to(output)),sha256=sha256(checkpoint(output,"A")),
+            B="不进入主线（用户决定）"),
+        focus_sse_breakdown=focus_sse_breakdown(output),dev005_selector=selector_check)
+    write_summary(destination,record,arms)
+    write_json(destination/"summary.json",record)
     write_json(RECORD,record)
 
 
@@ -301,7 +366,7 @@ def number(x, digits=2):
     return "—" if x is None else f"{x:.{digits}f}"
 
 
-def write_summary(output, record):
+def write_summary(output, record, arms):
     lines=["# DA3 完整配方和远深度假设", "", "## 怎么读", "",
         "A 和 B 使用同一给定位姿的 DA3 先验、每阶段 30,000 步。B 额外学习可见像素的远深度选择。"
         "R6b 用 10k 配方和经留出帧对检验的平移倍率。P 取各几何自己的主体焦距，G 固定真值焦距。"
@@ -334,28 +399,84 @@ def write_summary(output, record):
              for k in ("correct_fraction","rod_to_back_fraction","gap_to_front_fraction"))
     for scene,a in data["A"]["per_scene"].items():
         b=data["B"]["per_scene"][scene]
-        lines.append("| "+" | ".join(["dev"+scene.split("-")[1],number(a["da3_input_rmse"],4),
+        dev="dev"+scene.split("-")[1]
+        if dev in {"dev004","dev005","dev009","dev014"}:
+            dev=f"**{dev}**"
+        lines.append("| "+" | ".join([dev,number(a["da3_input_rmse"],4),
                       number(a["output_rmse_shared"],4),number(b["output_rmse_shared"],4),rod(a["rod_gap"]),rod(b["rod_gap"])])+" |")
     lines.extend(["","## B 组远深度分支","",
                   "| 杆缝 | 像素 | 细搜覆盖 | 有匹配 | 胜过局部 | 被选中 |","|---|---:|---:|---:|---:|---:|"])
-    for k in ("rod","gap"):
-        pathways=sum_dict(v["pathways"][k] for v in data["B"]["per_scene"].values())
-        lines.append("| "+" | ".join([k,*[str(pathways.get(key,0)) for key in ("pixels","fine_covered","matched","beats_local","selected")]])+" |")
+    for cohort in ("development","legacy"):
+        for k in ("rod","gap"):
+            pathways=sum_dict(v["pathways"][k] for v in record["results"][cohort]["B"]["per_scene"].values())
+            num=pathways.get("pixels",0)
+            readout=[str(num)]
+            for key in ("fine_covered","matched","beats_local","selected"):
+                v=pathways.get(key,0)
+                readout.append(f"{v} ({v/num:.1%})" if num else "—")
+            lines.append("| "+" | ".join([f"{cohort} / {k}",*readout])+" |")
+    lines.append("\n没有可用局部匹配分数时，远候选的有效匹配计入胜过局部。")
+    lines.extend(["", "## A/B 与 R0、R5 的直接配对", "",
+                  "以 f/1.4、P 对焦的逐场景 PSNR 差中位比较，括号内为变好／变差场景数。","",
+                  "| 数据 | 组 | 对 R0 近／远 | 对 R5 近／远 |","|---|---|---|---|"])
+    for cohort in ("development","legacy"):
+        for arm in PAIR:
+            comparisons=record["results"][cohort][arm]["comparisons"]
+            paired=["／".join(text_pair(comparisons[reference][f"1.4/P/{region}"]["paired"])
+                   for region in ("near_in_focus","far_recoverable")) for reference in ("R0","R5")]
+            lines.append("| "+" | ".join([cohort,arm,*paired])+" |")
+    lines.extend(["", "## 三个场景的对焦与误差集中度", "",
+                  "使用开发集 f/1.4 的 P 格，焦距比按 f001／f030／f060 排列，SSE 占同组同区域全部开发场景的比例。","",
+                  "| 组 | 场景 | 近焦 P／GT | 近焦 SSE 占比 | 远焦 P／GT | 远焦 SSE 占比 |",
+                  "|---|---|---:|---:|---:|---:|"])
+    for arm, audited in record["focus_sse_breakdown"].items():
+        for scene in ("dev004","dev005","dev014"):
+            fields=[]
+            for region in ("near_in_focus","far_recoverable"):
+                values=audited[region]["scenes"][scene]
+                fields.extend(["／".join(number(row["ratio"],3) for row in values["frames"]) or "—",
+                               f"{values['share']:.1%}" if values["share"] is not None else "—"])
+            lines.append("| "+" | ".join([arm,scene,*fields])+" |")
+    selector=record["dev005_selector"]
+    lines.append(f"\nB 在 dev005 f030 远焦主体的 {selector['far_subject_pixels']:,} 像素中，"
+                 f"有 {selector['far_selected_too_near_pixels']:,} 个像素选中远分支后仍比 GT 深度浅至少 25%，"
+                 f"另有 {selector['local_selected_too_near_pixels']:,} 个选局部的像素同样过近。"
+                 "面板用橙色和蓝色区分这两组。大面积杆间背景留在局部分支，过近的远分支像素零星分布在格栅附近。")
     lines.extend(["","## 严重失焦","", "| 组 | 场景 | 帧与焦点 | P／G m | 相对误差 | 主体逆深度 p50／p95 | P−G dB |","|---|---|---|---:|---:|---:|---:|"])
-    for arm in ARMS:
+    for arm in arms:
         for row in data[arm]["severe_focus"]:
             lines.append("| "+" | ".join([arm,"dev"+row["scene"].split("-")[1],row["case"],
                 f"{row['P_m']:.3f}／{row['G_m']:.3f}",f"{row['relative']:.0%}",
                 "／".join(number(row["subject_inverse_m"][k],4) for k in ("p50","p95")),number(row["P_minus_G_db"])])+" |")
-    lines.extend(["", "## R6b 留出重投影", "",
-        "| 场景 | 倍率 | 传感器内参前／后 px | DA3 内参前／拟合后 px |",
-        "|---|---:|---:|---:|"])
-    for scene, values in data["R6b"]["per_scene"].items():
-        entry=values["translation"]
-        sensor,own = entry["sensor"],entry["predicted_intrinsics"]
-        lines.append("| "+" | ".join(["dev"+scene.split("-")[1],number(sensor["used_scale"],3),
-            "／".join(number(sensor[k],3) for k in ("held_median_before","held_median_used")),
-            "／".join(number(own[k],3) for k in ("held_median_before","held_median_fitted"))])+" |")
+    if "R6b" in arms:
+        write_r6b(lines,record)
+    else:
+        lines.extend(["","## R6b","","待补。"])
+    lines.extend(["","## 主线选择","","按用户决定，A 的 1b 30k EMA 作为 DA3 主线检查点。B 本版不进入主线。"])
     lines.extend(["", "## 面板", ""])
     lines.extend(f"- [{Path(p).stem}]({p})" for p in record["panels"])
     (output/"汇总.md").write_text("\n".join(lines)+"\n")
+
+
+def write_r6b(lines,record):
+    lines.extend(["", "## R6b 对 10k R5／R6", "", "| 数据 | 光圈／对焦 | R6b 减 R5 近／远 | R6b 减 R6 近／远 |",
+        "|---|---|---|---|"])
+    for cohort in ("development","legacy"):
+        comparisons=record["results"][cohort]["R6b"]["comparisons"]
+        for stop in (1.4,2):
+            for mode in ("P","G"):
+                pair=["／".join(text_pair(comparisons[a][f"{stop:g}/{mode}/{k}"]["paired"])
+                      for k in ("near_in_focus","far_recoverable")) for a in ("R5","R6")]
+                lines.append("| "+" | ".join([cohort,f"f/{stop:g} {mode}",*pair])+" |")
+    lines.extend(["", "## R6b 留出重投影和米制对焦", "",
+        "| 场景 | 倍率 | 传感器内参前／后 px | DA3 内参前／拟合后 px | P 焦距误差 p50 m |",
+        "|---|---:|---:|---:|---:|"])
+    for cohort in ("development","legacy"):
+        for scene, values in record["results"][cohort]["R6b"]["per_scene"].items():
+            entry=values["translation"]
+            sensor,own = entry["sensor"],entry["predicted_intrinsics"]
+            focus=[m["error_m"] for m in values["meter_focus_error"]]
+            lines.append("| "+" | ".join([("dev"+scene.split("-")[1]) if cohort=="development" else scene,number(sensor["used_scale"],3),
+                "／".join(number(sensor[k],3) for k in ("held_median_before","held_median_used")),
+                "／".join(number(own[k],3) for k in ("held_median_before","held_median_fitted")),
+                number(float(np.median(focus)) if focus else None,3)])+" |")

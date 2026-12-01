@@ -125,6 +125,7 @@ def calibrate_window(task):
     used_for_predicted = reprojection(project_tracks(correspondences,pose,predicted)[1::2],sensor["used_scale"])
     if used_for_predicted.size:
         native["held_median_at_sensor_scale"] = float(np.median(used_for_predicted))
+    file.parent.mkdir(parents=True, exist_ok=True)
     write_json(file,dict(frame_indices=ids,sensor=sensor,predicted_intrinsics=native))
     return tier,sensor["accepted"]
 

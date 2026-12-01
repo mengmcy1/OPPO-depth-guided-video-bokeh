@@ -262,7 +262,7 @@ def run_training(output, arm, memory, threads):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("seal","qualify","train","evaluate","calibrate","collect"))
+    parser.add_argument("action",choices=("seal","qualify","train","evaluate","calibrate","summarize","collect"))
     parser.add_argument("--arm",choices=("A","B","R6b","full"))
     parser.add_argument("--output",type=Path,default=OUT)
     parser.add_argument("--memory-gib",type=float,default=15.)
@@ -287,7 +287,7 @@ def main():
         if args.action=="evaluate":
             evaluate(args.output,args.arm,args.only)
         else:
-            collect(args.output)
+            collect(args.output,pair_only=args.action=="summarize")
 
 
 if __name__=="__main__":
