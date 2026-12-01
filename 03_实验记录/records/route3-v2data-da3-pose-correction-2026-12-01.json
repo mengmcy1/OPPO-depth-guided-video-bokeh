@@ -1,0 +1,2434 @@
+{
+  "protocol": {
+    "scenes": 15,
+    "frame_ids": [
+      1,
+      30,
+      60
+    ],
+    "training": false,
+    "fit_inputs": "Only cached estimated DA3 depth, confidence, rotations, translations, and its own intrinsics, plus observed RGB.",
+    "correspondences": "Adjacent RGB Shi–Tomasi/LK tracks, forward–backward consistency <=1 px, valid DA3 depth and confidence at both matched endpoints.",
+    "optimization": "One positive translation multiplier per scene. Symmetric reprojection of both DA3 3D endpoints. Optimize the mean sum of soft-L1 pixel reprojection (2px scale) and target log-depth consistency (log(1.1) scale). Fit all pairs for inference. Independently fit even edges and measure odd edges.",
+    "scale_bounds": [
+      0.05,
+      8.0
+    ],
+    "inference": "Change only the estimated translations for frozen A and R6b, relative to the self-estimated input condition. Both use the same estimated DA3 depth and confidence. The renderer retains sensor intrinsics and existing F2.",
+    "verdict": "A with corrected estimated poses approaching A with provided poses supports translation calibration alone. A substantial gap motivates examining training changes."
+  },
+  "archived_audit": {
+    "scenes": {
+      "development-000-8e840e827a5e835c": {
+        "archived_sensor": {
+          "fit_tracks": 1678,
+          "held_tracks": 1652,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.0376613004344666,
+          "held_median_before": 2.192691360416851,
+          "held_median_fitted": 2.195678672713936,
+          "held_median_used": 2.192691360416851,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold"
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 1678,
+          "held_tracks": 1652,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 0.6183043913033169,
+          "held_median_before": 2.3229524844768887,
+          "held_median_fitted": 2.305309250039054,
+          "held_median_used": 2.3229524844768887,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 2.3229524844768887
+        },
+        "sim3_metric_scale": 4.92165081528049,
+        "sim3_camera_center_rmse_m": 0.00839835072723795,
+        "old_over_sim3": 0.2031838579232909,
+        "raw_da3_depth": {
+          "scene_scale": 0.8683035902301657,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.8697916673754662,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.8690476417098019,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.866815482194657,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.0034334702620609
+        },
+        "sim3_in_da3_depth_units": 4.273487072767272,
+        "old_over_depth_gauge_sim3": 0.23400094184734618,
+        "blind": {
+          "multiplier": 0.8116676259103911,
+          "trained_split_multiplier": 0.5446303016895996,
+          "held_at_one": {
+            "tracks_bidirectional": 3304,
+            "pixel_median": 2.3258686062533673,
+            "log_depth_median": 0.002965733940215922,
+            "objective": 0.7620721734392434
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 3304,
+            "pixel_median": 2.3251566109436856,
+            "log_depth_median": 0.0029613535195429567,
+            "objective": 0.7915823547687333
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 6660,
+            "pixel_median": 1.7730450678449992,
+            "log_depth_median": 0.002983059411132151,
+            "objective": 0.6473240901485189
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 6660,
+            "pixel_median": 1.8382610590403132,
+            "log_depth_median": 0.0030115303439404574,
+            "objective": 0.6434614955790334
+          },
+          "paired_depth_matches": [
+            295,
+            297,
+            282,
+            292,
+            273,
+            290,
+            257,
+            275,
+            289,
+            242,
+            282,
+            256
+          ]
+        },
+        "replayed_old_pixel_loss": {
+          "sensor": {
+            "old_used": {
+              "multiplier": 1.0,
+              "fit_objective": 2.3426993511111425,
+              "held_median_px": 2.192691383408919
+            },
+            "old_fit": {
+              "multiplier": 1.0376613004344666,
+              "fit_objective": 2.342234516337427,
+              "held_median_px": 2.195678657160439
+            },
+            "metric_sim3": {
+              "multiplier": 4.92165081528049,
+              "fit_objective": 6.130408995654936,
+              "held_median_px": 3.4425652828746776
+            },
+            "depth_gauge_sim3": {
+              "multiplier": 4.273487072767272,
+              "fit_objective": 5.240900968610051,
+              "held_median_px": 3.19027696656229
+            },
+            "blind": {
+              "multiplier": 0.8116676259103911,
+              "fit_objective": 2.3583036768140384,
+              "held_median_px": 2.204146981255203
+            }
+          },
+          "da3": {
+            "old_used": {
+              "multiplier": 1.0,
+              "fit_objective": 2.7746214403064293,
+              "held_median_px": 2.3229524773297476
+            },
+            "old_fit": {
+              "multiplier": 1.0376613004344666,
+              "fit_objective": 2.7911950711343874,
+              "held_median_px": 2.330503588549348
+            },
+            "metric_sim3": {
+              "multiplier": 4.92165081528049,
+              "fit_objective": 8.989485763873114,
+              "held_median_px": 4.987669940044249
+            },
+            "depth_gauge_sim3": {
+              "multiplier": 4.273487072767272,
+              "fit_objective": 7.718302436590035,
+              "held_median_px": 4.154170004092272
+            },
+            "blind": {
+              "multiplier": 0.8116676259103911,
+              "fit_objective": 2.7152890944449366,
+              "held_median_px": 2.2954317199159693
+            }
+          }
+        }
+      },
+      "development-001-c2e77289a531d9c6": {
+        "archived_sensor": {
+          "fit_tracks": 1009,
+          "held_tracks": 1030,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.6646866720790634,
+          "fitted_scale": 1.6646866720790634,
+          "held_median_before": 2.2313339187639447,
+          "held_median_fitted": 1.7637574235044355,
+          "held_median_used": 1.7637574235044355,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 1009,
+          "held_tracks": 1030,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.3792183921543384,
+          "fitted_scale": 1.3792183921543384,
+          "held_median_before": 1.745028400003228,
+          "held_median_fitted": 1.5559542290559696,
+          "held_median_used": 1.5559542290559696,
+          "accepted": true,
+          "reason": null,
+          "held_median_at_sensor_scale": 1.6812182540334706
+        },
+        "sim3_metric_scale": 5.575253978977426,
+        "sim3_camera_center_rmse_m": 0.0073043094215157235,
+        "old_over_sim3": 0.2985849036395627,
+        "raw_da3_depth": {
+          "scene_scale": 0.37755099491558425,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.37755099491558425,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.3776028649637011,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.37754038717778693,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.000165486363939
+        },
+        "sim3_in_da3_depth_units": 2.104942686669997,
+        "old_over_depth_gauge_sim3": 0.790846554930474,
+        "blind": {
+          "multiplier": 1.4552798783245966,
+          "trained_split_multiplier": 1.3613874975579894,
+          "held_at_one": {
+            "tracks_bidirectional": 2060,
+            "pixel_median": 1.7464535180181788,
+            "log_depth_median": 0.005964315864171805,
+            "objective": 0.46176578648250294
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 2060,
+            "pixel_median": 1.5528190359535738,
+            "log_depth_median": 0.006020228499246353,
+            "objective": 0.34277340855758404
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 4078,
+            "pixel_median": 1.9539639011738075,
+            "log_depth_median": 0.00702230683146258,
+            "objective": 0.5103600622298236
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 4078,
+            "pixel_median": 1.7455213192484957,
+            "log_depth_median": 0.007058192075663126,
+            "objective": 0.42969424079838825
+          },
+          "paired_depth_matches": [
+            168,
+            166,
+            169,
+            169,
+            165,
+            168,
+            166,
+            173,
+            167,
+            182,
+            174,
+            172
+          ]
+        },
+        "replayed_old_pixel_loss": {
+          "sensor": {
+            "old_used": {
+              "multiplier": 1.6646866720790634,
+              "fit_objective": 3.3571146310656497,
+              "held_median_px": 1.7637575558554088
+            },
+            "old_fit": {
+              "multiplier": 1.6646866720790634,
+              "fit_objective": 3.3571146310656497,
+              "held_median_px": 1.7637575558554088
+            },
+            "metric_sim3": {
+              "multiplier": 5.575253978977426,
+              "fit_objective": 11.250094054890521,
+              "held_median_px": 6.149245803289199
+            },
+            "depth_gauge_sim3": {
+              "multiplier": 2.104942686669997,
+              "fit_objective": 3.527439052213083,
+              "held_median_px": 2.0275129644779764
+            },
+            "blind": {
+              "multiplier": 1.4552798783245966,
+              "fit_objective": 3.3941507183099016,
+              "held_median_px": 1.8797358962165833
+            }
+          },
+          "da3": {
+            "old_used": {
+              "multiplier": 1.6646866720790634,
+              "fit_objective": 2.8660767613244684,
+              "held_median_px": 1.6812182033810548
+            },
+            "old_fit": {
+              "multiplier": 1.6646866720790634,
+              "fit_objective": 2.8660767613244684,
+              "held_median_px": 1.6812182033810548
+            },
+            "metric_sim3": {
+              "multiplier": 5.575253978977426,
+              "fit_objective": 13.847939979816886,
+              "held_median_px": 7.409594837648127
+            },
+            "depth_gauge_sim3": {
+              "multiplier": 2.104942686669997,
+              "fit_objective": 3.4355563131091422,
+              "held_median_px": 1.9781170431595263
+            },
+            "blind": {
+              "multiplier": 1.4552798783245966,
+              "fit_objective": 2.763633430398585,
+              "held_median_px": 1.5847005859398593
+            }
+          }
+        }
+      },
+      "development-002-9d1be93b64c29ff2": {
+        "archived_sensor": {
+          "fit_tracks": 491,
+          "held_tracks": 430,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.326943866768776,
+          "fitted_scale": 1.326943866768776,
+          "held_median_before": 4.058574350011632,
+          "held_median_fitted": 1.74206687739867,
+          "held_median_used": 1.74206687739867,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 491,
+          "held_tracks": 430,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.2354950166998817,
+          "fitted_scale": 1.2354950166998817,
+          "held_median_before": 3.250221838404663,
+          "held_median_fitted": 1.7587726032621438,
+          "held_median_used": 1.7587726032621438,
+          "accepted": true,
+          "reason": null,
+          "held_median_at_sensor_scale": 2.1758111703949288
+        },
+        "sim3_metric_scale": 3.8338733011509225,
+        "sim3_camera_center_rmse_m": 0.011273207328294113,
+        "old_over_sim3": 0.34611051605968035,
+        "raw_da3_depth": {
+          "scene_scale": 0.3239319334225131,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.32430731220462217,
+              "pixels": 220732,
+              "eval_pixels": 220732
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.3235000067788644,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.3242932288378069,
+              "pixels": 220732,
+              "eval_pixels": 220732
+            }
+          ],
+          "max_over_min": 1.0024955344940985
+        },
+        "sim3_in_da3_depth_units": 1.241913990938771,
+        "old_over_depth_gauge_sim3": 1.068466799190925,
+        "blind": {
+          "multiplier": 1.2449439704791474,
+          "trained_split_multiplier": 1.2246624416749903,
+          "held_at_one": {
+            "tracks_bidirectional": 860,
+            "pixel_median": 3.2827971782968577,
+            "log_depth_median": 0.008218873359107726,
+            "objective": 1.3313926552445563
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 860,
+            "pixel_median": 1.6941883281232712,
+            "log_depth_median": 0.008071800063641346,
+            "objective": 0.7898530342141074
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 1838,
+            "pixel_median": 3.28194984238172,
+            "log_depth_median": 0.006905611133355473,
+            "objective": 1.1378532324340689
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 1838,
+            "pixel_median": 1.4357712785479542,
+            "log_depth_median": 0.0066033118541044145,
+            "objective": 0.6737110252073586
+          },
+          "paired_depth_matches": [
+            83,
+            41,
+            87,
+            93,
+            79,
+            99,
+            89,
+            85,
+            84,
+            63,
+            67,
+            49
+          ]
+        }
+      },
+      "development-003-8c92e9e93c0ff003": {
+        "archived_sensor": {
+          "fit_tracks": 625,
+          "held_tracks": 615,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 0.861086551289124,
+          "held_median_before": 1.205851466704295,
+          "held_median_fitted": 1.1450953718411343,
+          "held_median_used": 1.205851466704295,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold"
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 625,
+          "held_tracks": 615,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.0340656127243077,
+          "held_median_before": 1.3135267879273618,
+          "held_median_fitted": 1.3164218993653847,
+          "held_median_used": 1.3135267879273618,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 1.3135267879273618
+        },
+        "sim3_metric_scale": 1.5549539327323558,
+        "sim3_camera_center_rmse_m": 0.0028156484097671417,
+        "old_over_sim3": 0.6431058688940102,
+        "raw_da3_depth": {
+          "scene_scale": 0.7434334092872114,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.7450142316142941,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.7433333072861819,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.7396733830481638,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.007220549892063
+        },
+        "sim3_in_da3_depth_units": 1.1560047034957723,
+        "old_over_depth_gauge_sim3": 0.8650483834330326,
+        "blind": {
+          "multiplier": 1.1802957898621722,
+          "trained_split_multiplier": 1.0852392526279275,
+          "held_at_one": {
+            "tracks_bidirectional": 1230,
+            "pixel_median": 1.3141331489779167,
+            "log_depth_median": 0.0017425539889840726,
+            "objective": 0.39954998028495314
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 1230,
+            "pixel_median": 1.3053510851702277,
+            "log_depth_median": 0.001682203131866144,
+            "objective": 0.3929633832709077
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 2480,
+            "pixel_median": 1.1864314037169432,
+            "log_depth_median": 0.0018278881708351522,
+            "objective": 0.29660703314081854
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 2480,
+            "pixel_median": 1.2134733968893623,
+            "log_depth_median": 0.0017616359815409315,
+            "objective": 0.29144256894339465
+          },
+          "paired_depth_matches": [
+            110,
+            93,
+            102,
+            107,
+            103,
+            106,
+            94,
+            99,
+            108,
+            96,
+            108,
+            114
+          ]
+        }
+      },
+      "development-004-403a5734469f072d": {
+        "archived_sensor": {
+          "fit_tracks": 485,
+          "held_tracks": 479,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 0.7056762040711012,
+          "fitted_scale": 0.7056762040711012,
+          "held_median_before": 3.797892664911079,
+          "held_median_fitted": 1.5940179913924684,
+          "held_median_used": 1.5940179913924684,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 485,
+          "held_tracks": 479,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.478327645922683,
+          "fitted_scale": 1.478327645922683,
+          "held_median_before": 3.5785502856564917,
+          "held_median_fitted": 1.6241824810868306,
+          "held_median_used": 1.6241824810868306,
+          "accepted": true,
+          "reason": null,
+          "held_median_at_sensor_scale": 5.19803195610372
+        },
+        "sim3_metric_scale": 1.194828531319409,
+        "sim3_camera_center_rmse_m": 0.0053150135772671225,
+        "old_over_sim3": 0.5906087656710429,
+        "raw_da3_depth": {
+          "scene_scale": 0.2608440693637498,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.2594007067137809,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.2633431110489441,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.2601173244612002,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.0151981248821853
+        },
+        "sim3_in_da3_depth_units": 0.3116639363012672,
+        "old_over_depth_gauge_sim3": 2.2642215600747773,
+        "blind": {
+          "multiplier": 1.5078040117924092,
+          "trained_split_multiplier": 1.4705430410827758,
+          "held_at_one": {
+            "tracks_bidirectional": 958,
+            "pixel_median": 3.5858197395761064,
+            "log_depth_median": 0.0028707171245881944,
+            "objective": 1.1874682681780544
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 958,
+            "pixel_median": 1.6195372825928742,
+            "log_depth_median": 0.00298716042360634,
+            "objective": 0.5972030135745422
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 1928,
+            "pixel_median": 3.532031356681044,
+            "log_depth_median": 0.0029627147859531125,
+            "objective": 1.0481456875524167
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 1928,
+            "pixel_median": 1.6515181752063266,
+            "log_depth_median": 0.0035781623243558245,
+            "objective": 0.48033823634623246
+          },
+          "paired_depth_matches": [
+            69,
+            84,
+            81,
+            74,
+            75,
+            79,
+            89,
+            84,
+            83,
+            81,
+            88,
+            77
+          ]
+        }
+      },
+      "development-005-35442efa18790d0a": {
+        "archived_sensor": {
+          "fit_tracks": 1091,
+          "held_tracks": 1113,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 0.25005852151249375,
+          "fitted_scale": 0.25005852151249375,
+          "held_median_before": 16.837743596224623,
+          "held_median_fitted": 10.725252685588925,
+          "held_median_used": 10.725252685588925,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 1091,
+          "held_tracks": 1113,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 0.25005852151249375,
+          "fitted_scale": 0.25005852151249375,
+          "held_median_before": 16.33411989895436,
+          "held_median_fitted": 10.523752899154006,
+          "held_median_used": 10.523752899154006,
+          "accepted": true,
+          "reason": null,
+          "held_median_at_sensor_scale": 10.523752899154006
+        },
+        "sim3_metric_scale": 1.5856281401003203,
+        "sim3_camera_center_rmse_m": 0.010241248930990347,
+        "old_over_sim3": 0.15770313050616833,
+        "raw_da3_depth": {
+          "scene_scale": 0.3237669944776203,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.32064314143946027,
+              "pixels": 254996,
+              "eval_pixels": 254996
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.3238916302535952,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.32616860385827395,
+              "pixels": 254996,
+              "eval_pixels": 254996
+            }
+          ],
+          "max_over_min": 1.0172324360159655
+        },
+        "sim3_in_da3_depth_units": 0.5133740572794198,
+        "old_over_depth_gauge_sim3": 0.4870883480900003,
+        "blind": {
+          "multiplier": 0.05,
+          "trained_split_multiplier": 0.05,
+          "held_at_one": {
+            "tracks_bidirectional": 2226,
+            "pixel_median": 16.32507728430856,
+            "log_depth_median": 0.012309272396951502,
+            "objective": 6.860765599825138
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 2226,
+            "pixel_median": 8.653517705280617,
+            "log_depth_median": 0.012196576313069665,
+            "objective": 4.541632829507779
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 4408,
+            "pixel_median": 15.91623565911114,
+            "log_depth_median": 0.013567472970923752,
+            "objective": 6.896187369066023
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 4408,
+            "pixel_median": 10.469874960487896,
+            "log_depth_median": 0.013384948446245132,
+            "objective": 4.609255255665684
+          },
+          "paired_depth_matches": [
+            135,
+            150,
+            175,
+            191,
+            205,
+            202,
+            198,
+            218,
+            207,
+            195,
+            171,
+            157
+          ]
+        },
+        "replayed_old_pixel_loss": {
+          "sensor": {
+            "old_used": {
+              "multiplier": 0.25005852151249375,
+              "fit_objective": 22.489652527606605,
+              "held_median_px": 10.725252627712067
+            },
+            "old_fit": {
+              "multiplier": 0.25005852151249375,
+              "fit_objective": 22.489652527606605,
+              "held_median_px": 10.725252627712067
+            },
+            "metric_sim3": {
+              "multiplier": 1.5856281401003203,
+              "fit_objective": 35.73103270809322,
+              "held_median_px": 19.527767996858035
+            },
+            "depth_gauge_sim3": {
+              "multiplier": 0.5133740572794198,
+              "fit_objective": 25.054183397881822,
+              "held_median_px": 13.186383175053516
+            },
+            "blind": {
+              "multiplier": 0.05,
+              "fit_objective": 20.58388667700151,
+              "held_median_px": 8.725475877674452
+            }
+          },
+          "da3": {
+            "old_used": {
+              "multiplier": 0.25005852151249375,
+              "fit_objective": 21.96223731294502,
+              "held_median_px": 10.523752868558525
+            },
+            "old_fit": {
+              "multiplier": 0.25005852151249375,
+              "fit_objective": 21.96223731294502,
+              "held_median_px": 10.523752868558525
+            },
+            "metric_sim3": {
+              "multiplier": 1.5856281401003203,
+              "fit_objective": 34.92897766300138,
+              "held_median_px": 19.33519209963263
+            },
+            "depth_gauge_sim3": {
+              "multiplier": 0.5133740572794198,
+              "fit_objective": 24.474413502002083,
+              "held_median_px": 12.828478483561828
+            },
+            "blind": {
+              "multiplier": 0.05,
+              "fit_objective": 20.090490676874765,
+              "held_median_px": 8.69849692697532
+            }
+          }
+        }
+      },
+      "development-006-cfa2a67575eca884": {
+        "archived_sensor": {
+          "fit_tracks": 1100,
+          "held_tracks": 1123,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.4769317712718473,
+          "fitted_scale": 1.4769317712718473,
+          "held_median_before": 1.2578287807028323,
+          "held_median_fitted": 0.764866524328677,
+          "held_median_used": 0.764866524328677,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 1100,
+          "held_tracks": 1123,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.019492787114058,
+          "held_median_before": 0.7872536916468396,
+          "held_median_fitted": 0.7395517516013362,
+          "held_median_used": 0.7872536916468396,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 1.6069213849243962
+        },
+        "sim3_metric_scale": 3.0056935482125584,
+        "sim3_camera_center_rmse_m": 0.002617316136383767,
+        "old_over_sim3": 0.49137802892452453,
+        "raw_da3_depth": {
+          "scene_scale": 0.5720620814601409,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.5753880113351911,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.5715077445311426,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.569290446412431,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.0107108154742204
+        },
+        "sim3_in_da3_depth_units": 1.7194433074217925,
+        "old_over_depth_gauge_sim3": 0.8589592718159591,
+        "blind": {
+          "multiplier": 1.0480985787508679,
+          "trained_split_multiplier": 1.0293733960676685,
+          "held_at_one": {
+            "tracks_bidirectional": 2246,
+            "pixel_median": 0.7851014931518032,
+            "log_depth_median": 0.0011904805050101813,
+            "objective": 0.08730207847315867
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 2246,
+            "pixel_median": 0.7222689755064176,
+            "log_depth_median": 0.0011941247662589497,
+            "objective": 0.08427569274548714
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 4446,
+            "pixel_median": 1.0176514385189872,
+            "log_depth_median": 0.0011868154899794979,
+            "objective": 0.23601653612809295
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 4446,
+            "pixel_median": 1.0138701743559433,
+            "log_depth_median": 0.0011731655014515575,
+            "objective": 0.23382217137486175
+          },
+          "paired_depth_matches": [
+            186,
+            172,
+            185,
+            191,
+            179,
+            190,
+            184,
+            186,
+            187,
+            192,
+            179,
+            192
+          ]
+        }
+      },
+      "development-007-7f68b7245eb4f8a2": {
+        "archived_sensor": {
+          "fit_tracks": 699,
+          "held_tracks": 671,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 0.8825155798850534,
+          "fitted_scale": 0.8825155798850534,
+          "held_median_before": 1.6797954687003178,
+          "held_median_fitted": 1.3992595157708296,
+          "held_median_used": 1.3992595157708296,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 699,
+          "held_tracks": 671,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.146958632453028,
+          "held_median_before": 1.065602067509465,
+          "held_median_fitted": 1.374556109895047,
+          "held_median_used": 1.065602067509465,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 1.3013886579870926
+        },
+        "sim3_metric_scale": 1.3214399296953983,
+        "sim3_camera_center_rmse_m": 0.002467393217595282,
+        "old_over_sim3": 0.667843887605606,
+        "raw_da3_depth": {
+          "scene_scale": 0.3497467494905506,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.351944461611598,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.3497467494905506,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.34303652568689436,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.0259678933806435
+        },
+        "sim3_in_da3_depth_units": 0.4621693200579873,
+        "old_over_depth_gauge_sim3": 1.9095070606900655,
+        "blind": {
+          "multiplier": 1.1341827985503565,
+          "trained_split_multiplier": 1.145876067477494,
+          "held_at_one": {
+            "tracks_bidirectional": 1342,
+            "pixel_median": 1.049003472031984,
+            "log_depth_median": 0.006284167714339853,
+            "objective": 0.4345800557339233
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 1342,
+            "pixel_median": 1.3728463322383453,
+            "log_depth_median": 0.006263070452139998,
+            "objective": 0.40169552294135047
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 2740,
+            "pixel_median": 1.1207339092262458,
+            "log_depth_median": 0.005357249818928045,
+            "objective": 0.3126460892140605
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 2740,
+            "pixel_median": 0.8980337623359926,
+            "log_depth_median": 0.005339671219176535,
+            "objective": 0.2557369748611887
+          },
+          "paired_depth_matches": [
+            113,
+            108,
+            108,
+            114,
+            123,
+            103,
+            119,
+            107,
+            114,
+            117,
+            122,
+            122
+          ]
+        }
+      },
+      "development-008-6feda700c49fc611": {
+        "archived_sensor": {
+          "fit_tracks": 279,
+          "held_tracks": 249,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.0808820396395638,
+          "held_median_before": 2.3596358667393678,
+          "held_median_fitted": 2.4128528637140874,
+          "held_median_used": 2.3596358667393678,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold"
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 279,
+          "held_tracks": 249,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.2260620066945347,
+          "fitted_scale": 1.2260620066945347,
+          "held_median_before": 3.261239170872201,
+          "held_median_fitted": 1.8990450033934625,
+          "held_median_used": 1.8990450033934625,
+          "accepted": true,
+          "reason": null,
+          "held_median_at_sensor_scale": 3.261239170872201
+        },
+        "sim3_metric_scale": 1.6902247275857143,
+        "sim3_camera_center_rmse_m": 0.008591475803548129,
+        "old_over_sim3": 0.5916373034184522,
+        "raw_da3_depth": {
+          "scene_scale": 0.3719402869897825,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.3720472539696244,
+              "pixels": 235639,
+              "eval_pixels": 235639
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.3717624716366865,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.37194377842270926,
+              "pixels": 234950,
+              "eval_pixels": 234950
+            }
+          ],
+          "max_over_min": 1.0007660330309407
+        },
+        "sim3_in_da3_depth_units": 0.6286626702554575,
+        "old_over_depth_gauge_sim3": 1.5906781924774527,
+        "blind": {
+          "multiplier": 1.261814417671176,
+          "trained_split_multiplier": 1.2271410982193058,
+          "held_at_one": {
+            "tracks_bidirectional": 498,
+            "pixel_median": 3.2554474606276664,
+            "log_depth_median": 0.009752878730538966,
+            "objective": 1.7426217881137012
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 498,
+            "pixel_median": 1.922600405822893,
+            "log_depth_median": 0.009548857926609401,
+            "objective": 1.255961286400078
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 1056,
+            "pixel_median": 2.988320309236233,
+            "log_depth_median": 0.009770745246086005,
+            "objective": 1.5636040926791805
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 1056,
+            "pixel_median": 2.1049978974227344,
+            "log_depth_median": 0.009740024602163926,
+            "objective": 1.1501213820285916
+          },
+          "paired_depth_matches": [
+            53,
+            51,
+            56,
+            52,
+            57,
+            45,
+            48,
+            40,
+            32,
+            31,
+            33,
+            30
+          ]
+        }
+      },
+      "development-009-082e653bca2a3be9": {
+        "archived_sensor": {
+          "fit_tracks": 557,
+          "held_tracks": 588,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 2.276679797274403,
+          "fitted_scale": 2.276679797274403,
+          "held_median_before": 2.503079190434584,
+          "held_median_fitted": 2.133259087874737,
+          "held_median_used": 2.133259087874737,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 557,
+          "held_tracks": 588,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 0.9437155379597559,
+          "held_median_before": 2.554226833492699,
+          "held_median_fitted": 2.687638096046033,
+          "held_median_used": 2.554226833492699,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 2.0169206585326434
+        },
+        "sim3_metric_scale": 2.34386324088867,
+        "sim3_camera_center_rmse_m": 0.004661650456465166,
+        "old_over_sim3": 0.971336448969269,
+        "raw_da3_depth": {
+          "scene_scale": 1.1741032493285457,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 1.1755459078427977,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 1.1732283931676544,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 1.1737991390042168,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.001975331221644
+        },
+        "sim3_in_da3_depth_units": 2.7519374471091234,
+        "old_over_depth_gauge_sim3": 0.8273007076036657,
+        "blind": {
+          "multiplier": 1.5116127239750474,
+          "trained_split_multiplier": 0.8880504624647629,
+          "held_at_one": {
+            "tracks_bidirectional": 1176,
+            "pixel_median": 2.5530588163804713,
+            "log_depth_median": 0.002104537096459483,
+            "objective": 0.745419805642839
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 1176,
+            "pixel_median": 2.811162678126724,
+            "log_depth_median": 0.0021553809493993466,
+            "objective": 0.7857102147869434
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 2290,
+            "pixel_median": 2.4264329737518686,
+            "log_depth_median": 0.0017703375828619274,
+            "objective": 0.6565285275539814
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 2290,
+            "pixel_median": 2.146098349079597,
+            "log_depth_median": 0.0017978573683740933,
+            "objective": 0.6133125631951203
+          },
+          "paired_depth_matches": [
+            88,
+            96,
+            87,
+            95,
+            97,
+            97,
+            95,
+            99,
+            96,
+            100,
+            94,
+            101
+          ]
+        }
+      },
+      "development-010-41701db7e3333e89": {
+        "archived_sensor": {
+          "fit_tracks": 1942,
+          "held_tracks": 1773,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.1399849809426712,
+          "fitted_scale": 1.1399849809426712,
+          "held_median_before": 1.3512118603024235,
+          "held_median_fitted": 0.252764232339174,
+          "held_median_used": 0.252764232339174,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 1942,
+          "held_tracks": 1773,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 0.9939481337919299,
+          "held_median_before": 0.2597392713133254,
+          "held_median_fitted": 0.26661410326595697,
+          "held_median_used": 0.2597392713133254,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 1.5103291729813764
+        },
+        "sim3_metric_scale": 2.706321159897001,
+        "sim3_camera_center_rmse_m": 0.0014195949175744601,
+        "old_over_sim3": 0.4212304872885292,
+        "raw_da3_depth": {
+          "scene_scale": 0.41619979319949524,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.41712203089513394,
+              "pixels": 245205,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.4164319557880291,
+              "pixels": 241698,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.4140261086526907,
+              "pixels": 246637,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.00747760147909
+        },
+        "sim3_in_da3_depth_units": 1.12637030708055,
+        "old_over_depth_gauge_sim3": 1.0120872094874458,
+        "blind": {
+          "multiplier": 0.9895535167319158,
+          "trained_split_multiplier": 0.995048034844503,
+          "held_at_one": {
+            "tracks_bidirectional": 3546,
+            "pixel_median": 0.2626150678117291,
+            "log_depth_median": 0.0007298293043573759,
+            "objective": 0.019425560721439555
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 3546,
+            "pixel_median": 0.26425844280484057,
+            "log_depth_median": 0.0007286373377543161,
+            "objective": 0.017923722820259273
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 7430,
+            "pixel_median": 0.41593144953375094,
+            "log_depth_median": 0.0006840696502179936,
+            "objective": 0.030773175312699567
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 7430,
+            "pixel_median": 0.42867255523507575,
+            "log_depth_median": 0.0006793672651411485,
+            "objective": 0.029608706064029957
+          },
+          "paired_depth_matches": [
+            493,
+            466,
+            407,
+            374,
+            339,
+            300,
+            291,
+            265,
+            229,
+            185,
+            183,
+            183
+          ]
+        }
+      },
+      "development-011-d0fd8daa5ce0ec59": {
+        "archived_sensor": {
+          "fit_tracks": 2682,
+          "held_tracks": 2718,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 2.6684291801939266,
+          "fitted_scale": 2.6684291801939266,
+          "held_median_before": 4.973833677500669,
+          "held_median_fitted": 2.499576412275544,
+          "held_median_used": 2.499576412275544,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 2682,
+          "held_tracks": 2718,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.9521403457132522,
+          "fitted_scale": 1.9521403457132522,
+          "held_median_before": 3.289560715896696,
+          "held_median_fitted": 2.14245296440867,
+          "held_median_used": 2.14245296440867,
+          "accepted": true,
+          "reason": null,
+          "held_median_at_sensor_scale": 3.515967491837037
+        },
+        "sim3_metric_scale": 3.30855479457226,
+        "sim3_camera_center_rmse_m": 0.014591962729922253,
+        "old_over_sim3": 0.8065241006651998,
+        "raw_da3_depth": {
+          "scene_scale": 0.29349859037883974,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.29188482021987294,
+              "pixels": 229008,
+              "eval_pixels": 229008
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.2962220946234592,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.2874373153390627,
+              "pixels": 228640,
+              "eval_pixels": 228640
+            }
+          ],
+          "max_over_min": 1.0305624176667318
+        },
+        "sim3_in_da3_depth_units": 0.97105616839811,
+        "old_over_depth_gauge_sim3": 2.7479658407359335,
+        "blind": {
+          "multiplier": 1.741693905196768,
+          "trained_split_multiplier": 1.916412178301201,
+          "held_at_one": {
+            "tracks_bidirectional": 5436,
+            "pixel_median": 3.2913647314744123,
+            "log_depth_median": 0.0034277378925505926,
+            "objective": 0.9470332074997861
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 5436,
+            "pixel_median": 2.1148481463648463,
+            "log_depth_median": 0.0033644141952513234,
+            "objective": 0.7226506093820023
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 10800,
+            "pixel_median": 3.5384952772762555,
+            "log_depth_median": 0.003120554601710002,
+            "objective": 1.361428811409906
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 10800,
+            "pixel_median": 2.181350141214224,
+            "log_depth_median": 0.0034749950459376034,
+            "objective": 1.0548754202356176
+          },
+          "paired_depth_matches": [
+            425,
+            423,
+            502,
+            588,
+            556,
+            556,
+            517,
+            565,
+            521,
+            478,
+            161,
+            108
+          ]
+        }
+      },
+      "development-012-edecf4a38be3ec1d": {
+        "archived_sensor": {
+          "fit_tracks": 2543,
+          "held_tracks": 2515,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.0207524534649466,
+          "held_median_before": 0.5102975738477299,
+          "held_median_fitted": 0.5558452399044435,
+          "held_median_used": 0.5102975738477299,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold"
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 2543,
+          "held_tracks": 2515,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.034439816453256,
+          "held_median_before": 0.4789657413536301,
+          "held_median_fitted": 0.5346544400978813,
+          "held_median_used": 0.4789657413536301,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 0.4789657413536301
+        },
+        "sim3_metric_scale": 2.029175906844296,
+        "sim3_camera_center_rmse_m": 0.0009990441475487186,
+        "old_over_sim3": 0.4928108975801735,
+        "raw_da3_depth": {
+          "scene_scale": 0.5015185848737428,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.5015832744553529,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.5011547190962868,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.50151977879151,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.0008551358347755
+        },
+        "sim3_in_da3_depth_units": 1.0176694292604451,
+        "old_over_depth_gauge_sim3": 0.9826373587017488,
+        "blind": {
+          "multiplier": 1.0220399460328349,
+          "trained_split_multiplier": 1.0389713046755242,
+          "held_at_one": {
+            "tracks_bidirectional": 5030,
+            "pixel_median": 0.4790960089979438,
+            "log_depth_median": 0.0017066353764922345,
+            "objective": 0.052843641354753196
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 5030,
+            "pixel_median": 0.5442414569247055,
+            "log_depth_median": 0.0017100863777766168,
+            "objective": 0.054205484386753475
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 10116,
+            "pixel_median": 0.372195763701778,
+            "log_depth_median": 0.001627443816833414,
+            "objective": 0.040165049217864505
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 10116,
+            "pixel_median": 0.3847551328643174,
+            "log_depth_median": 0.0016300649420598755,
+            "objective": 0.039722275192554904
+          },
+          "paired_depth_matches": [
+            409,
+            429,
+            430,
+            416,
+            427,
+            421,
+            434,
+            408,
+            429,
+            424,
+            414,
+            417
+          ]
+        }
+      },
+      "development-013-ce68041af26e6e53": {
+        "archived_sensor": {
+          "fit_tracks": 63,
+          "held_tracks": 66,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 0.9105866671798607,
+          "fitted_scale": 0.9105866671798607,
+          "held_median_before": 1.1286718700125316,
+          "held_median_fitted": 0.6543356844178386,
+          "held_median_used": 0.6543356844178386,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 63,
+          "held_tracks": 66,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 1.0559559304258033,
+          "held_median_before": 0.5605139089588994,
+          "held_median_fitted": 0.6444190540814059,
+          "held_median_used": 0.5605139089588994,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 0.75967151020415
+        },
+        "sim3_metric_scale": 1.4895185759980867,
+        "sim3_camera_center_rmse_m": 0.0012408877848252694,
+        "old_over_sim3": 0.611329514014084,
+        "raw_da3_depth": {
+          "scene_scale": 0.47321429331662196,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.4726468444887942,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.47316494722615027,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.4738076559756357,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.0024559806129607
+        },
+        "sim3_in_da3_depth_units": 0.7048614803229156,
+        "old_over_depth_gauge_sim3": 1.29186612206798,
+        "blind": {
+          "multiplier": 1.046821572911,
+          "trained_split_multiplier": 1.0698077839095528,
+          "held_at_one": {
+            "tracks_bidirectional": 132,
+            "pixel_median": 0.5557057247261203,
+            "log_depth_median": 0.002954291632427125,
+            "objective": 0.3279017641091984
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 132,
+            "pixel_median": 0.763739727825136,
+            "log_depth_median": 0.0029566173947691843,
+            "objective": 0.3355992381212348
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 258,
+            "pixel_median": 0.5553508647718857,
+            "log_depth_median": 0.002532640385302258,
+            "objective": 0.339436574594577
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 258,
+            "pixel_median": 0.5383945102628067,
+            "log_depth_median": 0.0025325157508072713,
+            "objective": 0.33082473004143986
+          },
+          "paired_depth_matches": [
+            10,
+            11,
+            11,
+            10,
+            10,
+            11,
+            10,
+            11,
+            11,
+            10,
+            11,
+            13
+          ]
+        }
+      },
+      "development-014-46267e4acd6e6f30": {
+        "archived_sensor": {
+          "fit_tracks": 1969,
+          "held_tracks": 1964,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 0.6180776061048244,
+          "fitted_scale": 0.6180776061048244,
+          "held_median_before": 1.6093828787603577,
+          "held_median_fitted": 1.0752543199551094,
+          "held_median_used": 1.0752543199551094,
+          "accepted": true,
+          "reason": null
+        },
+        "archived_da3_intrinsics": {
+          "fit_tracks": 1969,
+          "held_tracks": 1964,
+          "fit_pairs": 6,
+          "held_pairs": 6,
+          "used_scale": 1.0,
+          "fitted_scale": 0.9295818088583787,
+          "held_median_before": 1.1107784361776993,
+          "held_median_fitted": 1.101700370522761,
+          "held_median_used": 1.1107784361776993,
+          "accepted": false,
+          "reason": "held-out improvement below registered threshold",
+          "held_median_at_sensor_scale": 1.4928331002125972
+        },
+        "sim3_metric_scale": 1.7005757013753027,
+        "sim3_camera_center_rmse_m": 0.001491961514267284,
+        "old_over_sim3": 0.363451980176459,
+        "raw_da3_depth": {
+          "scene_scale": 0.23280140380482467,
+          "frames": [
+            {
+              "frame": 1,
+              "z_da3_over_gt": 0.23127207192270471,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 30,
+              "z_da3_over_gt": 0.2331321019470455,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            },
+            {
+              "frame": 60,
+              "z_da3_over_gt": 0.2338193486964982,
+              "pixels": 262144,
+              "eval_pixels": 262144
+            }
+          ],
+          "max_over_min": 1.011014199650725
+        },
+        "sim3_in_da3_depth_units": 0.3958964105565448,
+        "old_over_depth_gauge_sim3": 1.5612104318802509,
+        "blind": {
+          "multiplier": 0.9904161076246073,
+          "trained_split_multiplier": 0.8962950154603982,
+          "held_at_one": {
+            "tracks_bidirectional": 3928,
+            "pixel_median": 1.1106160567259695,
+            "log_depth_median": 0.004615266221102636,
+            "objective": 0.24578807475525163
+          },
+          "held_after_fit": {
+            "tracks_bidirectional": 3928,
+            "pixel_median": 1.0970310889048887,
+            "log_depth_median": 0.004511703814590411,
+            "objective": 0.2724416636205098
+          },
+          "full_at_one": {
+            "tracks_bidirectional": 7866,
+            "pixel_median": 0.9773921615476916,
+            "log_depth_median": 0.0048037593610293855,
+            "objective": 0.23946073389955744
+          },
+          "full_after_fit": {
+            "tracks_bidirectional": 7866,
+            "pixel_median": 0.985925008721904,
+            "log_depth_median": 0.004808453635360589,
+            "objective": 0.23937654190524738
+          },
+          "paired_depth_matches": [
+            301,
+            321,
+            323,
+            356,
+            341,
+            319,
+            287,
+            289,
+            320,
+            335,
+            397,
+            344
+          ]
+        }
+      }
+    },
+    "largest_ratio_deviations": [
+      "development-005-35442efa18790d0a",
+      "development-000-8e840e827a5e835c",
+      "development-001-c2e77289a531d9c6"
+    ],
+    "dev006_motion": {
+      "steps": [
+        {
+          "prev": 1,
+          "frame": 6,
+          "gt_baseline_m": 0.007121052592992783,
+          "local_direction_error_deg": 20.728495668325664,
+          "world_direction_error_deg": 18.27308636019783,
+          "native_length_ratio": 0.19602569815642243,
+          "r6b_length_ratio": 0.28951658159296545,
+          "sim3_length_ratio": 0.5891931762326214,
+          "rotation_error_deg": 0.17479525323624495,
+          "gt_turn_deg": 0.14569229686176427,
+          "aligned_absolute_rotation_error_deg": 6.528102332273804
+        },
+        {
+          "prev": 6,
+          "frame": 11,
+          "gt_baseline_m": 0.007121054455637932,
+          "local_direction_error_deg": 12.396396740117039,
+          "world_direction_error_deg": 8.805100808131334,
+          "native_length_ratio": 0.32751402994518347,
+          "r6b_length_ratio": 0.48371587636332064,
+          "sim3_length_ratio": 0.9844068067553327,
+          "rotation_error_deg": 0.10434463866215007,
+          "gt_turn_deg": 0.10552906959248717,
+          "aligned_absolute_rotation_error_deg": 6.436017767042386
+        },
+        {
+          "prev": 11,
+          "frame": 16,
+          "gt_baseline_m": 0.007121052592992783,
+          "local_direction_error_deg": 12.83502419371671,
+          "world_direction_error_deg": 9.6555259373329,
+          "native_length_ratio": 0.12581446866550985,
+          "r6b_length_ratio": 0.18581938605777779,
+          "sim3_length_ratio": 0.37815973673971404,
+          "rotation_error_deg": 0.2347004105458487,
+          "gt_turn_deg": 0.03682135023594042,
+          "aligned_absolute_rotation_error_deg": 6.21415785343992
+        },
+        {
+          "prev": 16,
+          "frame": 21,
+          "gt_baseline_m": 0.007121051661670208,
+          "local_direction_error_deg": 8.834347104371453,
+          "world_direction_error_deg": 2.7285409014198136,
+          "native_length_ratio": 0.5025198242607117,
+          "r6b_length_ratio": 0.7421874941445904,
+          "sim3_length_ratio": 1.51042059362933,
+          "rotation_error_deg": 0.05644285160188303,
+          "gt_turn_deg": 0.04438244981173557,
+          "aligned_absolute_rotation_error_deg": 6.266620960794821
+        },
+        {
+          "prev": 21,
+          "frame": 26,
+          "gt_baseline_m": 0.007121052592992783,
+          "local_direction_error_deg": 10.151754764351384,
+          "world_direction_error_deg": 4.007469680817882,
+          "native_length_ratio": 0.3160616542014316,
+          "r6b_length_ratio": 0.4668014987708305,
+          "sim3_length_ratio": 0.9499844748706316,
+          "rotation_error_deg": 0.11174231840720478,
+          "gt_turn_deg": 0.11110463752510022,
+          "aligned_absolute_rotation_error_deg": 6.195993779425844
+        },
+        {
+          "prev": 26,
+          "frame": 30,
+          "gt_baseline_m": 0.005696842272300273,
+          "local_direction_error_deg": 11.089292594646906,
+          "world_direction_error_deg": 5.434743164378277,
+          "native_length_ratio": 0.302418649929465,
+          "r6b_length_ratio": 0.44665171230596545,
+          "sim3_length_ratio": 0.9089777849521452,
+          "rotation_error_deg": 0.11508014795131509,
+          "gt_turn_deg": 0.11704744765444212,
+          "aligned_absolute_rotation_error_deg": 6.0977482372192435
+        },
+        {
+          "prev": 30,
+          "frame": 35,
+          "gt_baseline_m": 0.007121052767615765,
+          "local_direction_error_deg": 9.370484670988697,
+          "world_direction_error_deg": 3.2871803550993284,
+          "native_length_ratio": 0.46470538798980726,
+          "r6b_length_ratio": 0.6863381518033571,
+          "sim3_length_ratio": 1.3967619865005774,
+          "rotation_error_deg": 0.13023291948611015,
+          "gt_turn_deg": 0.14761497093923004,
+          "aligned_absolute_rotation_error_deg": 6.051942021004229
+        },
+        {
+          "prev": 35,
+          "frame": 40,
+          "gt_baseline_m": 0.007121052592992783,
+          "local_direction_error_deg": 10.633690700740964,
+          "world_direction_error_deg": 5.3751326831802215,
+          "native_length_ratio": 0.23730828125678968,
+          "r6b_length_ratio": 0.3504881401740681,
+          "sim3_length_ratio": 0.713275969910944,
+          "rotation_error_deg": 0.07708472083742417,
+          "gt_turn_deg": 0.11111825517761134,
+          "aligned_absolute_rotation_error_deg": 5.9752867646727825
+        },
+        {
+          "prev": 40,
+          "frame": 45,
+          "gt_baseline_m": 0.007121051661670208,
+          "local_direction_error_deg": 10.17132545148715,
+          "world_direction_error_deg": 7.469175973810758,
+          "native_length_ratio": 0.35097782000265126,
+          "r6b_length_ratio": 0.5183702933736474,
+          "sim3_length_ratio": 1.0549317691476776,
+          "rotation_error_deg": 0.10784293637184986,
+          "gt_turn_deg": 0.044382448430099,
+          "aligned_absolute_rotation_error_deg": 5.914933481951698
+        },
+        {
+          "prev": 45,
+          "frame": 50,
+          "gt_baseline_m": 0.007121052592992783,
+          "local_direction_error_deg": 12.879052325736158,
+          "world_direction_error_deg": 7.025099040266118,
+          "native_length_ratio": 0.2589958798672853,
+          "r6b_length_ratio": 0.38251924360450024,
+          "sim3_length_ratio": 0.7784622451307343,
+          "rotation_error_deg": 0.08023140513147292,
+          "gt_turn_deg": 0.036841265205455755,
+          "aligned_absolute_rotation_error_deg": 5.841113611437054
+        },
+        {
+          "prev": 50,
+          "frame": 55,
+          "gt_baseline_m": 0.007121054455637932,
+          "local_direction_error_deg": 30.744950215014455,
+          "world_direction_error_deg": 36.56040060520013,
+          "native_length_ratio": 0.4773234457115816,
+          "r6b_length_ratio": 0.7049741621443876,
+          "sim3_length_ratio": 1.4346880011858882,
+          "rotation_error_deg": 0.05348774350892782,
+          "gt_turn_deg": 0.1055222569476519,
+          "aligned_absolute_rotation_error_deg": 5.839392853445507
+        },
+        {
+          "prev": 55,
+          "frame": 60,
+          "gt_baseline_m": 0.007121052592992783,
+          "local_direction_error_deg": 8.66509267785694,
+          "world_direction_error_deg": 2.8483091397627684,
+          "native_length_ratio": 0.47153616641826185,
+          "r6b_length_ratio": 0.69642674548686,
+          "sim3_length_ratio": 1.4172932131522529,
+          "rotation_error_deg": 0.059586667381102555,
+          "gt_turn_deg": 0.14570593257099668,
+          "aligned_absolute_rotation_error_deg": 5.828531916260134
+        }
+      ],
+      "f001_aligned_absolute_rotation_error_deg": 6.466026908211095,
+      "gt_path_m": 0.08402842283248901,
+      "gt_endpoint_m": 0.08402842283248901,
+      "gt_baseline_median_m": 0.007121052592992783,
+      "median_scene_depth_m": 1.76171875,
+      "gt_turn_median_deg": 0.1083168535587937,
+      "translation_proxy_px": 2.874385411379558,
+      "rotation_proxy_px": 1.34434535671835
+    }
+  },
+  "optics": {
+    "A": {
+      "near_in_focus": {
+        "psnr": 35.83097831003185,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 1165.081473108194,
+        "cases": 42
+      },
+      "far_recoverable": {
+        "psnr": 30.56629634889203,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 440.8872005424632,
+        "cases": 45
+      }
+    },
+    "R6b": {
+      "near_in_focus": {
+        "psnr": 32.78921084606681,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 2347.1078320827596,
+        "cases": 42
+      },
+      "far_recoverable": {
+        "psnr": 21.25737871595191,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 3760.271942863194,
+        "cases": 45
+      }
+    },
+    "A_blind": {
+      "near_in_focus": {
+        "psnr": 34.80009212214565,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 1477.2191024682413,
+        "cases": 42
+      },
+      "far_recoverable": {
+        "psnr": 25.716206038363865,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 1346.9036257403022,
+        "cases": 45
+      }
+    },
+    "R6b_blind": {
+      "near_in_focus": {
+        "psnr": 32.782408662958844,
+        "patch_lpips": null,
+        "pixels": 1487075,
+        "sse": 2350.786894902309,
+        "cases": 42
+      },
+      "far_recoverable": {
+        "psnr": 21.23872723342632,
+        "patch_lpips": null,
+        "pixels": 167431,
+        "sse": 3776.455769163038,
+        "cases": 45
+      }
+    }
+  },
+  "dev006_probes": {
+    "arms": {
+      "raw_fused_prior": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.447064927113894,
+          "sse": 157181.84312269808,
+          "aligned_rmse": 0.03569490491832447,
+          "inverse_multiplier": 0.5720620814601409
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.447064927113894,
+          "sse": 157181.84312269808,
+          "aligned_rmse": 0.03569490491832447,
+          "inverse_multiplier": 0.5720620814601409
+        }
+      },
+      "old_output": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.2592967352451456,
+          "sse": 52875.59580257444,
+          "aligned_rmse": 0.6076988626178389,
+          "inverse_multiplier": 1.8445811316062917
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.2592967352451456,
+          "sse": 52875.59580257444,
+          "aligned_rmse": 0.6076988626178389,
+          "inverse_multiplier": 1.8445811316062917
+        }
+      },
+      "no_local_cost": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.2705080220678863,
+          "sse": 57546.83916530227,
+          "aligned_rmse": 0.631227321066024,
+          "inverse_multiplier": 1.914412386496984
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.2705080220678863,
+          "sse": 57546.83916530227,
+          "aligned_rmse": 0.631227321066024,
+          "inverse_multiplier": 1.914412386496984
+        }
+      },
+      "oracle_full_poses": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.2594259356147534,
+          "sse": 52928.30181523995,
+          "aligned_rmse": 0.608033482091908,
+          "inverse_multiplier": 1.8451997957013582
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.2594259356147534,
+          "sse": 52928.30181523995,
+          "aligned_rmse": 0.608033482091908,
+          "inverse_multiplier": 1.8451997957013582
+        }
+      },
+      "blind_output": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.2592550114238616,
+          "sse": 52858.580590961574,
+          "aligned_rmse": 0.6075697505689758,
+          "inverse_multiplier": 1.844186806994097
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.2592550114238616,
+          "sse": 52858.580590961574,
+          "aligned_rmse": 0.6075697505689758,
+          "inverse_multiplier": 1.844186806994097
+        }
+      },
+      "zero_depth_head": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.46307572830655724,
+          "sse": 168641.79399948902,
+          "aligned_rmse": 0.04172807614625973,
+          "inverse_multiplier": 0.5692515337489328
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.46307572830655724,
+          "sse": 168641.79399948902,
+          "aligned_rmse": 0.04172807614625973,
+          "inverse_multiplier": 0.5692515337489328
+        }
+      },
+      "zero_depth_head_and_cost": {
+        "valid": {
+          "pixels": 786432,
+          "rmse": 0.447064927113894,
+          "sse": 157181.84312269808,
+          "aligned_rmse": 0.03569490491832447,
+          "inverse_multiplier": 0.5720620814601409
+        },
+        "valid_with_prior": {
+          "pixels": 786432,
+          "rmse": 0.447064927113894,
+          "sse": 157181.84312269808,
+          "aligned_rmse": 0.03569490491832447,
+          "inverse_multiplier": 0.5720620814601409
+        }
+      }
+    },
+    "missing_prior_aligned_sse_fraction": 0.0
+  },
+  "blind_holdout_improved_scenes": {
+    "objective": 10,
+    "pixel_median": 10,
+    "log_depth_median": 9
+  },
+  "optical_deltas_db_vs_source": {
+    "A_blind": {
+      "near_in_focus": -1.0308861878862032,
+      "far_recoverable": -4.8500903105281665
+    },
+    "R6b_blind": {
+      "near_in_focus": -0.0068021831079647654,
+      "far_recoverable": -0.01865148252558768
+    }
+  },
+  "dev006_figure": "dev006-f030-inverse-depth.png",
+  "geometry": {
+    "A": {
+      "rmse": {
+        "raw": 0.13099555150349126,
+        "frame_aligned": 0.09847279847597747,
+        "scene_aligned": 0.09972182995684403
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.051495492458343506,
+            "p95": 0.23272885382175446,
+            "signed_p50": -0.04740804433822632
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.09253039956092834,
+            "p95": 0.5005339533090591,
+            "signed_p50": 0.015835881233215332
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.018983207643032074,
+            "p95": 0.32903945147991176,
+            "signed_p50": -0.006810858845710754
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.07672613859176636,
+            "p95": 0.503488093614578,
+            "signed_p50": 0.03089851140975952
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.07661736011505127,
+            "p95": 0.2514362037181854,
+            "signed_p50": -0.0221230611205101
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04639953188598156,
+            "p95": 0.4504784196615219,
+            "signed_p50": 0.03815600275993347
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.010515849106013775,
+            "p95": 0.14431499764323158,
+            "signed_p50": -0.0005651100073009729
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.09628617763519287,
+            "p95": 0.4641325831413263,
+            "signed_p50": 0.060517944395542145
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.0709008276462555,
+            "p95": 0.2389780879020691,
+            "signed_p50": -0.0201108381152153
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.047042595222592354,
+            "p95": 0.47009439021348953,
+            "signed_p50": 0.0405559167265892
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.010869469027966261,
+            "p95": 0.14518308192491503,
+            "signed_p50": -0.0005613538669422269
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.09380053728818893,
+            "p95": 0.472623473405838,
+            "signed_p50": 0.060913391411304474
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0159438203392372,
+        "max": 1.2065490622394481
+      }
+    },
+    "R6b": {
+      "rmse": {
+        "raw": 0.35595016498883225,
+        "frame_aligned": 0.20359042141833952,
+        "scene_aligned": 0.20246593188656611
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.06081712245941162,
+            "p95": 0.2943108081817627,
+            "signed_p50": -0.0183144211769104
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.2177029699087143,
+            "p95": 0.6798039972782135,
+            "signed_p50": 0.2177029699087143
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.1959002986550331,
+            "p95": 0.9988185733556747,
+            "signed_p50": 0.10026891529560089
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.15881168842315674,
+            "p95": 0.673823893070221,
+            "signed_p50": 0.0852929949760437
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.18050619959831238,
+            "p95": 0.5187304317951202,
+            "signed_p50": -0.18050619959831238
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04601643793284893,
+            "p95": 0.20469684898853302,
+            "signed_p50": 0.037758998572826385
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.008497269358485937,
+            "p95": 0.40748550593852984,
+            "signed_p50": -0.00039859075332060456
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.08375555276870728,
+            "p95": 0.4983167767524719,
+            "signed_p50": 0.003828249638900161
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.22458188235759735,
+            "p95": 0.5126819610595703,
+            "signed_p50": -0.22458188235759735
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04915879853069782,
+            "p95": 0.3591289147734642,
+            "signed_p50": 0.033976659178733826
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.009711364284157753,
+            "p95": 0.4011805862188338,
+            "signed_p50": -0.0004697268013842404
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.07716672867536545,
+            "p95": 0.4932887762784957,
+            "signed_p50": 0.004490676801651716
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0080484272885692,
+        "max": 2.208980817002447
+      }
+    },
+    "A_blind": {
+      "rmse": {
+        "raw": 0.5289107213600216,
+        "frame_aligned": 0.11403299128121347,
+        "scene_aligned": 0.1094881802410999
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.1276026964187622,
+            "p95": 0.4011012315750122,
+            "signed_p50": 0.11348342895507812
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.32307809591293335,
+            "p95": 0.7312683016061783,
+            "signed_p50": 0.32307809591293335
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.27813321352005005,
+            "p95": 1.2403867125511168,
+            "signed_p50": 0.2589113712310791
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.3772129416465759,
+            "p95": 1.0344570398330684,
+            "signed_p50": 0.36498337984085083
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.27174878120422363,
+            "p95": 0.3750879168510437,
+            "signed_p50": -0.27174878120422363
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.018711334094405174,
+            "p95": 0.21625584363937378,
+            "signed_p50": 0.01567748375236988
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.014046813827008009,
+            "p95": 0.27615108191966997,
+            "signed_p50": -0.0005060366820544004
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.06631815433502197,
+            "p95": 0.3693248361349106,
+            "signed_p50": 0.012602153234183788
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.28041040897369385,
+            "p95": 0.3609163463115692,
+            "signed_p50": -0.28041040897369385
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.0189988249912858,
+            "p95": 0.22262267023324966,
+            "signed_p50": 0.01639246568083763
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.01627540122717619,
+            "p95": 0.28267210423946376,
+            "signed_p50": -0.0005339565686881542
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.0657932236790657,
+            "p95": 0.3443218916654587,
+            "signed_p50": 0.011728319339454174
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0146781168878245,
+        "max": 1.8483424164482751
+      }
+    },
+    "R6b_blind": {
+      "rmse": {
+        "raw": 0.3558897486125934,
+        "frame_aligned": 0.20356419912881943,
+        "scene_aligned": 0.2024927118418217
+      },
+      "regions": {
+        "raw": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.06200969219207764,
+            "p95": 0.29418589174747467,
+            "signed_p50": -0.018324732780456543
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.2136611044406891,
+            "p95": 0.6798104345798492,
+            "signed_p50": 0.2136611044406891
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.1958099976181984,
+            "p95": 0.9988188713788986,
+            "signed_p50": 0.10017000138759613
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.15855193138122559,
+            "p95": 0.673833632469177,
+            "signed_p50": 0.08523863554000854
+          }
+        },
+        "frame_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.18140654265880585,
+            "p95": 0.5188463926315308,
+            "signed_p50": -0.18140654265880585
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.044999225065112114,
+            "p95": 0.20535463839769363,
+            "signed_p50": 0.036713577806949615
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.008497525472193956,
+            "p95": 0.40754875093698495,
+            "signed_p50": -0.0003974788123741746
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.0835510641336441,
+            "p95": 0.4985648423433303,
+            "signed_p50": 0.0038196942768990993
+          }
+        },
+        "scene_aligned": {
+          "rod": {
+            "n": 125831,
+            "p50": 0.22280840575695038,
+            "p95": 0.5130245387554169,
+            "signed_p50": -0.22280840575695038
+          },
+          "gap": {
+            "n": 1062726,
+            "p50": 0.04866325110197067,
+            "p95": 0.3631410002708435,
+            "signed_p50": 0.03300529718399048
+          },
+          "normal": {
+            "n": 10103662,
+            "p50": 0.009689293336123228,
+            "p95": 0.40124666243791574,
+            "signed_p50": -0.0004695178067777306
+          },
+          "boundary": {
+            "n": 592775,
+            "p50": 0.07711349427700043,
+            "p95": 0.49362757205963126,
+            "signed_p50": 0.004473339766263962
+          }
+        }
+      },
+      "valid_pixels": 11579021,
+      "temporal_scale_ratio": {
+        "median": 1.0080509018113473,
+        "max": 2.209356761142482
+      }
+    }
+  }
+}

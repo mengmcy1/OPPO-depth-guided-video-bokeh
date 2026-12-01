@@ -39,8 +39,8 @@ PROTOCOL = {
 }
 
 
-def archived_frame(arm, scene, frame):
-    return ARCHIVES[arm]/"evaluation"/arm/scene/f"f{frame:03d}"
+def archived_frame(arm, scene, frame, *, archives=ARCHIVES):
+    return archives[arm]/"evaluation"/arm/scene/f"f{frame:03d}"
 
 
 def residual_from_archive(folder, valid, masks):
@@ -67,7 +67,7 @@ def save_scale_inputs(output, scene, frame, predicted, valid):
     save_npz(folder/f"f{frame:03d}.npz", inverse_depth=predicted, valid=valid)
 
 
-def analyze(output, *, arms=ARMS):
+def analyze(output, *, arms=ARMS, archives=ARCHIVES):
     units = library_unit_paths("dev")
     if len(units)!=15:
         raise ValueError("Expected the registered set of 15 development scenes")
@@ -92,7 +92,8 @@ def analyze(output, *, arms=ARMS):
         for arm in arms:
             frame_data = []
             for frame, truth, valid, masks in frames:
-                residual = residual_from_archive(archived_frame(arm,scene,frame),valid,masks)
+                folder = archived_frame(arm,scene,frame,archives=archives)
+                residual = residual_from_archive(folder,valid,masks)
                 predicted = truth + residual
                 if (predicted[valid]<=0).any():
                     raise ValueError(f"Nonpositive reconstructed inverse depth in {arm}/{scene}/f{frame:03d}")

@@ -130,7 +130,7 @@ def pose_error(output, name):
 
 
 @torch.inference_mode()
-def evaluate_job(net, arm, job, root, data, *, prediction=None, panel=None):
+def evaluate_job(net, arm, job, root, data, *, prediction=None, panel=None, focus_modes=("P","G")):
     cohort, name, frame, unit, entry, _ = job
     item, x, K_numpy, ref, valid, masks, cases, skipped = data
     destination = root/"evaluation"/arm/name/f"f{frame:03d}"
@@ -155,6 +155,8 @@ def evaluate_job(net, arm, job, root, data, *, prediction=None, panel=None):
         own_focus = p2_focus(z,subject)
         rays = aperture_disk(64,.05/(2*case["fstop"]),device=K.device,dtype=K.dtype)
         for mode,focus in (("P",own_focus),("G",gt_focus)):
+            if mode not in focus_modes:
+                continue
             fields = dict(case=case["id"],region=area,fstop=case["fstop"],focus_mode=mode)
             try:
                 if focus is None:
