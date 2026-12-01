@@ -31,9 +31,8 @@ def source_groups(output, smoke):
     return groups
 
 
-def video_depth(output, smoke):
+def load_video_depth_model():
     from xformers.ops.fmha import _set_use_fa3
-    from route3_v2data_B_inputs import formal_unit, observed_rgb, to_srgb8
 
     configure_gpu(20)
     _set_use_fa3(False)
@@ -48,15 +47,25 @@ def video_depth(output, smoke):
     net = VideoDepthAnything(encoder="vitl", features=256, out_channels=[256, 512, 1024, 1024])
     net.load_state_dict(torch.load(ROOT / spec["checkpoint"], map_location="cpu", weights_only=True), strict=True)
     net.cuda().eval()
+    return net, commit
+
+
+def video_depth(output, smoke, *, sequences=None, stage=None):
+    from route3_v2data_B_inputs import formal_unit, observed_rgb, to_srgb8
+
+    net, commit = load_video_depth_model()
     length = SMOKE_LENGTH if smoke else 60
+    if sequences is None:
+        sequences = {scene: range(1, length + 1) for scene in source_groups(output, smoke)}
+    stage = stage or ("smoke" if smoke else "full")
     failures, completed = [], 0
-    for scene in source_groups(output, smoke):
-        folder = output / "video" / ("smoke" if smoke else "full") / scene
+    for scene, frame_numbers in sequences.items():
+        folder = output / "video" / stage / scene
         folder.mkdir(parents=True, exist_ok=True)
         try:
             if not (folder / "depth.npz").is_file():
                 unit = formal_unit(scene)
-                frames = np.stack([to_srgb8(observed_rgb(unit, i)) for i in range(1, length + 1)])
+                frames = np.stack([to_srgb8(observed_rgb(unit, i)) for i in frame_numbers])
                 torch.cuda.reset_peak_memory_stats()
                 start = monotonic()
                 depth, _ = net.infer_video_depth(frames, 1, input_size=518, device="cuda", fp32=False)
@@ -68,16 +77,17 @@ def video_depth(output, smoke):
                     if not destination.is_file() and not cv2.imwrite(str(destination), image):
                         raise OSError(destination)
                 arrays(folder / "depth.npz", disparity=disparity)
-                write(folder / "depth.json", dict(frame_count=length, author_commit=commit, seconds=monotonic() - start,
+                write(folder / "depth.json", dict(frame_count=len(frames), source_frames=list(frame_numbers),
+                    author_commit=commit, seconds=monotonic() - start,
                     peak_allocated_gib=torch.cuda.max_memory_allocated() / 2**30,
                     peak_reserved_gib=torch.cuda.max_memory_reserved() / 2**30))
             completed += 1
-            print("ATB_VDA", scene, length, flush=True)
+            print("ATB_VDA", scene, len(frame_numbers), flush=True)
         except (ValueError, KeyError, OSError, RuntimeError, FloatingPointError) as error:
             failures.append(dict(scene=scene, reason=str(error)))
             if smoke or "out of memory" in str(error).lower():
                 break
-    write(output / "video" / ("smoke-depth.json" if smoke else "full-depth.json"),
+    write(output / "video" / f"{stage}-depth.json",
           dict(completed=completed, failures=failures, peak_allocated_gib=torch.cuda.max_memory_allocated() / 2**30,
                peak_reserved_gib=torch.cuda.max_memory_reserved() / 2**30))
     if smoke and completed != 1:
