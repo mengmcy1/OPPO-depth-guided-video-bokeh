@@ -145,7 +145,8 @@ def store_checkpoint(path, net, ema, opt, step, phase, branch, inventory, counts
     pending.rename(path)
 
 
-def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, extra_objective=None):
+def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, extra_objective=None,
+          learning_rate=None):
     base = args.run.resolve()
     base.mkdir(parents=True,exist_ok=True)
     args.output.mkdir(parents=True,exist_ok=True)
@@ -165,7 +166,8 @@ def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, ext
     net = network_factory("cuda").train()
     net.footprint.requires_grad_(False)
     trainable = tuple(p for p in net.parameters() if p.requires_grad)
-    rate = ONE_A["learning_rate"] if args.phase=="1a" else ONE_B["learning_rate"]
+    rate = learning_rate if learning_rate is not None else (
+        ONE_A["learning_rate"] if args.phase=="1a" else ONE_B["learning_rate"])
     opt = torch.optim.AdamW(trainable,lr=rate)
     ema = {name:p.detach().clone() for name,p in net.named_parameters() if p.requires_grad}
     directory = args.output/"checkpoints"

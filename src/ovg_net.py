@@ -167,7 +167,11 @@ class OVGNet(nn.Module):
     def prior_hypothesis(self, local, phi, rgb, confidence, motion, context, inputs):
         return local, {}
 
-    def forward(self, sample, *, protect_residual=False, render_heads=True, return_features=False):
+    def apply_inverse_depth_residual(self, fused, final, phi, priors, confidence):
+        return protect_inverse_depth(fused, final, priors, confidence), {}
+
+    def forward(self, sample, *, protect_residual=False, render_heads=True, return_features=False,
+                return_depth_candidates=False):
         rgb=sample['rgb']
         priors,conf=sample['prior_depth'],sample['prior_conf']
         motion=sample['motion']
@@ -211,13 +215,16 @@ class OVGNet(nn.Module):
         correction=resize(delta,rgb.shape[-2:])[:,0]*gate*conf_out
         selected, hypotheses = self.prior_hypothesis(
             (fused+correction).clamp(.005,20), phi, rgb, confidence, motion, context, sample)
-        inverse1=(selected*torch.exp(1.25*g[:,0].tanh())).clamp(.005,20)
+        final=(selected*torch.exp(1.25*g[:,0].tanh())).clamp(.005,20)
+        inverse1, residual_info = final, {}
         if protect_residual:
-            inverse1 = protect_inverse_depth(fused, inverse1, priors, conf)
+            inverse1, residual_info = self.apply_inverse_depth_residual(fused, final, phi, priors, conf)
         inverse2=inverse1*(.985-.94*g[:,1].sigmoid())
         result=dict(depth1=inverse1.reciprocal(),depth2=inverse2.reciprocal(),inverse1=inverse1,inverse2=inverse2,
                     alpha=self.coverage(phi)[:,0].sigmoid(),confidence=conf_out,
-                    mv_mask=gate,fused_depth=fused.reciprocal(),**hypotheses)
+                    mv_mask=gate,fused_depth=fused.reciprocal(),**hypotheses,**residual_info)
+        if return_depth_candidates:
+            result['depth_candidates'] = dict(fused=fused, selected=selected, final=final)
         if render_heads:
             footprint=self.footprint(phi)
             result.update(normal=F.normalize(torch.cat([g[:,2:4],-F.softplus(g[:,4:5])],1),dim=1),
