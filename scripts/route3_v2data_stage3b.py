@@ -89,7 +89,7 @@ def load_geometry():
     return load_paired_checkpoint(INITIAL,"ema").eval().requires_grad_(False)
 
 
-def hidden_cloud(network, store, row, K, depth, band, indices=None, *, placement_depth=None):
+def hidden_cloud(network, store, row, K, depth, band, indices=None, *, placement_depth=None, audit=None):
     """Preserve tensor outputs while keeping the existing discrete O1 decisions."""
     c = row["case"]
     if indices is None:
@@ -120,6 +120,11 @@ def hidden_cloud(network, store, row, K, depth, band, indices=None, *, placement
     ordered,_ = order_hidden(cloud,placement,K,"O1")
     with torch.no_grad():
         factor,keep = footprint_scale(ordered.means,ordered.scales[:,:2],ordered.scales[:,2],placement,K)
+    if audit is not None:
+        # O1 preserves the order and cardinality before footprint clipping.
+        chosen = torch.nonzero(inside,as_tuple=True)[0][keep].cpu().numpy()
+        audit.update(query_indices=np.asarray(indices)[chosen//2],
+                     weights=torch.cat([p['weights'].flatten(0,1) for p in parts])[inside][keep].cpu().numpy())
     scales = torch.cat((ordered.scales[keep,:2]*factor[keep,None],ordered.scales[keep,2:]),1)
     return GaussianScene(ordered.means[keep],ordered.quats[keep],scales,ordered.opacities[keep],
                          ordered.colors[keep],ordered.source_frames[keep]) if keep.any() else None

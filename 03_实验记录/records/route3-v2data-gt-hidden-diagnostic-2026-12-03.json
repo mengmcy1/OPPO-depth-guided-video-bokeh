@@ -1,0 +1,2960 @@
+{
+  "protocol": {
+    "case": "f/1.4, GT focus, f001/f030/f060, 15 dev scenes; attribution far_recoverable mask and unchanged K64.",
+    "identity": "At projected hidden mean, peeled label deeper than the center hit, different object. More than half of Query provenance weight on the same peeled object, with GT source axial depth agreement within 5% in the target camera.",
+    "rays": "Trace exact aperture-camera origins and pixel centers on the GT mesh. Present iff alpha-composited Query mass >=.001. Matched image support requires a matched rendered ray, fixed across factorial arms.",
+    "allocation": "Exclusive groups allocate exact integrated display SSE via linear ray deltas and the secant of the display transfer. Match/unmatched optical-mass labels overlap the exclusive groups.",
+    "query_existence": "This released Query uses its own opacity head. Effective mass is the composited opacity times incoming transmittance, read via raster tags.",
+    "reference": "S2 recolors where clean source evidence exists and elsewhere falls back to F2. Peeled is the GT depth/color layer obtained without the foreground."
+  },
+  "global_": {
+    "pairs": {
+      "all": {
+        "pixels": 167431,
+        "arms": {
+          "F2": {
+            "psnr": 32.5075781386145,
+            "patch_lpips": null,
+            "pixels": 167431,
+            "sse": 281.9676676424971,
+            "cases": 45
+          },
+          "Query": {
+            "psnr": 31.9711471212222,
+            "patch_lpips": null,
+            "pixels": 167431,
+            "sse": 319.0379997046245,
+            "cases": 45
+          },
+          "Color": {
+            "psnr": 32.33029245128189,
+            "patch_lpips": null,
+            "pixels": 167431,
+            "sse": 293.7161863985774,
+            "cases": 45
+          },
+          "Position": {
+            "psnr": 31.964326917395447,
+            "patch_lpips": null,
+            "pixels": 167431,
+            "sse": 319.5394137687518,
+            "cases": 45
+          },
+          "Both": {
+            "psnr": 32.31605048123309,
+            "patch_lpips": null,
+            "pixels": 167431,
+            "sse": 294.68096115298687,
+            "cases": 45
+          },
+          "Peeled": {
+            "psnr": 35.184591033452804,
+            "patch_lpips": null,
+            "pixels": 167431,
+            "sse": 152.22922012815593,
+            "cases": 45
+          }
+        },
+        "effects": {
+          "color": -25.32181330604709,
+          "position": 0.5014140641272888,
+          "interaction": 0.4633606902821725,
+          "both": -24.35703855163763,
+          "remaining_to_peeled": 142.45174102483094
+        }
+      },
+      "corresponding": {
+        "pixels": 88735,
+        "arms": {
+          "F2": {
+            "psnr": 33.38780287426711,
+            "patch_lpips": null,
+            "pixels": 88735,
+            "sse": 122.0213767962711,
+            "cases": 44
+          },
+          "Query": {
+            "psnr": 33.345695275162925,
+            "patch_lpips": null,
+            "pixels": 88735,
+            "sse": 123.21020519274785,
+            "cases": 44
+          },
+          "Color": {
+            "psnr": 34.34484047419926,
+            "patch_lpips": null,
+            "pixels": 88735,
+            "sse": 97.88860983956887,
+            "cases": 44
+          },
+          "Position": {
+            "psnr": 33.328607095458864,
+            "patch_lpips": null,
+            "pixels": 88735,
+            "sse": 123.69595525084523,
+            "cases": 44
+          },
+          "Both": {
+            "psnr": 34.30112240046627,
+            "patch_lpips": null,
+            "pixels": 88735,
+            "sse": 98.87897785302133,
+            "cases": 44
+          },
+          "Peeled": {
+            "psnr": 38.71702068406692,
+            "patch_lpips": null,
+            "pixels": 88735,
+            "sse": 35.76960464132507,
+            "cases": 44
+          }
+        },
+        "effects": {
+          "color": -25.321595353178978,
+          "position": 0.4857500580973806,
+          "interaction": 0.5046179553550729,
+          "both": -24.331227339726524,
+          "remaining_to_peeled": 63.10937321169626
+        }
+      }
+    },
+    "rays": {
+      "present_expected": {
+        "rays": 2138008,
+        "query_weight": 770942.7985679511,
+        "visible_T": 1826822.4445459843,
+        "query_rgb_l1": 1023648.4266755416,
+        "query_minus_f2_sse": 38.3452805830438,
+        "positive_sse": 80.75159306881457
+      },
+      "missing_expected": {
+        "rays": 2087972,
+        "query_weight": 21.098623928740324,
+        "visible_T": 1873558.021249354,
+        "query_rgb_l1": 22.494581363865677,
+        "query_minus_f2_sse": -0.00031882211679582943,
+        "positive_sse": 0.0013014385039779425
+      },
+      "ghost_blocked": {
+        "rays": 4145736,
+        "query_weight": 71976.89891896315,
+        "visible_T": 151248.073240757,
+        "query_rgb_l1": 87322.54970120714,
+        "query_minus_f2_sse": -2.9773119956684604,
+        "positive_sse": 2.5138620944746553
+      },
+      "ghost_elsewhere": {
+        "rays": 194997,
+        "query_weight": 7381.701959839906,
+        "visible_T": 25436.534141361713,
+        "query_rgb_l1": 9669.888503452545,
+        "query_minus_f2_sse": 1.1613022044814867,
+        "positive_sse": 1.259291498722729
+      },
+      "silent": {
+        "rays": 2138567,
+        "query_weight": 266.3968497246998,
+        "visible_T": 111585.79040467739,
+        "query_rgb_l1": 288.9704203469667,
+        "query_minus_f2_sse": -0.016548924036581435,
+        "positive_sse": 0.011461411874808038
+      },
+      "unknown": {
+        "rays": 10304,
+        "query_weight": 2786.924276841848,
+        "visible_T": 9909.685252547264,
+        "query_rgb_l1": 3671.7636467803095,
+        "query_minus_f2_sse": 0.5579292522713255,
+        "positive_sse": 0.686839140904868
+      },
+      "unmatched_content": {
+        "rays": 4095650,
+        "query_weight": 500795.8435634993,
+        "visible_T": 1224414.7075496912,
+        "query_rgb_l1": 668895.2515902921,
+        "query_minus_f2_sse": 45.30778918130826,
+        "positive_sse": 77.64412723650338
+      },
+      "matched_content": {
+        "rays": 4116461,
+        "query_weight": 722984.1653927083,
+        "visible_T": 1512672.1585999131,
+        "query_rgb_l1": 957800.7388926407,
+        "query_minus_f2_sse": -3.001418450306101,
+        "positive_sse": 34.48927590701492
+      }
+    },
+    "all_rays": 10715584,
+    "matched_original_rays": 4116461,
+    "matched_surfels": 141516,
+    "surfels": 1282924
+  },
+  "scenes": {
+    "development-000-8e840e827a5e835c": {
+      "pairs": {
+        "all": {
+          "pixels": 4725,
+          "arms": {
+            "F2": {
+              "psnr": 34.86929089521547,
+              "patch_lpips": null,
+              "pixels": 4725,
+              "sse": 4.619489433403238,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 32.65370724524387,
+              "patch_lpips": null,
+              "pixels": 4725,
+              "sse": 7.694002853526852,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.645389753900574,
+              "patch_lpips": null,
+              "pixels": 4725,
+              "sse": 6.1232796227898865,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 33.49244681724777,
+              "patch_lpips": null,
+              "pixels": 4725,
+              "sse": 6.342761564864535,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 34.87999175110856,
+              "patch_lpips": null,
+              "pixels": 4725,
+              "sse": 4.608121192991685,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 40.69425199640282,
+              "patch_lpips": null,
+              "pixels": 4725,
+              "sse": 1.2080860456878222,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -1.5707232307369656,
+            "position": -1.351241288662317,
+            "interaction": -0.16391714113588396,
+            "both": -3.0858816605351667,
+            "remaining_to_peeled": 3.4000351473038632
+          }
+        },
+        "corresponding": {
+          "pixels": 2789,
+          "arms": {
+            "F2": {
+              "psnr": 33.151477877174955,
+              "patch_lpips": null,
+              "pixels": 2789,
+              "sse": 4.049691880053281,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 31.092543479392095,
+              "patch_lpips": null,
+              "pixels": 2789,
+              "sse": 6.506020405142624,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 32.292531329283676,
+              "patch_lpips": null,
+              "pixels": 2789,
+              "sse": 4.935334989422333,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 32.098422711826686,
+              "patch_lpips": null,
+              "pixels": 2789,
+              "sse": 5.1609244055371555,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 33.87565746044227,
+              "patch_lpips": null,
+              "pixels": 2789,
+              "sse": 3.4277096167575216,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 41.33506537071456,
+              "patch_lpips": null,
+              "pixels": 2789,
+              "sse": 0.6152664470535409,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -1.5706854157202912,
+            "position": -1.3450959996054683,
+            "interaction": -0.16252937305934267,
+            "both": -3.078310788385102,
+            "remaining_to_peeled": 2.8124431697039807
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 60032,
+          "query_weight": 35218.24911953136,
+          "visible_T": 45903.85185396671,
+          "query_rgb_l1": 42696.3207718964,
+          "query_minus_f2_sse": 3.452240667735422,
+          "positive_sse": 4.218098561876345
+        },
+        "missing_expected": {
+          "rays": 69,
+          "query_weight": 0.03642571582895471,
+          "visible_T": 0.12904906272888184,
+          "query_rgb_l1": 0.047634367845603265,
+          "query_minus_f2_sse": -4.6383108632065704e-07,
+          "positive_sse": 1.0888331695584954e-07
+        },
+        "ghost_blocked": {
+          "rays": 226937,
+          "query_weight": 4916.6855394496815,
+          "visible_T": 6235.0403371453285,
+          "query_rgb_l1": 5972.931396413507,
+          "query_minus_f2_sse": -0.3776731524015749,
+          "positive_sse": 0.022301215685833035
+        },
+        "ghost_elsewhere": {
+          "rays": 12433,
+          "query_weight": 119.96031070419122,
+          "visible_T": 140.24532145261765,
+          "query_rgb_l1": 269.1173775016796,
+          "query_minus_f2_sse": 2.331902113846569e-05,
+          "positive_sse": 0.0004659266440272113
+        },
+        "silent": {
+          "rays": 2929,
+          "query_weight": 0.9033711586511401,
+          "visible_T": 1.5162563920021057,
+          "query_rgb_l1": 1.1501334930545681,
+          "query_minus_f2_sse": -7.68304951491472e-05,
+          "positive_sse": 7.480303516217599e-06
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 282249,
+          "query_weight": 39172.464273285004,
+          "visible_T": 51128.67320924997,
+          "query_rgb_l1": 47379.416873336304,
+          "query_minus_f2_sse": 3.1046642466853847,
+          "positive_sse": 4.029493900966594
+        },
+        "matched_content": {
+          "rays": 134751,
+          "query_weight": 34504.440757061006,
+          "visible_T": 42731.00830435753,
+          "query_rgb_l1": 43234.924835757,
+          "query_minus_f2_sse": 2.1074739079113987,
+          "positive_sse": 2.996176917977802
+        }
+      },
+      "all_rays": 302400,
+      "matched_original_rays": 134751,
+      "matched_surfels": 3405,
+      "surfels": 116886
+    },
+    "development-001-c2e77289a531d9c6": {
+      "pairs": {
+        "all": {
+          "pixels": 7201,
+          "arms": {
+            "F2": {
+              "psnr": 32.06917115523058,
+              "patch_lpips": null,
+              "pixels": 7201,
+              "sse": 13.415193772603327,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 32.509884721013776,
+              "patch_lpips": null,
+              "pixels": 7201,
+              "sse": 12.12064115186457,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.56568727897011,
+              "patch_lpips": null,
+              "pixels": 7201,
+              "sse": 9.504851537915933,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 32.42586835118193,
+              "patch_lpips": null,
+              "pixels": 7201,
+              "sse": 12.357403580192852,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 33.470442515570774,
+              "patch_lpips": null,
+              "pixels": 7201,
+              "sse": 9.715604203000765,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 37.74710173315522,
+              "patch_lpips": null,
+              "pixels": 7201,
+              "sse": 3.6291414221157114,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -2.615789613948637,
+            "position": 0.23676242832828187,
+            "interaction": -0.026009763243449058,
+            "both": -2.4050369488638044,
+            "remaining_to_peeled": 6.0864627808850535
+          }
+        },
+        "corresponding": {
+          "pixels": 5909,
+          "arms": {
+            "F2": {
+              "psnr": 31.92582873498834,
+              "patch_lpips": null,
+              "pixels": 5909,
+              "sse": 11.377644795976703,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 32.41853565851875,
+              "patch_lpips": null,
+              "pixels": 5909,
+              "sse": 10.157379499589577,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.71169748685779,
+              "patch_lpips": null,
+              "pixels": 5909,
+              "sse": 7.541634764123225,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 32.318471543621165,
+              "patch_lpips": null,
+              "pixels": 5909,
+              "sse": 10.39412870926337,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 33.59203029151549,
+              "patch_lpips": null,
+              "pixels": 5909,
+              "sse": 7.752329359712915,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 38.29560231378256,
+              "patch_lpips": null,
+              "pixels": 5909,
+              "sse": 2.624671849511675,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -2.615744735466352,
+            "position": 0.23674920967379265,
+            "interaction": -0.026054614084102923,
+            "both": -2.4050501398766624,
+            "remaining_to_peeled": 5.1276575102012405
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 103808,
+          "query_weight": 41992.68362780905,
+          "visible_T": 93743.08767783642,
+          "query_rgb_l1": 49002.32223787972,
+          "query_minus_f2_sse": -1.2067388498574076,
+          "positive_sse": 4.068893849473895
+        },
+        "missing_expected": {
+          "rays": 6358,
+          "query_weight": 0.04348031421613996,
+          "visible_T": 5959.448707997799,
+          "query_rgb_l1": 0.049133454539969534,
+          "query_minus_f2_sse": 1.1863420743471191e-05,
+          "positive_sse": 1.611541111574173e-05
+        },
+        "ghost_blocked": {
+          "rays": 330295,
+          "query_weight": 5568.360016622231,
+          "visible_T": 8216.633454084396,
+          "query_rgb_l1": 6037.0653117952115,
+          "query_minus_f2_sse": -0.10584918365860443,
+          "positive_sse": 0.47108708366436314
+        },
+        "ghost_elsewhere": {
+          "rays": 292,
+          "query_weight": 48.96573348133825,
+          "visible_T": 246.59354823827744,
+          "query_rgb_l1": 66.4474320987938,
+          "query_minus_f2_sse": 0.01805163825795639,
+          "positive_sse": 0.020711973749397008
+        },
+        "silent": {
+          "rays": 20111,
+          "query_weight": 2.283656315402652,
+          "visible_T": 303.115391433239,
+          "query_rgb_l1": 2.1457332670057667,
+          "query_minus_f2_sse": -2.810592934591403e-05,
+          "positive_sse": 0.00019023658517065283
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 309217,
+          "query_weight": 30909.176962424302,
+          "visible_T": 68339.82955276966,
+          "query_rgb_l1": 34140.52960598793,
+          "query_minus_f2_sse": -0.45087426359564503,
+          "positive_sse": 4.065477904022549
+        },
+        "matched_content": {
+          "rays": 299122,
+          "query_weight": 44004.19259144075,
+          "visible_T": 90248.58811455965,
+          "query_rgb_l1": 52887.08955157513,
+          "query_minus_f2_sse": -1.135724770656351,
+          "positive_sse": 3.360419377834332
+        }
+      },
+      "all_rays": 460864,
+      "matched_original_rays": 299122,
+      "matched_surfels": 12204,
+      "surfels": 58490
+    },
+    "development-002-9d1be93b64c29ff2": {
+      "pairs": {
+        "all": {
+          "pixels": 12452,
+          "arms": {
+            "F2": {
+              "psnr": 38.75729467579451,
+              "patch_lpips": null,
+              "pixels": 12452,
+              "sse": 4.973142448506987,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 38.57104493557179,
+              "patch_lpips": null,
+              "pixels": 12452,
+              "sse": 5.191057902810267,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 38.72249780964063,
+              "patch_lpips": null,
+              "pixels": 12452,
+              "sse": 5.013148687539039,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 38.5434995864696,
+              "patch_lpips": null,
+              "pixels": 12452,
+              "sse": 5.2240870863353175,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 38.685867502532645,
+              "patch_lpips": null,
+              "pixels": 12452,
+              "sse": 5.055610608436108,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 37.502230571581975,
+              "patch_lpips": null,
+              "pixels": 12452,
+              "sse": 6.639529572175375,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.17790921527122805,
+            "position": 0.03302918352505024,
+            "interaction": 0.009432737372018885,
+            "both": -0.13544729437415892,
+            "remaining_to_peeled": -1.5839189637392668
+          }
+        },
+        "corresponding": {
+          "pixels": 8996,
+          "arms": {
+            "F2": {
+              "psnr": 38.84835378906541,
+              "patch_lpips": null,
+              "pixels": 8996,
+              "sse": 3.5183198824507698,
+              "cases": 2
+            },
+            "Query": {
+              "psnr": 39.52007358524362,
+              "patch_lpips": null,
+              "pixels": 8996,
+              "sse": 3.014139462218213,
+              "cases": 2
+            },
+            "Color": {
+              "psnr": 39.784290894471084,
+              "patch_lpips": null,
+              "pixels": 8996,
+              "sse": 2.836231081539913,
+              "cases": 2
+            },
+            "Position": {
+              "psnr": 39.4728013234321,
+              "patch_lpips": null,
+              "pixels": 8996,
+              "sse": 3.0471270964902875,
+              "cases": 2
+            },
+            "Both": {
+              "psnr": 39.71980056516139,
+              "patch_lpips": null,
+              "pixels": 8996,
+              "sse": 2.8786618016065306,
+              "cases": 2
+            },
+            "Peeled": {
+              "psnr": 40.47385189836443,
+              "patch_lpips": null,
+              "pixels": 8996,
+              "sse": 2.419833649730319,
+              "cases": 2
+            }
+          },
+          "effects": {
+            "color": -0.17790838067829995,
+            "position": 0.032987634272074295,
+            "interaction": 0.009443085794543116,
+            "both": -0.13547766061168254,
+            "remaining_to_peeled": 0.4588281518762116
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 105882,
+          "query_weight": 30731.19226874411,
+          "visible_T": 96291.77806568146,
+          "query_rgb_l1": 23632.506873472084,
+          "query_minus_f2_sse": 0.189711373145406,
+          "positive_sse": 0.8750751758683728
+        },
+        "missing_expected": {
+          "rays": 105474,
+          "query_weight": 0.5366569560810603,
+          "visible_T": 96753.98110628128,
+          "query_rgb_l1": 0.3964642604373694,
+          "query_minus_f2_sse": 6.498536145831322e-05,
+          "positive_sse": 7.378232937914392e-05
+        },
+        "ghost_blocked": {
+          "rays": 348135,
+          "query_weight": 3860.8389276083326,
+          "visible_T": 7540.595570802689,
+          "query_rgb_l1": 2805.923196701576,
+          "query_minus_f2_sse": -0.07244831632044446,
+          "positive_sse": 0.13281747228658428
+        },
+        "ghost_elsewhere": {
+          "rays": 1891,
+          "query_weight": 70.5542022367008,
+          "visible_T": 796.3708532452583,
+          "query_rgb_l1": 39.51027021057962,
+          "query_minus_f2_sse": 0.004948099774283736,
+          "positive_sse": 0.005750603636810635
+        },
+        "silent": {
+          "rays": 232932,
+          "query_weight": 28.13990996192382,
+          "visible_T": 5679.276237547398,
+          "query_rgb_l1": 23.249816239923042,
+          "query_minus_f2_sse": -0.00031919920223624337,
+          "positive_sse": 0.0013120950228778317
+        },
+        "unknown": {
+          "rays": 2614,
+          "query_weight": 429.7501566777937,
+          "visible_T": 2521.819607436657,
+          "query_rgb_l1": 221.6484799903701,
+          "query_minus_f2_sse": 0.09595853642417704,
+          "positive_sse": 0.09806916371536355
+        },
+        "unmatched_content": {
+          "rays": 104005,
+          "query_weight": 5203.010137442616,
+          "visible_T": 27361.026506841183,
+          "query_rgb_l1": 2667.4324628970694,
+          "query_minus_f2_sse": 0.6795562281296473,
+          "positive_sse": 0.8502718844399227
+        },
+        "matched_content": {
+          "rays": 371337,
+          "query_weight": 32642.511044450337,
+          "visible_T": 86864.33134430647,
+          "query_rgb_l1": 25986.425378665183,
+          "query_minus_f2_sse": -0.5125524107464279,
+          "positive_sse": 0.2640660609005277
+        }
+      },
+      "all_rays": 796928,
+      "matched_original_rays": 371337,
+      "matched_surfels": 12448,
+      "surfels": 29788
+    },
+    "development-003-8c92e9e93c0ff003": {
+      "pairs": {
+        "all": {
+          "pixels": 25065,
+          "arms": {
+            "F2": {
+              "psnr": 32.177214132907665,
+              "patch_lpips": null,
+              "pixels": 25065,
+              "sse": 45.547815247042266,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 32.099411068847544,
+              "patch_lpips": null,
+              "pixels": 25065,
+              "sse": 46.371148963635164,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 32.21853786777325,
+              "patch_lpips": null,
+              "pixels": 25065,
+              "sse": 45.11647671388208,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 32.11226143636085,
+              "patch_lpips": null,
+              "pixels": 25065,
+              "sse": 46.234143863654566,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 32.22575101464487,
+              "patch_lpips": null,
+              "pixels": 25065,
+              "sse": 45.041605472584116,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 38.47263683040928,
+              "patch_lpips": null,
+              "pixels": 25065,
+              "sse": 10.688709665974034,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -1.2546722497530851,
+            "position": -0.1370050999805983,
+            "interaction": 0.062133858682635434,
+            "both": -1.329543491051048,
+            "remaining_to_peeled": 34.35289580661008
+          }
+        },
+        "corresponding": {
+          "pixels": 6648,
+          "arms": {
+            "F2": {
+              "psnr": 32.65301379569984,
+              "patch_lpips": null,
+              "pixels": 6648,
+              "sse": 10.827068536684884,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 32.54178199350786,
+              "patch_lpips": null,
+              "pixels": 6648,
+              "sse": 11.107953835109246,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.06229452158056,
+              "patch_lpips": null,
+              "pixels": 6648,
+              "sse": 9.853325127820606,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 32.5957382384529,
+              "patch_lpips": null,
+              "pixels": 6648,
+              "sse": 10.97080363257743,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 33.094904781964665,
+              "patch_lpips": null,
+              "pixels": 6648,
+              "sse": 9.779615659965433,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 39.138582874703054,
+              "patch_lpips": null,
+              "pixels": 6648,
+              "sse": 2.431946283256118,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -1.2546287072886404,
+            "position": -0.13715020253181542,
+            "interaction": 0.06344073467664302,
+            "both": -1.3283381751438128,
+            "remaining_to_peeled": 7.347669376709315
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 264637,
+          "query_weight": 37601.69764261972,
+          "visible_T": 173308.78941226006,
+          "query_rgb_l1": 35240.99436916661,
+          "query_minus_f2_sse": 1.2700316178833002,
+          "positive_sse": 1.8098773441982423
+        },
+        "missing_expected": {
+          "rays": 133897,
+          "query_weight": 13.142942594100532,
+          "visible_T": 67095.24103009701,
+          "query_rgb_l1": 12.377016181450017,
+          "query_minus_f2_sse": -0.0002776448957939285,
+          "positive_sse": 0.0004042898259538657
+        },
+        "ghost_blocked": {
+          "rays": 458582,
+          "query_weight": 10905.504404583946,
+          "visible_T": 45906.772072315216,
+          "query_rgb_l1": 10098.508212326065,
+          "query_minus_f2_sse": -0.5306946934875082,
+          "positive_sse": 0.019750085504138936
+        },
+        "ghost_elsewhere": {
+          "rays": 1458,
+          "query_weight": 752.8896148292115,
+          "visible_T": 1289.5541543960571,
+          "query_rgb_l1": 894.1783712303732,
+          "query_minus_f2_sse": 0.10038409240362192,
+          "positive_sse": 0.100397586998406
+        },
+        "silent": {
+          "rays": 745586,
+          "query_weight": 144.979514181944,
+          "visible_T": 28873.9796397686,
+          "query_rgb_l1": 136.75086590247065,
+          "query_minus_f2_sse": -0.016109335014104345,
+          "positive_sse": 0.0006529967683173778
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 566225,
+          "query_weight": 47006.293610360124,
+          "visible_T": 187699.82941746712,
+          "query_rgb_l1": 43986.406277531525,
+          "query_minus_f2_sse": 0.8864480126423724,
+          "positive_sse": 1.7873902830704513
+        },
+        "matched_content": {
+          "rays": 227200,
+          "query_weight": 16119.617437229143,
+          "visible_T": 76964.38870197535,
+          "query_rgb_l1": 15414.528998456051,
+          "query_minus_f2_sse": 0.28754597837625795,
+          "positive_sse": 0.518710995311094
+        }
+      },
+      "all_rays": 1604160,
+      "matched_original_rays": 227200,
+      "matched_surfels": 13139,
+      "surfels": 80751
+    },
+    "development-004-403a5734469f072d": {
+      "pairs": {
+        "all": {
+          "pixels": 10800,
+          "arms": {
+            "F2": {
+              "psnr": 27.39899018478393,
+              "patch_lpips": null,
+              "pixels": 10800,
+              "sse": 58.97201831290133,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 27.43238814228459,
+              "patch_lpips": null,
+              "pixels": 10800,
+              "sse": 58.52025312666473,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 27.438465641839073,
+              "patch_lpips": null,
+              "pixels": 10800,
+              "sse": 58.43841739289483,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 27.420081748017466,
+              "patch_lpips": null,
+              "pixels": 10800,
+              "sse": 58.68631432761747,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 27.437345212624543,
+              "patch_lpips": null,
+              "pixels": 10800,
+              "sse": 58.45349576933983,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 29.089291422094973,
+              "patch_lpips": null,
+              "pixels": 10800,
+              "sse": 39.95911563794418,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.08183573376989983,
+            "position": 0.1660612009527398,
+            "interaction": -0.1509828245077358,
+            "both": -0.06675735732489585,
+            "remaining_to_peeled": 18.49438013139565
+          }
+        },
+        "corresponding": {
+          "pixels": 1389,
+          "arms": {
+            "F2": {
+              "psnr": 28.592311138079246,
+              "patch_lpips": null,
+              "pixels": 1389,
+              "sse": 5.762253848664802,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 28.82114174262975,
+              "patch_lpips": null,
+              "pixels": 1389,
+              "sse": 5.466499669633627,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 28.886642473248557,
+              "patch_lpips": null,
+              "pixels": 1389,
+              "sse": 5.384671989495118,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 28.69061444318316,
+              "patch_lpips": null,
+              "pixels": 1389,
+              "sse": 5.633289312330209,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 28.87351025088105,
+              "patch_lpips": null,
+              "pixels": 1389,
+              "sse": 5.400978834617533,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 33.19114274072324,
+              "patch_lpips": null,
+              "pixels": 1389,
+              "sse": 1.998523348273193,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.0818276801385096,
+            "position": 0.1667896426965818,
+            "interaction": -0.15048279757416694,
+            "both": -0.06552083501609474,
+            "remaining_to_peeled": 3.4024554863443397
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 76197,
+          "query_weight": 2837.023606923991,
+          "visible_T": 66574.62715536356,
+          "query_rgb_l1": 4758.7742850460345,
+          "query_minus_f2_sse": -0.35889967223616226,
+          "positive_sse": 0.10119016296561378
+        },
+        "missing_expected": {
+          "rays": 428736,
+          "query_weight": 1.890419613365225,
+          "visible_T": 372159.7662770748,
+          "query_rgb_l1": 3.166801343558859,
+          "query_minus_f2_sse": -0.0007336712486944161,
+          "positive_sse": 3.4653731531717846e-05
+        },
+        "ghost_blocked": {
+          "rays": 14610,
+          "query_weight": 155.60580869554542,
+          "visible_T": 3854.970291495323,
+          "query_rgb_l1": 261.47311583859846,
+          "query_minus_f2_sse": -0.0913759452246146,
+          "positive_sse": 0.0008265931734625794
+        },
+        "ghost_elsewhere": {
+          "rays": 1845,
+          "query_weight": 89.26890382589772,
+          "visible_T": 1038.80750477314,
+          "query_rgb_l1": 177.64587510586716,
+          "query_minus_f2_sse": 0.0016952170442586824,
+          "positive_sse": 0.004531243285681354
+        },
+        "silent": {
+          "rays": 169648,
+          "query_weight": 5.178573636982492,
+          "visible_T": 17489.501484632492,
+          "query_rgb_l1": 8.81810517345292,
+          "query_minus_f2_sse": -0.002445740422729227,
+          "positive_sse": 3.9053087106470644e-05
+        },
+        "unknown": {
+          "rays": 164,
+          "query_weight": 0.0379878760286374,
+          "visible_T": 136.79599273204803,
+          "query_rgb_l1": 0.07050363070447929,
+          "query_minus_f2_sse": -5.464764861123764e-06,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 71573,
+          "query_weight": 2492.2416369717102,
+          "visible_T": 60998.03712326288,
+          "query_rgb_l1": 4186.229472303181,
+          "query_minus_f2_sse": -0.28413646680947774,
+          "positive_sse": 0.09922541971489361
+        },
+        "matched_content": {
+          "rays": 28057,
+          "query_weight": 1235.313258148497,
+          "visible_T": 16924.171228647232,
+          "query_rgb_l1": 2098.652785392187,
+          "query_minus_f2_sse": -0.2789547289422657,
+          "positive_sse": 0.03589696854705843
+        }
+      },
+      "all_rays": 691200,
+      "matched_original_rays": 28057,
+      "matched_surfels": 2432,
+      "surfels": 21189
+    },
+    "development-005-35442efa18790d0a": {
+      "pairs": {
+        "all": {
+          "pixels": 48831,
+          "arms": {
+            "F2": {
+              "psnr": 33.658096125729834,
+              "patch_lpips": null,
+              "pixels": 48831,
+              "sse": 63.096789264308434,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 31.17332284457536,
+              "patch_lpips": null,
+              "pixels": 48831,
+              "sse": 111.81101462080849,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 31.653673705939845,
+              "patch_lpips": null,
+              "pixels": 48831,
+              "sse": 100.10355531754696,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 30.982901393295332,
+              "patch_lpips": null,
+              "pixels": 48831,
+              "sse": 116.82256393799778,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 31.514284733646374,
+              "patch_lpips": null,
+              "pixels": 48831,
+              "sse": 103.36854412039216,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 36.60872894590654,
+              "patch_lpips": null,
+              "pixels": 48831,
+              "sse": 31.9848249592149,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -11.70745930326153,
+            "position": 5.011549317189292,
+            "interaction": -1.7465605143440968,
+            "both": -8.442470500416334,
+            "remaining_to_peeled": 71.38371916117725
+          }
+        },
+        "corresponding": {
+          "pixels": 20285,
+          "arms": {
+            "F2": {
+              "psnr": 33.81978115235335,
+              "patch_lpips": null,
+              "pixels": 20285,
+              "sse": 25.253300784988607,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 31.986478007457798,
+              "patch_lpips": null,
+              "pixels": 20285,
+              "sse": 38.516646349937545,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.560124312864204,
+              "patch_lpips": null,
+              "pixels": 20285,
+              "sse": 26.809198818659823,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 31.45797744931879,
+              "patch_lpips": null,
+              "pixels": 20285,
+              "sse": 43.500928002340736,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 33.05969730434736,
+              "patch_lpips": null,
+              "pixels": 20285,
+              "sse": 30.08337354199777,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 36.812106271902756,
+              "patch_lpips": null,
+              "pixels": 20285,
+              "sse": 12.679018618152146,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -11.707447531277722,
+            "position": 4.98428165240319,
+            "interaction": -1.7101069290652475,
+            "both": -8.433272807939776,
+            "remaining_to_peeled": 17.404354923845624
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 793164,
+          "query_weight": 303762.43448308343,
+          "visible_T": 719810.9757653475,
+          "query_rgb_l1": 406657.3530785726,
+          "query_minus_f2_sse": 47.79604819335439,
+          "positive_sse": 53.20555140860684
+        },
+        "missing_expected": {
+          "rays": 1258365,
+          "query_weight": 3.8108767963349237,
+          "visible_T": 1191809.3164087534,
+          "query_rgb_l1": 4.2236702454615624,
+          "query_minus_f2_sse": 0.00045426738938381166,
+          "positive_sse": 0.0005270259907460952
+        },
+        "ghost_blocked": {
+          "rays": 301528,
+          "query_weight": 8426.809962865547,
+          "visible_T": 20028.155692219734,
+          "query_rgb_l1": 11067.661356463097,
+          "query_minus_f2_sse": 0.1832295892084739,
+          "positive_sse": 0.7262830332123809
+        },
+        "ghost_elsewhere": {
+          "rays": 113956,
+          "query_weight": 4187.973518153536,
+          "visible_T": 15006.848800897598,
+          "query_rgb_l1": 4531.8448116703075,
+          "query_minus_f2_sse": 0.511518937608826,
+          "positive_sse": 0.5521210932974285
+        },
+        "silent": {
+          "rays": 657196,
+          "query_weight": 44.721670377339876,
+          "visible_T": 51011.6505010128,
+          "query_rgb_l1": 52.1863484356586,
+          "query_minus_f2_sse": -0.0006454287433637713,
+          "positive_sse": 0.0026099444084093683
+        },
+        "unknown": {
+          "rays": 975,
+          "query_weight": 681.3784895092249,
+          "visible_T": 941.0372895002365,
+          "query_rgb_l1": 1179.9878668354359,
+          "query_minus_f2_sse": 0.2236198114038811,
+          "positive_sse": 0.2802039034877079
+        },
+        "unmatched_content": {
+          "rays": 606883,
+          "query_weight": 154900.27163586137,
+          "visible_T": 387592.17277538776,
+          "query_rgb_l1": 212997.85724583192,
+          "query_minus_f2_sse": 46.11042028777315,
+          "positive_sse": 50.02847299583813
+        },
+        "matched_content": {
+          "rays": 913553,
+          "query_weight": 271276.58132759004,
+          "visible_T": 623205.379262805,
+          "query_rgb_l1": 350327.15218784986,
+          "query_minus_f2_sse": 8.626631582780957,
+          "positive_sse": 14.016855652735208
+        }
+      },
+      "all_rays": 3125184,
+      "matched_original_rays": 913553,
+      "matched_surfels": 14745,
+      "surfels": 226425
+    },
+    "development-006-cfa2a67575eca884": {
+      "pairs": {
+        "all": {
+          "pixels": 5265,
+          "arms": {
+            "F2": {
+              "psnr": 37.239052314372096,
+              "patch_lpips": null,
+              "pixels": 5265,
+              "sse": 2.982733135079724,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 31.82605407880093,
+              "patch_lpips": null,
+              "pixels": 5265,
+              "sse": 10.37323513491995,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.386369713561095,
+              "patch_lpips": null,
+              "pixels": 5265,
+              "sse": 7.24240252682836,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 34.48893598641585,
+              "patch_lpips": null,
+              "pixels": 5265,
+              "sse": 5.618573048366914,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 36.58643224804152,
+              "patch_lpips": null,
+              "pixels": 5265,
+              "sse": 3.466381876927959,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 36.466907547636374,
+              "patch_lpips": null,
+              "pixels": 5265,
+              "sse": 3.563107090904082,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -3.1308326080915903,
+            "position": -4.7546620865530365,
+            "interaction": 0.9786414366526355,
+            "both": -6.906853257991991,
+            "remaining_to_peeled": -0.09672521397612321
+          }
+        },
+        "corresponding": {
+          "pixels": 5096,
+          "arms": {
+            "F2": {
+              "psnr": 37.86582343323054,
+              "patch_lpips": null,
+              "pixels": 5096,
+              "sse": 2.4990119375944966,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 32.036591019245954,
+              "patch_lpips": null,
+              "pixels": 5096,
+              "sse": 9.565145311642837,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.758479455723574,
+              "patch_lpips": null,
+              "pixels": 5096,
+              "sse": 6.434321073707279,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 35.01622975036002,
+              "patch_lpips": null,
+              "pixels": 5096,
+              "sse": 4.816457129011763,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 37.5852999067289,
+              "patch_lpips": null,
+              "pixels": 5096,
+              "sse": 2.665757767765599,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 38.892638702552695,
+              "patch_lpips": null,
+              "pixels": 5096,
+              "sse": 1.972817009795718,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -3.130824237935558,
+            "position": -4.748688182631074,
+            "interaction": 0.9801248766893949,
+            "both": -6.899387543877238,
+            "remaining_to_peeled": 0.6929407579698807
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 91835,
+          "query_weight": 59249.3416711333,
+          "visible_T": 75328.52324813604,
+          "query_rgb_l1": 80135.57538562443,
+          "query_minus_f2_sse": 7.533063818269076,
+          "positive_sse": 8.429902631261518
+        },
+        "missing_expected": {
+          "rays": 1,
+          "query_weight": 0.0009032500674948096,
+          "visible_T": 0.0011379718780517578,
+          "query_rgb_l1": 0.0019783438183367252,
+          "query_minus_f2_sse": 3.801938336632244e-07,
+          "positive_sse": 3.801938336632244e-07
+        },
+        "ghost_blocked": {
+          "rays": 244711,
+          "query_weight": 6089.4415546050295,
+          "visible_T": 7574.9626324772835,
+          "query_rgb_l1": 7931.615962124168,
+          "query_minus_f2_sse": -0.14254945873090907,
+          "positive_sse": 0.32943830861885665
+        },
+        "ghost_elsewhere": {
+          "rays": 300,
+          "query_weight": 2.5778395297238603,
+          "visible_T": 3.3432312607765198,
+          "query_rgb_l1": 3.3536215275526047,
+          "query_minus_f2_sse": -6.965381998629396e-06,
+          "positive_sse": 2.7057092107180426e-05
+        },
+        "silent": {
+          "rays": 113,
+          "query_weight": 0.022795316620204176,
+          "visible_T": 0.18591171503067017,
+          "query_rgb_l1": 0.036547360178474264,
+          "query_minus_f2_sse": -5.706098149832787e-06,
+          "positive_sse": 1.978746420297668e-06
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 253620,
+          "query_weight": 47657.891430331045,
+          "visible_T": 62851.83544188738,
+          "query_rgb_l1": 61845.15388534448,
+          "query_minus_f2_sse": 7.441226628880513,
+          "positive_sse": 8.38708999915087
+        },
+        "matched_content": {
+          "rays": 289373,
+          "query_weight": 63196.50962366164,
+          "visible_T": 79350.32309556007,
+          "query_rgb_l1": 85759.52506977285,
+          "query_minus_f2_sse": 6.592190737450347,
+          "positive_sse": 7.578127884714457
+        }
+      },
+      "all_rays": 336960,
+      "matched_original_rays": 289373,
+      "matched_surfels": 15178,
+      "surfels": 76502
+    },
+    "development-007-7f68b7245eb4f8a2": {
+      "pairs": {
+        "all": {
+          "pixels": 10225,
+          "arms": {
+            "F2": {
+              "psnr": 37.91978149692018,
+              "patch_lpips": null,
+              "pixels": 10225,
+              "sse": 4.9522940275725125,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 39.38893490134862,
+              "patch_lpips": null,
+              "pixels": 10225,
+              "sse": 3.530946044461947,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 40.22286078011162,
+              "patch_lpips": null,
+              "pixels": 10225,
+              "sse": 2.9140600255800386,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 39.32739634088553,
+              "patch_lpips": null,
+              "pixels": 10225,
+              "sse": 3.5813349196749913,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 40.10421529679148,
+              "patch_lpips": null,
+              "pixels": 10225,
+              "sse": 2.994767019476824,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 35.58139095602182,
+              "patch_lpips": null,
+              "pixels": 10225,
+              "sse": 8.484875530714742,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.6168860188819085,
+            "position": 0.05038887521304414,
+            "interaction": 0.030318118683741346,
+            "both": -0.536179024985123,
+            "remaining_to_peeled": -5.490108511237918
+          }
+        },
+        "corresponding": {
+          "pixels": 8689,
+          "arms": {
+            "F2": {
+              "psnr": 37.74295012869709,
+              "patch_lpips": null,
+              "pixels": 8689,
+              "sse": 4.383247957158992,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 39.498336310613006,
+              "patch_lpips": null,
+              "pixels": 8689,
+              "sse": 2.925886134646502,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 40.52665450597295,
+              "patch_lpips": null,
+              "pixels": 8689,
+              "sse": 2.309008870496867,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 39.42418961434957,
+              "patch_lpips": null,
+              "pixels": 8689,
+              "sse": 2.976268380636207,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 40.377479037181054,
+              "patch_lpips": null,
+              "pixels": 8689,
+              "sse": 2.3896987049881186,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 41.96892349991002,
+              "patch_lpips": null,
+              "pixels": 8689,
+              "sse": 1.6565276981696337,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.6168772641496352,
+            "position": 0.05038224598970498,
+            "interaction": 0.03030758850154669,
+            "both": -0.5361874296583835,
+            "remaining_to_peeled": 0.7331710068184849
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 163938,
+          "query_weight": 83338.02810643509,
+          "visible_T": 147775.46111297607,
+          "query_rgb_l1": 141887.85791284154,
+          "query_minus_f2_sse": -1.2939320822277154,
+          "positive_sse": 1.0914127935560598
+        },
+        "missing_expected": {
+          "rays": 11604,
+          "query_weight": 0.17657971696758068,
+          "visible_T": 9977.520310401917,
+          "query_rgb_l1": 0.36307925067740143,
+          "query_minus_f2_sse": 9.281710047848595e-06,
+          "positive_sse": 1.4541534766016109e-05
+        },
+        "ghost_blocked": {
+          "rays": 444265,
+          "query_weight": 5287.409692410263,
+          "visible_T": 8144.44815325737,
+          "query_rgb_l1": 9155.240803881548,
+          "query_minus_f2_sse": -0.11519609407614742,
+          "positive_sse": 0.12342767440155719
+        },
+        "ghost_elsewhere": {
+          "rays": 7427,
+          "query_weight": 527.8898118642392,
+          "visible_T": 1414.5579867362976,
+          "query_rgb_l1": 894.6469552712515,
+          "query_minus_f2_sse": -0.012199029581580532,
+          "positive_sse": 0.0005509907512935471
+        },
+        "silent": {
+          "rays": 27166,
+          "query_weight": 4.098392093764744,
+          "visible_T": 767.0732494592667,
+          "query_rgb_l1": 8.573736108626719,
+          "query_minus_f2_sse": -3.0246355804199456e-05,
+          "positive_sse": 0.0002209130708801273
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 389866,
+          "query_weight": 56372.72207191761,
+          "visible_T": 113342.4560969472,
+          "query_rgb_l1": 98005.51320755156,
+          "query_minus_f2_sse": -0.5668063502713744,
+          "positive_sse": 0.9448937088764842
+        },
+        "matched_content": {
+          "rays": 492182,
+          "query_weight": 86050.4251249925,
+          "visible_T": 142173.05048662424,
+          "query_rgb_l1": 146123.01324634103,
+          "query_minus_f2_sse": -1.4648055025655102,
+          "positive_sse": 0.8989301870179833
+        }
+      },
+      "all_rays": 654400,
+      "matched_original_rays": 492182,
+      "matched_surfels": 14828,
+      "surfels": 91281
+    },
+    "development-008-6feda700c49fc611": {
+      "pairs": {
+        "all": {
+          "pixels": 5114,
+          "arms": {
+            "F2": {
+              "psnr": 24.309618100937065,
+              "patch_lpips": null,
+              "pixels": 5114,
+              "sse": 56.874837433767794,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 26.10639340329326,
+              "patch_lpips": null,
+              "pixels": 5114,
+              "sse": 37.60474413700549,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 26.608192577429183,
+              "patch_lpips": null,
+              "pixels": 5114,
+              "sse": 33.50138182503785,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 25.901272510329324,
+              "patch_lpips": null,
+              "pixels": 5114,
+              "sse": 39.42345908364812,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 26.196761364810747,
+              "patch_lpips": null,
+              "pixels": 5114,
+              "sse": 36.83034965568818,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 30.348174900557666,
+              "patch_lpips": null,
+              "pixels": 5114,
+              "sse": 14.160040266759403,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -4.103362311967636,
+            "position": 1.8187149466426291,
+            "interaction": 1.5102528840076985,
+            "both": -0.7743944813173087,
+            "remaining_to_peeled": 22.67030938892878
+          }
+        },
+        "corresponding": {
+          "pixels": 3910,
+          "arms": {
+            "F2": {
+              "psnr": 24.134739473223632,
+              "patch_lpips": null,
+              "pixels": 3910,
+              "sse": 45.271414563182645,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 26.131775758092196,
+              "patch_lpips": null,
+              "pixels": 3910,
+              "sse": 28.58383105538999,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 26.804774506382106,
+              "patch_lpips": null,
+              "pixels": 3910,
+              "sse": 24.480515653550366,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 25.863881369550246,
+              "patch_lpips": null,
+              "pixels": 3910,
+              "sse": 30.40254046348098,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 26.25105875199518,
+              "patch_lpips": null,
+              "pixels": 3910,
+              "sse": 27.809433172237974,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 36.61569684427438,
+              "patch_lpips": null,
+              "pixels": 3910,
+              "sse": 2.5569858675433705,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -4.103315401839623,
+            "position": 1.8187094080909922,
+            "interaction": 1.510208110596615,
+            "both": -0.774397883152016,
+            "remaining_to_peeled": 25.252447304694602
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 85363,
+          "query_weight": 39574.51514881407,
+          "visible_T": 74743.87429153919,
+          "query_rgb_l1": 58881.18200511846,
+          "query_minus_f2_sse": -17.603177565311942,
+          "positive_sse": 3.7418587692336445
+        },
+        "missing_expected": {
+          "rays": 12398,
+          "query_weight": 0.13765306441382563,
+          "visible_T": 11512.189916312695,
+          "query_rgb_l1": 0.22053388241693028,
+          "query_minus_f2_sse": -5.302910074346909e-05,
+          "positive_sse": 5.723653261183103e-06
+        },
+        "ghost_blocked": {
+          "rays": 205168,
+          "query_weight": 4206.930513623403,
+          "visible_T": 6472.2783421278,
+          "query_rgb_l1": 6329.641370765894,
+          "query_minus_f2_sse": -1.8470419911210068,
+          "positive_sse": 0.07411438606514537
+        },
+        "ghost_elsewhere": {
+          "rays": 741,
+          "query_weight": 105.38994200329762,
+          "visible_T": 441.56066048145294,
+          "query_rgb_l1": 162.69370479311328,
+          "query_minus_f2_sse": 0.012625061455214914,
+          "positive_sse": 0.012822587727985842
+        },
+        "silent": {
+          "rays": 21885,
+          "query_weight": 4.37633382561134,
+          "visible_T": 507.4134373664856,
+          "query_rgb_l1": 6.895248648660413,
+          "query_minus_f2_sse": -0.001981937656963931,
+          "positive_sse": 0.00011828626439198038
+        },
+        "unknown": {
+          "rays": 1741,
+          "query_weight": 1434.0536142792553,
+          "visible_T": 1684.2388324141502,
+          "query_rgb_l1": 2142.53049643524,
+          "query_minus_f2_sse": 0.16953627391240494,
+          "positive_sse": 0.23931138056066184
+        },
+        "unmatched_content": {
+          "rays": 230638,
+          "query_weight": 37534.050469521084,
+          "visible_T": 68419.83044785261,
+          "query_rgb_l1": 55210.78245912402,
+          "query_minus_f2_sse": -12.957452178144274,
+          "positive_sse": 3.7058005574460267
+        },
+        "matched_content": {
+          "rays": 176727,
+          "query_weight": 34917.1180849619,
+          "visible_T": 58662.77995991707,
+          "query_rgb_l1": 53003.65005221986,
+          "query_minus_f2_sse": -15.288503114422415,
+          "positive_sse": 3.061633615659531
+        }
+      },
+      "all_rays": 327296,
+      "matched_original_rays": 176727,
+      "matched_surfels": 5008,
+      "surfels": 41986
+    },
+    "development-009-082e653bca2a3be9": {
+      "pairs": {
+        "all": {
+          "pixels": 5191,
+          "arms": {
+            "F2": {
+              "psnr": 36.00603052752031,
+              "patch_lpips": null,
+              "pixels": 5191,
+              "sse": 3.906332715473731,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 39.138738990978865,
+              "patch_lpips": null,
+              "pixels": 5191,
+              "sse": 1.8988837785732962,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 39.20527866561684,
+              "patch_lpips": null,
+              "pixels": 5191,
+              "sse": 1.8700121015873776,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 39.16861148737326,
+              "patch_lpips": null,
+              "pixels": 5191,
+              "sse": 1.8858673205575087,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 39.25272349664717,
+              "patch_lpips": null,
+              "pixels": 5191,
+              "sse": 1.8496941964593496,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 40.047195607917,
+              "patch_lpips": null,
+              "pixels": 5191,
+              "sse": 1.5404681476266653,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.028871676985918526,
+            "position": -0.013016458015787435,
+            "interaction": -0.007301447112240567,
+            "both": -0.04918958211394653,
+            "remaining_to_peeled": 0.30922604883268434
+          }
+        },
+        "corresponding": {
+          "pixels": 4135,
+          "arms": {
+            "F2": {
+              "psnr": 35.20453500933607,
+              "patch_lpips": null,
+              "pixels": 4135,
+              "sse": 3.7423402248051403,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 38.54258160879344,
+              "patch_lpips": null,
+              "pixels": 4135,
+              "sse": 1.7351563252254678,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 38.61545001670122,
+              "patch_lpips": null,
+              "pixels": 4135,
+              "sse": 1.7062857623569627,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 38.57521914125509,
+              "patch_lpips": null,
+              "pixels": 4135,
+              "sse": 1.7221653797927168,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 38.66736224348366,
+              "patch_lpips": null,
+              "pixels": 4135,
+              "sse": 1.6860115454667657,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 39.65118424768937,
+              "patch_lpips": null,
+              "pixels": 4135,
+              "sse": 1.3442447340309336,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.02887056286850509,
+            "position": -0.012990945432751033,
+            "interaction": -0.007283271457446006,
+            "both": -0.04914477975870213,
+            "remaining_to_peeled": 0.3417668114358321
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 68850,
+          "query_weight": 34936.54476409254,
+          "visible_T": 60822.62162733078,
+          "query_rgb_l1": 52697.66022600618,
+          "query_minus_f2_sse": -2.0504297782984118,
+          "positive_sse": 0.21902696645348474
+        },
+        "missing_expected": {
+          "rays": 3080,
+          "query_weight": 0.10112797449392019,
+          "visible_T": 1273.7434610128403,
+          "query_rgb_l1": 0.17860784166077792,
+          "query_minus_f2_sse": 1.8875527673704819e-06,
+          "positive_sse": 4.571397587109727e-06
+        },
+        "ghost_blocked": {
+          "rays": 197435,
+          "query_weight": 4045.384978486458,
+          "visible_T": 6072.024541378021,
+          "query_rgb_l1": 6566.365946208505,
+          "query_minus_f2_sse": 0.04425610796239601,
+          "positive_sse": 0.25228040069363883
+        },
+        "ghost_elsewhere": {
+          "rays": 421,
+          "query_weight": 74.9197027059272,
+          "visible_T": 373.4727186560631,
+          "query_rgb_l1": 107.48045008140616,
+          "query_minus_f2_sse": -0.0016353595157921432,
+          "positive_sse": 0.0002591503248263416
+        },
+        "silent": {
+          "rays": 62438,
+          "query_weight": 4.273938826057702,
+          "visible_T": 1106.7920966148376,
+          "query_rgb_l1": 7.404618135382293,
+          "query_minus_f2_sse": 0.0003582080788719716,
+          "positive_sse": 0.0005770546484277786
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 100057,
+          "query_weight": 14583.043150961632,
+          "visible_T": 28723.82812988758,
+          "query_rgb_l1": 22670.47958128713,
+          "query_minus_f2_sse": -0.553995163350787,
+          "positive_sse": 0.1424889137422044
+        },
+        "matched_content": {
+          "rays": 239644,
+          "query_weight": 38491.51670923503,
+          "visible_T": 64117.955365896225,
+          "query_rgb_l1": 58500.28397390098,
+          "query_minus_f2_sse": -2.009278290191803,
+          "positive_sse": 0.2315873696583187
+        }
+      },
+      "all_rays": 332224,
+      "matched_original_rays": 239644,
+      "matched_surfels": 9349,
+      "surfels": 71788
+    },
+    "development-010-41701db7e3333e89": {
+      "pairs": {
+        "all": {
+          "pixels": 1361,
+          "arms": {
+            "F2": {
+              "psnr": 38.39661521910242,
+              "patch_lpips": null,
+              "pixels": 1361,
+              "sse": 0.5906332035785544,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 38.26926145211428,
+              "patch_lpips": null,
+              "pixels": 1361,
+              "sse": 0.6082095494873023,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 38.274698803773944,
+              "patch_lpips": null,
+              "pixels": 1361,
+              "sse": 0.6074485497514672,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 38.248961324085776,
+              "patch_lpips": null,
+              "pixels": 1361,
+              "sse": 0.6110591442380482,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 38.27215348554523,
+              "patch_lpips": null,
+              "pixels": 1361,
+              "sse": 0.6078046682619096,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 38.999092704678006,
+              "patch_lpips": null,
+              "pixels": 1361,
+              "sse": 0.5141266418827541,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.0007609997358350995,
+            "position": 0.002849594750745865,
+            "interaction": -0.002493476240303494,
+            "both": -0.0004048812253927281,
+            "remaining_to_peeled": 0.09367802637915545
+          }
+        },
+        "corresponding": {
+          "pixels": 209,
+          "arms": {
+            "F2": {
+              "psnr": 38.73946516356183,
+              "patch_lpips": null,
+              "pixels": 209,
+              "sse": 0.08381486010566164,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 38.47936973434425,
+              "patch_lpips": null,
+              "pixels": 209,
+              "sse": 0.08898781994394867,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 38.516641374510506,
+              "patch_lpips": null,
+              "pixels": 209,
+              "sse": 0.08822738421924825,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 38.36242792647116,
+              "patch_lpips": null,
+              "pixels": 209,
+              "sse": 0.09141653335134592,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 38.498700159521306,
+              "patch_lpips": null,
+              "pixels": 209,
+              "sse": 0.08859261579080879,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 39.10778210749254,
+              "patch_lpips": null,
+              "pixels": 209,
+              "sse": 0.07699975265208181,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.0007604357247004145,
+            "position": 0.002428713407397254,
+            "interaction": -0.0020634818358367113,
+            "both": -0.000395204153139872,
+            "remaining_to_peeled": 0.011592863138726983
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 8248,
+          "query_weight": 382.8623047815636,
+          "visible_T": 7089.4756579995155,
+          "query_rgb_l1": 431.4117154671694,
+          "query_minus_f2_sse": 0.013273361557259649,
+          "positive_sse": 0.01834433458242857
+        },
+        "missing_expected": {
+          "rays": 30580,
+          "query_weight": 0.11370511858694954,
+          "visible_T": 30301.544818103313,
+          "query_rgb_l1": 0.16917821572860703,
+          "query_minus_f2_sse": 7.349912704764595e-05,
+          "positive_sse": 7.506879180622891e-05
+        },
+        "ghost_blocked": {
+          "rays": 45440,
+          "query_weight": 229.6960991716478,
+          "visible_T": 675.9296982884407,
+          "query_rgb_l1": 215.71578950120602,
+          "query_minus_f2_sse": 0.0036736410938979086,
+          "positive_sse": 0.004598273613392766
+        },
+        "ghost_elsewhere": {
+          "rays": 273,
+          "query_weight": 2.274302747217007,
+          "visible_T": 79.5821692943573,
+          "query_rgb_l1": 4.096896135772113,
+          "query_minus_f2_sse": 0.0004359221308099578,
+          "positive_sse": 0.0005453190604416756
+        },
+        "silent": {
+          "rays": 2382,
+          "query_weight": 0.8302307260310045,
+          "visible_T": 306.41307723522186,
+          "query_rgb_l1": 1.135116611367721,
+          "query_minus_f2_sse": 0.00011992297087213858,
+          "positive_sse": 0.00012395849938453735
+        },
+        "unknown": {
+          "rays": 181,
+          "query_weight": 0.0,
+          "visible_T": 173.9430951476097,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 53867,
+          "query_weight": 614.3193234630162,
+          "visible_T": 7796.517840921879,
+          "query_rgb_l1": 650.3520390260965,
+          "query_minus_f2_sse": 0.017378617984176677,
+          "positive_sse": 0.02313811318983707
+        },
+        "matched_content": {
+          "rays": 540,
+          "query_weight": 36.182212900952436,
+          "visible_T": 391.91508036851883,
+          "query_rgb_l1": 45.57998894609045,
+          "query_minus_f2_sse": 0.0014491641475557384,
+          "positive_sse": 0.0015431296449452915
+        }
+      },
+      "all_rays": 87104,
+      "matched_original_rays": 540,
+      "matched_surfels": 79,
+      "surfels": 87381
+    },
+    "development-011-d0fd8daa5ce0ec59": {
+      "pairs": {
+        "all": {
+          "pixels": 10896,
+          "arms": {
+            "F2": {
+              "psnr": 45.59318482599502,
+              "patch_lpips": null,
+              "pixels": 10896,
+              "sse": 0.9017161886249596,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 44.84296103916812,
+              "patch_lpips": null,
+              "pixels": 10896,
+              "sse": 1.0717469231294805,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 44.952759622028644,
+              "patch_lpips": null,
+              "pixels": 10896,
+              "sse": 1.0449906077680593,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 45.183869470520904,
+              "patch_lpips": null,
+              "pixels": 10896,
+              "sse": 0.9908351440647651,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 45.296145835253476,
+              "patch_lpips": null,
+              "pixels": 10896,
+              "sse": 0.9655477713576301,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 40.68399037340154,
+              "patch_lpips": null,
+              "pixels": 10896,
+              "sse": 2.792475117163792,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.0267563153614212,
+            "position": -0.08091177906471536,
+            "interaction": 0.0014689426542862094,
+            "both": -0.10619915177185035,
+            "remaining_to_peeled": -1.826927345806162
+          }
+        },
+        "corresponding": {
+          "pixels": 7613,
+          "arms": {
+            "F2": {
+              "psnr": 45.92600979600555,
+              "patch_lpips": null,
+              "pixels": 7613,
+              "sse": 0.5835473550072683,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 44.96510748910717,
+              "patch_lpips": null,
+              "pixels": 7613,
+              "sse": 0.7280585989548563,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 45.12770592672884,
+              "patch_lpips": null,
+              "pixels": 7613,
+              "sse": 0.7013042839904697,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 45.476854984812974,
+              "patch_lpips": null,
+              "pixels": 7613,
+              "sse": 0.6471300782079252,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 45.649877010908675,
+              "patch_lpips": null,
+              "pixels": 7613,
+              "sse": 0.6218553620016767,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 41.47174127002846,
+              "patch_lpips": null,
+              "pixels": 7613,
+              "sse": 1.6274323982868735,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.026754314964386516,
+            "position": -0.08092852074693102,
+            "interaction": 0.0014795987581379677,
+            "both": -0.10620323695317957,
+            "remaining_to_peeled": -1.0055770362851968
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 79757,
+          "query_weight": 20666.842806987814,
+          "visible_T": 69031.7649102211,
+          "query_rgb_l1": 14882.250639809237,
+          "query_minus_f2_sse": 0.06488771812540353,
+          "positive_sse": 0.22429836164072964
+        },
+        "missing_expected": {
+          "rays": 60673,
+          "query_weight": 0.47984903532807266,
+          "visible_T": 55549.61049973965,
+          "query_rgb_l1": 0.3461936257368734,
+          "query_minus_f2_sse": 7.01004439732782e-05,
+          "positive_sse": 7.560535418531453e-05
+        },
+        "ghost_blocked": {
+          "rays": 486352,
+          "query_weight": 5374.605012967717,
+          "visible_T": 9057.449022769928,
+          "query_rgb_l1": 3929.4978588721424,
+          "query_minus_f2_sse": 0.0347738338183967,
+          "positive_sse": 0.08176380672225131
+        },
+        "ghost_elsewhere": {
+          "rays": 1509,
+          "query_weight": 11.73729430185631,
+          "visible_T": 281.7264947295189,
+          "query_rgb_l1": 8.337447804457042,
+          "query_minus_f2_sse": 0.001109372409838074,
+          "positive_sse": 0.0011480335782789813
+        },
+        "silent": {
+          "rays": 64436,
+          "query_weight": 7.714287273761414,
+          "visible_T": 2593.4675906300545,
+          "query_rgb_l1": 7.117777442189123,
+          "query_minus_f2_sse": 0.00010464733455869424,
+          "positive_sse": 0.00017276687109260726
+        },
+        "unknown": {
+          "rays": 4617,
+          "query_weight": 237.25689713074826,
+          "visible_T": 4446.641934812069,
+          "query_rgb_l1": 123.0224974292214,
+          "query_minus_f2_sse": 0.06908505251239673,
+          "positive_sse": 0.06925469314113461
+        },
+        "unmatched_content": {
+          "rays": 386801,
+          "query_weight": 14089.887710132287,
+          "visible_T": 40507.81703007221,
+          "query_rgb_l1": 11024.341455035552,
+          "query_minus_f2_sse": 0.10001118214984986,
+          "positive_sse": 0.232028827234883
+        },
+        "matched_content": {
+          "rays": 299785,
+          "query_weight": 21356.14900319779,
+          "visible_T": 58618.61388927698,
+          "query_rgb_l1": 15708.780729360908,
+          "query_minus_f2_sse": 0.13124284000967557,
+          "positive_sse": 0.22513400673875988
+        }
+      },
+      "all_rays": 697344,
+      "matched_original_rays": 299785,
+      "matched_surfels": 12668,
+      "surfels": 67800
+    },
+    "development-012-edecf4a38be3ec1d": {
+      "pairs": {
+        "all": {
+          "pixels": 3444,
+          "arms": {
+            "F2": {
+              "psnr": 39.950920418011826,
+              "patch_lpips": null,
+              "pixels": 3444,
+              "sse": 1.0449424097647526,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 39.32081983050792,
+              "patch_lpips": null,
+              "pixels": 3444,
+              "sse": 1.2080986929200224,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 39.36240089469273,
+              "patch_lpips": null,
+              "pixels": 3444,
+              "sse": 1.1965870765318494,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 40.40584809390515,
+              "patch_lpips": null,
+              "pixels": 3444,
+              "sse": 0.9410215910520288,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 40.45368884712545,
+              "patch_lpips": null,
+              "pixels": 3444,
+              "sse": 0.930712427166438,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 41.46825380370245,
+              "patch_lpips": null,
+              "pixels": 3444,
+              "sse": 0.736815947594744,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.011511616388172996,
+            "position": -0.2670771018679936,
+            "interaction": 0.0012024525025822186,
+            "both": -0.2773862657535844,
+            "remaining_to_peeled": 0.19389647957169398
+          }
+        },
+        "corresponding": {
+          "pixels": 1572,
+          "arms": {
+            "F2": {
+              "psnr": 40.73139206613882,
+              "patch_lpips": null,
+              "pixels": 1572,
+              "sse": 0.3985057478342604,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 39.020112776603725,
+              "patch_lpips": null,
+              "pixels": 1572,
+              "sse": 0.5909660318315559,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 39.1055452692277,
+              "patch_lpips": null,
+              "pixels": 1572,
+              "sse": 0.5794544060538698,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 41.63110357338204,
+              "patch_lpips": null,
+              "pixels": 1572,
+              "sse": 0.3239391505932083,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 41.77156261247372,
+              "patch_lpips": null,
+              "pixels": 1572,
+              "sse": 0.3136299545921304,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 47.019557150874114,
+              "patch_lpips": null,
+              "pixels": 1572,
+              "sse": 0.09367378771107226,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.011511625777686163,
+            "position": -0.2670268812383476,
+            "interaction": 0.001202429776608227,
+            "both": -0.27733607723942555,
+            "remaining_to_peeled": 0.21995616688105812
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 35528,
+          "query_weight": 13479.400672480115,
+          "visible_T": 22511.865491509438,
+          "query_rgb_l1": 16081.512396090257,
+          "query_minus_f2_sse": 0.25841265605666175,
+          "positive_sse": 0.4436033728287299
+        },
+        "missing_expected": {
+          "rays": 1250,
+          "query_weight": 0.11777275263193587,
+          "visible_T": 452.65145939588547,
+          "query_rgb_l1": 0.11416698512584844,
+          "query_minus_f2_sse": -1.6107761876817103e-06,
+          "positive_sse": 5.63300974877143e-07
+        },
+        "ghost_blocked": {
+          "rays": 164935,
+          "query_weight": 2988.6945990524255,
+          "visible_T": 4524.361397266388,
+          "query_rgb_l1": 2761.207098052342,
+          "query_minus_f2_sse": -0.0952569258956914,
+          "positive_sse": 0.023836238018682832
+        },
+        "ghost_elsewhere": {
+          "rays": 486,
+          "query_weight": 28.72012201230973,
+          "visible_T": 64.09284752607346,
+          "query_rgb_l1": 42.09832934860606,
+          "query_minus_f2_sse": 0.00011166226566014131,
+          "positive_sse": 0.00013745829498149948
+        },
+        "silent": {
+          "rays": 18217,
+          "query_weight": 2.751114700053222,
+          "visible_T": 222.49825602769852,
+          "query_rgb_l1": 2.964480329252865,
+          "query_minus_f2_sse": -0.0001094331723185412,
+          "positive_sse": 6.712997473397443e-06
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 179978,
+          "query_weight": 13215.224515742157,
+          "visible_T": 20127.88711667061,
+          "query_rgb_l1": 14711.412688553013,
+          "query_minus_f2_sse": 0.20642184132816357,
+          "positive_sse": 0.45715670566913996
+        },
+        "matched_content": {
+          "rays": 59043,
+          "query_weight": 13256.356492807623,
+          "visible_T": 21956.63585239649,
+          "query_rgb_l1": 15835.715595995716,
+          "query_minus_f2_sse": 0.1286292728424034,
+          "positive_sse": 0.323167278969638
+        }
+      },
+      "all_rays": 220416,
+      "matched_original_rays": 59043,
+      "matched_surfels": 4142,
+      "surfels": 141668
+    },
+    "development-013-ce68041af26e6e53": {
+      "pairs": {
+        "all": {
+          "pixels": 9756,
+          "arms": {
+            "F2": {
+              "psnr": 43.80080917634711,
+              "patch_lpips": null,
+              "pixels": 9756,
+              "sse": 1.2198660052495534,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 46.448702984464525,
+              "patch_lpips": null,
+              "pixels": 9756,
+              "sse": 0.6630140747818629,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 46.51500809473035,
+              "patch_lpips": null,
+              "pixels": 9756,
+              "sse": 0.6529685090293853,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 46.29913495246744,
+              "patch_lpips": null,
+              "pixels": 9756,
+              "sse": 0.686245565573337,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 46.376691446310204,
+              "patch_lpips": null,
+              "pixels": 9756,
+              "sse": 0.6740993396929689,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 49.534088278291144,
+              "patch_lpips": null,
+              "pixels": 9756,
+              "sse": 0.3258248609069163,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.010045565752477614,
+            "position": 0.02323149079147413,
+            "interaction": -0.0021006601278905634,
+            "both": 0.011085264911105952,
+            "remaining_to_peeled": 0.34827447878605255
+          }
+        },
+        "corresponding": {
+          "pixels": 8681,
+          "arms": {
+            "F2": {
+              "psnr": 43.806910380627855,
+              "patch_lpips": null,
+              "pixels": 8681,
+              "sse": 1.0839268463290423,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 47.125243596328765,
+              "patch_lpips": null,
+              "pixels": 8681,
+              "sse": 0.5048549878062047,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 47.21252211361387,
+              "patch_lpips": null,
+              "pixels": 8681,
+              "sse": 0.4948103777361723,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 46.92986848705104,
+              "patch_lpips": null,
+              "pixels": 8681,
+              "sse": 0.5280854018720476,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 47.03092502850083,
+              "patch_lpips": null,
+              "pixels": 8681,
+              "sse": 0.5159391788081251,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 50.22835993145905,
+              "patch_lpips": null,
+              "pixels": 8681,
+              "sse": 0.24708991375084466,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": -0.010044610070032434,
+            "position": 0.023230414065842808,
+            "interaction": -0.0021016129938900008,
+            "both": 0.011084191001920374,
+            "remaining_to_peeled": 0.26884926505728046
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 135901,
+          "query_weight": 47041.74598502321,
+          "visible_T": 125421.88230800629,
+          "query_rgb_l1": 58196.7322862735,
+          "query_minus_f2_sse": -0.5632502641650329,
+          "positive_sse": 0.06910457313900292
+        },
+        "missing_expected": {
+          "rays": 32439,
+          "query_weight": 0.14553719342075055,
+          "visible_T": 29487.90324962139,
+          "query_rgb_l1": 0.14736992849066155,
+          "query_minus_f2_sse": 9.211815655712714e-06,
+          "positive_sse": 9.505753128827316e-06
+        },
+        "ghost_blocked": {
+          "rays": 431373,
+          "query_weight": 6851.96955747297,
+          "visible_T": 10821.688623070717,
+          "query_rgb_l1": 8355.052747287526,
+          "query_minus_f2_sse": 0.005379460871890106,
+          "positive_sse": 0.04901931046779503
+        },
+        "ghost_elsewhere": {
+          "rays": 2164,
+          "query_weight": 126.28418722841889,
+          "visible_T": 1287.4099095463753,
+          "query_rgb_l1": 156.66672526410548,
+          "query_minus_f2_sse": 0.0009775100641955892,
+          "positive_sse": 0.0010724008642952248
+        },
+        "silent": {
+          "rays": 22507,
+          "query_weight": 2.9311188802530523,
+          "visible_T": 1906.708097398281,
+          "query_rgb_l1": 3.0858830755787494,
+          "query_minus_f2_sse": 3.205967521168366e-05,
+          "positive_sse": 4.085706887479735e-05
+        },
+        "unknown": {
+          "rays": 0,
+          "query_weight": 0.0,
+          "visible_T": 0.0,
+          "query_rgb_l1": 0.0,
+          "query_minus_f2_sse": 0.0,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 252522,
+          "query_weight": 18192.473124866956,
+          "visible_T": 55587.40867078304,
+          "query_rgb_l1": 22312.084739413054,
+          "query_minus_f2_sse": -0.08250000886684364,
+          "positive_sse": 0.07524580992064782
+        },
+        "matched_content": {
+          "rays": 468262,
+          "query_weight": 51141.959184405394,
+          "visible_T": 119387.22948086262,
+          "query_rgb_l1": 63276.44557706491,
+          "query_minus_f2_sse": -0.5823442184864716,
+          "positive_sse": 0.043858877412165306
+        }
+      },
+      "all_rays": 624384,
+      "matched_original_rays": 468262,
+      "matched_surfels": 18420,
+      "surfels": 57646
+    },
+    "development-014-46267e4acd6e6f30": {
+      "pairs": {
+        "all": {
+          "pixels": 7105,
+          "arms": {
+            "F2": {
+              "psnr": 30.529165658528818,
+              "patch_lpips": null,
+              "pixels": 7105,
+              "sse": 18.8698640446199,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 30.196729295790362,
+              "patch_lpips": null,
+              "pixels": 7105,
+              "sse": 20.37100275003513,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 30.193404093858184,
+              "patch_lpips": null,
+              "pixels": 7105,
+              "sse": 20.38660590389427,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 30.247608035392325,
+              "patch_lpips": null,
+              "pixels": 7105,
+              "sse": 20.133743590913593,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 30.250870880980617,
+              "patch_lpips": null,
+              "pixels": 7105,
+              "sse": 20.118622831210928,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 29.136772598463413,
+              "patch_lpips": null,
+              "pixels": 7105,
+              "sse": 26.002079221490817,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": 0.01560315385913924,
+            "position": -0.23725915912153894,
+            "interaction": -0.03072391356180404,
+            "both": -0.25237991882420374,
+            "remaining_to_peeled": -5.883456390279889
+          }
+        },
+        "corresponding": {
+          "pixels": 2814,
+          "arms": {
+            "F2": {
+              "psnr": 34.230240980283924,
+              "patch_lpips": null,
+              "pixels": 2814,
+              "sse": 3.18728757543456,
+              "cases": 3
+            },
+            "Query": {
+              "psnr": 33.56056574150995,
+              "patch_lpips": null,
+              "pixels": 2814,
+              "sse": 3.7186797056756777,
+              "cases": 3
+            },
+            "Color": {
+              "psnr": 33.54237857840268,
+              "patch_lpips": null,
+              "pixels": 2814,
+              "sse": 3.7342852563965883,
+              "cases": 3
+            },
+            "Position": {
+              "psnr": 33.84772319449466,
+              "patch_lpips": null,
+              "pixels": 2814,
+              "sse": 3.480751575359842,
+              "cases": 3
+            },
+            "Both": {
+              "psnr": 33.86693137663977,
+              "patch_lpips": null,
+              "pixels": 2814,
+              "sse": 3.46539073671239,
+              "cases": 3
+            },
+            "Peeled": {
+              "psnr": 33.91838883583183,
+              "patch_lpips": null,
+              "pixels": 2814,
+              "sse": 3.4245732834075415,
+              "cases": 3
+            }
+          },
+          "effects": {
+            "color": 0.015605550720910522,
+            "position": -0.2379281303158356,
+            "interaction": -0.030966389368362712,
+            "both": -0.2532889689632878,
+            "remaining_to_peeled": 0.04081745330484843
+          }
+        }
+      },
+      "rays": {
+        "present_expected": {
+          "rays": 64868,
+          "query_weight": 20130.23635949171,
+          "visible_T": 48463.865967810154,
+          "query_rgb_l1": 38465.97249227713,
+          "query_minus_f2_sse": 0.8440393890135449,
+          "positive_sse": 2.235354763129683
+        },
+        "missing_expected": {
+          "rays": 3048,
+          "query_weight": 0.3646938329029581,
+          "visible_T": 1224.9738175272942,
+          "query_rgb_l1": 0.6927534369168598,
+          "query_minus_f2_sse": 5.212072079887173e-05,
+          "positive_sse": 5.9502352391202326e-05
+        },
+        "ghost_blocked": {
+          "rays": 245970,
+          "query_weight": 3068.9622513479553,
+          "visible_T": 6122.763412058353,
+          "query_rgb_l1": 5834.649534975761,
+          "query_minus_f2_sse": 0.12946113229298656,
+          "positive_sse": 0.20231821234657266
+        },
+        "ghost_elsewhere": {
+          "rays": 49801,
+          "query_weight": 1232.2964742160402,
+          "visible_T": 2972.3679401278496,
+          "query_rgb_l1": 2311.7702354086796,
+          "query_minus_f2_sse": 0.5232627265250538,
+          "positive_sse": 0.5587500734167679
+        },
+        "silent": {
+          "rays": 91021,
+          "query_weight": 13.191942450303088,
+          "visible_T": 816.1991774439812,
+          "query_rgb_l1": 27.456010124164834,
+          "query_minus_f2_sse": 0.004588200994069236,
+          "positive_sse": 0.0053870775324645955
+        },
+        "unknown": {
+          "rays": 12,
+          "query_weight": 4.447131368797272,
+          "visible_T": 5.208500504493713,
+          "query_rgb_l1": 4.503802459337749,
+          "query_minus_f2_sse": -0.0002649572166732641,
+          "positive_sse": 0.0
+        },
+        "unmatched_content": {
+          "rays": 308149,
+          "query_weight": 18852.773510218365,
+          "visible_T": 43937.55818969011,
+          "query_rgb_l1": 37107.25959706932,
+          "query_minus_f2_sse": 1.657426566773397,
+          "positive_sse": 2.815952213220745
+        },
+        "matched_content": {
+          "rays": 116885,
+          "query_weight": 14755.292540625669,
+          "visible_T": 31075.788432359695,
+          "query_rgb_l1": 29598.97092134296,
+          "query_minus_f2_sse": 0.39558110218654874,
+          "positive_sse": 0.9331675838931248
+        }
+      },
+      "all_rays": 454720,
+      "matched_original_rays": 116885,
+      "matched_surfels": 3471,
+      "surfels": 113343
+    }
+  },
+  "scene_query_delta_db": {
+    "development-000-8e840e827a5e835c": -2.215583649971599,
+    "development-001-c2e77289a531d9c6": 0.44071356578319865,
+    "development-002-9d1be93b64c29ff2": -0.18624974022272056,
+    "development-003-8c92e9e93c0ff003": -0.07780306406012016,
+    "development-004-403a5734469f072d": 0.03339795750066088,
+    "development-005-35442efa18790d0a": -2.4847732811544745,
+    "development-006-cfa2a67575eca884": -5.412998235571166,
+    "development-007-7f68b7245eb4f8a2": 1.4691534044284396,
+    "development-008-6feda700c49fc611": 1.7967753023561954,
+    "development-009-082e653bca2a3be9": 3.132708463458556,
+    "development-010-41701db7e3333e89": -0.1273537669881435,
+    "development-011-d0fd8daa5ce0ec59": -0.7502237868269006,
+    "development-012-edecf4a38be3ec1d": -0.6301005875039039,
+    "development-013-ce68041af26e6e53": 2.6478938081174164,
+    "development-014-46267e4acd6e6f30": -0.33243636273845567
+  },
+  "dominant_harm": {
+    "development-000-8e840e827a5e835c": "present_expected",
+    "development-002-9d1be93b64c29ff2": "present_expected",
+    "development-003-8c92e9e93c0ff003": "present_expected",
+    "development-005-35442efa18790d0a": "present_expected",
+    "development-006-cfa2a67575eca884": "present_expected",
+    "development-010-41701db7e3333e89": "present_expected",
+    "development-011-d0fd8daa5ce0ec59": "present_expected",
+    "development-012-edecf4a38be3ec1d": "present_expected",
+    "development-014-46267e4acd6e6f30": "present_expected"
+  },
+  "panels": [
+    "dev006-f030-paired.png",
+    "dev009-f030-paired.png",
+    "dev005-f030-paired.png"
+  ],
+  "verified_original_cases": 45,
+  "maximum_control_rgb_delta": 0.0,
+  "sse_allocation_residual_l1": 0.00015573614655574688
+}
