@@ -65,7 +65,7 @@ class CandidateScorer(nn.Module):
     def encode(self, x, neighbors, thresholds):
         return self.describe(torch.cat((x['rgb'],neighbors['rgb']),0),thresholds['color_radius'])
 
-    def compare(self, descriptor, x, neighbors, indices, depth, thresholds):
+    def compare(self, descriptor, x, neighbors, indices, depth, thresholds, *, return_views=False):
         h,w=descriptor.shape[-2:]
         grid=rays(x['K'],(h,w),descriptor.dtype,descriptor.device)[0]
         row,col=indices//w,indices%w
@@ -84,7 +84,8 @@ class CandidateScorer(nn.Module):
             cost=color+.15*feature+.20*self.score(evidence)[...,0]
             costs.append(cost.masked_fill(~valid,float('inf')))
         best=torch.stack(costs).topk(2,dim=0,largest=False).values
-        return best.mean(0)
+        combined = best.mean(0)
+        return (combined, best) if return_views else combined
 
 
 def peak_choice(depth, cost, margins):

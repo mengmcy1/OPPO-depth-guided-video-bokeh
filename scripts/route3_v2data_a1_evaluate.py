@@ -164,14 +164,14 @@ def depth_scores(unit,frame,ref,masks,predictions,route):
     return scores,arrays,pictures
 
 
-def f2_and_s2(scene,frame,unit,entry,work,K,x,ref,predictions,case_mask):
+def f2_and_s2(scene,frame,unit,entry,work,K,x,ref,predictions,case_mask,*,arms=ARMS):
     case,subject,truth,support,region,gt_focus=work
     stop=case['fstop']
     offsets=aperture_disk(64,.05/(2*stop),device=K.device,dtype=K.dtype)
     p,rgb,keep=witness(unit,scene,case)
     rows=[]
     pictures={}
-    for arm,pred in zip(ARMS,predictions,strict=True):
+    for arm,pred in zip(arms,predictions,strict=True):
         z=pred['depth1'][0]
         cloud=fixed_visible_surfels(pred,dict(x,K=K[None]))
         hidden=placed(p,unit,scene,frame,ref,z,z,K,color=rgb,support=keep) if keep.any() else None
