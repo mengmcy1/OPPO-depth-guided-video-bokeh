@@ -51,9 +51,10 @@ class SkyCapture:
         with patch.object(da3, 'set_sky_regions_to_max_depth', overwrite), \
                 patch.object(api_module, 'align_poses_umeyama', align):
             result = self.api.inference(*args, **kwargs)
-        if set(values) != {'pre_depth', 'pre_conf', 'sky', 'camera_scale'}:
-            raise ValueError('Expected one nested sky overwrite and the provided-camera API alignment')
-        meter = values['pre_depth'] / values.pop('camera_scale')
+        camera_scale = values.pop('camera_scale',None)
+        if set(values) != {'pre_depth', 'pre_conf', 'sky'} or ((kwargs.get('extrinsics') is not None) != (camera_scale is not None)):
+            raise ValueError('Unexpected nested sky overwrite or API camera alignment')
+        meter = values['pre_depth'] if camera_scale is None else values['pre_depth']/camera_scale
         self.data = dict(pre_depth=meter, pre_conf=values['pre_conf'], sky=values['sky'],
                          final_depth=np.asarray(result.depth), final_conf=np.asarray(result.conf))
         if not all(x.shape == result.depth.shape for x in self.data.values()):
@@ -116,21 +117,21 @@ def capture(weights):
         print('DA3_FILTER_REPLAY',unit.name,comparison,flush=True)
 
 
-def candidate_cache(weights, plan, cache):
+def candidate_cache(weights, plan, cache, mode):
     model=load_capture_model(weights)
     for tier,key in json.loads(plan.read_text()):
-        dest=cache_dir(cache,tier,key)/'provided.npz'
+        dest=cache_dir(cache,tier,key)/f'{mode}.npz'
         if dest.is_file():
             continue
         ids,rgb,K,poses=load_views(tier,key)
         torch.manual_seed(20261118)
-        arrays,_=run_mode(model,'provided',ids,rgb,K,poses,504)
+        arrays,_=run_mode(model,mode,ids,rgb,K,poses,504)
         h,w=rgb[0].shape[:2]
         def resize(name,mode=cv2.INTER_LINEAR):
             return np.stack([cv2.resize(v.astype(np.float32),(w,h),interpolation=mode) for v in model.data[name]])
         z=resize('pre_depth')
         sky=resize('sky',cv2.INTER_NEAREST_EXACT)>0
-        with np.load(cache_dir(OLD,tier,key)/'provided.npz') as saved:
+        with np.load(cache_dir(OLD,tier,key)/f'{mode}.npz') as saved:
             if not np.array_equal(saved['indices'],arrays['indices']):
                 raise ValueError(f'DA3 candidate view IDs changed for {tier}/{dest.parent.name}')
             empty=saved['depth']==0
@@ -144,10 +145,11 @@ if __name__ == '__main__':
     cli.add_argument('--weights',type=Path,default=WEIGHTS)
     cli.add_argument('--candidate-plan',type=Path)
     cli.add_argument('--candidate-cache',type=Path)
+    cli.add_argument('--candidate-mode',choices=('provided','estimated'),default='provided')
     a=cli.parse_args()
     if a.candidate_plan is None:
         capture(a.weights)
     else:
         if a.candidate_cache is None:
             cli.error('--candidate-cache is required with --candidate-plan')
-        candidate_cache(a.weights,a.candidate_plan,a.candidate_cache)
+        candidate_cache(a.weights,a.candidate_plan,a.candidate_cache,a.candidate_mode)

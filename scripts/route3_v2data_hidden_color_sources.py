@@ -127,7 +127,7 @@ def bin_counts(x, valid=None):
     return dict(bins=counts.tolist(),unknown=int(x.size-good.sum()))
 
 
-def ray_geometry(unit, frame, case, *, parents=None):
+def ray_geometry(unit, frame, case, *, parents=None, rays=None):
     """Recover the exact identity and point associated with each stored parent."""
     if not unit:
         raise ValueError("Use the legacy world_position and object_id already in its oracle file")
@@ -137,7 +137,7 @@ def ray_geometry(unit, frame, case, *, parents=None):
     pose=poses[frame-1]
     spec=dict(tiers="B",unit=unit,frame=frame,focus=case["focus_m"],fstop=case["fstop"],
               label=unit/"labels"/f"f{frame:03d}-focus{case['focus_index']}-K16.npz")
-    raw=ray_fields(spec)
+    raw=ray_fields(spec) if rays is None else rays
     use=raw["recoverable"]
     j,y,x=np.nonzero(use)
     depths=raw["depth"][use].astype(np.float32)
@@ -248,9 +248,9 @@ def verify_witness(audit, parents, points, ids, frames):
     return purity
 
 
-def substitute_variants(evidence, unit, name, frame, case, *, parents=None):
+def substitute_variants(evidence, unit, name, frame, case, *, parents=None, rays=None):
     if unit:
-        parents,points,ids,first,pixels,pupil=ray_geometry(unit,frame,case,parents=parents)
+        parents,points,ids,first,pixels,pupil=ray_geometry(unit,frame,case,parents=parents,rays=rays)
         s0=verify_witness(evidence,parents,points,ids,first)
         # Recast the exact K16 ray before testing alternate viewpoints. The
         # camera-space depth stored in the label is half precision.
