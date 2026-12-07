@@ -584,6 +584,8 @@ def report(kind):
     if kind=='E':
         from route3_v2data_A_E import aggregate_depth
         result['depth']=aggregate_depth(files)
+        result['storage'].update(local_window_bytes=read(OUT/'E/windows-receipt.json')['bytes'],
+                                 logical_new_bytes_before_cleanup=sum(x.stat().st_size for x in OUT.rglob('*') if x.is_file()))
         pair_rows=result['depth']['rod_gap_pairs']
         improved_pairs=any(v['E']['correct_rate']>v['A']['correct_rate'] for v in pair_rows.values())
         p=tables['development f/1.4 P 1 far_recoverable']
@@ -591,7 +593,6 @@ def report(kind):
         result['interpretation']=dict(only_focus_improvement=p['new']['psnr']>p['A']['psnr'] and
                   g['new']['psnr']<=g['A']['psnr'] and not improved_pairs,rod_gap_pair_improved=improved_pairs)
         result['edge_note']='Module one retains V0 without learned tear predictions; edge-depth separation is recorded separately.'
-    save_json(path/'summary.json',result)
     save_json(RECORDS/f'route3-v2data-A-{kind}-2026-12-07.json',result)
     lines=['# 怎么读','','A 为冻结几何加 F2。新臂独立与 A 比较，PSNR 合并使用共同像素的 SSE。配对列为逐场景中位和正负数。',
            '', '| 数据 / 光圈 / 对焦 / 区域 | A | 新臂 | 中位差 / 正负数 |','|---|---:|---:|---:|']
@@ -602,6 +603,7 @@ def report(kind):
     if kind=='E' and result['interpretation']['only_focus_improvement']:
         lines+=['','判读为改善了对焦。G 远焦和杆缝配对未提高。']
     (path/'汇总.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    save_json(path/'summary.json',result)
 
 
 def main():

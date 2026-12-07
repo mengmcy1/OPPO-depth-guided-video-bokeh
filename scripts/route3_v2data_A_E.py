@@ -410,7 +410,9 @@ def measure_frame(name,frame,unit,ref,zones0,batch0,out):
             roi[246:270,222:240]=True
             roi &=good&np.isin(ref['object_id'],ref['foreground'])
             detail['lamp_corner']={k:stats([v[roi]]) for k,v in [('A',base-gt),('E',pred-gt)]}
-    detail['all']=dict(pixels=base.size,mask=int(mask.sum()),changed=int(changed.sum()),back=int(selected.sum()))
+    detail['all']=dict(pixels=base.size,mask=int(mask.sum()),changed=int(changed.sum()),back=int(selected.sum()),
+                  valid_pixels=int(good.sum()),corrected=int((good&~correct_a&correct_e).sum()),
+                  harmed=int((good&correct_a&~correct_e).sum()))
     from src.ovg_connected_depth import DIRECTIONS,edge_slices,relative_jump
     from route3_v2data_A_modules import tear_label
     with np.load(tear_label(name,frame)) as label:
@@ -439,26 +441,39 @@ def measure_frame(name,frame,unit,ref,zones0,batch0,out):
     return detail,dict(mask=mask,changed=changed,back=selected,wall_rescued=rescued,rod_harmed=harmed)
 
 
-def aggregate_depth(files):
+def aggregate_scope(files,cohort):
     totals=defaultdict(Counter)
     errors=defaultdict(list)
     scenes=defaultdict(lambda:defaultdict(Counter))
+    scene_errors=defaultdict(lambda:defaultdict(list))
     pairs=defaultdict(lambda:defaultdict(Counter))
+    special=defaultdict(Counter)
+    edge_counts=defaultdict(Counter)
     for f in files:
-        if f['cohort']!='development':
+        if f['cohort']!=cohort:
             continue
+        name=f['scene']
         for key,row in f['geometry'].items():
-            if key in ('wall_rescued','rod_harmed','lamp_corner','depth_edge_separation'):
+            if key in ('wall_rescued','rod_harmed'):
+                special[name][key]+=row
+                continue
+            if key=='lamp_corner':
+                continue
+            if key=='depth_edge_separation':
+                for arm,value in row.items():
+                    edge_counts[arm].update(value)
                 continue
             if key=='rod_gap_pair':
                 for arm,c in row.items():
-                    pairs[f['scene']][arm].update(c)
+                    pairs[name][arm].update(c)
                 continue
             totals[key].update(row)
-            scenes[f['scene']][key].update(row)
-        with np.load(RUN/'depth-errors'/f['scene']/f'f{f["frame"]:03d}.npz') as a:
+            scenes[name][key].update(row)
+        with np.load(RUN/'depth-errors'/name/f'f{f["frame"]:03d}.npz') as a:
             for k in a.files:
-                errors[k].append(a[k])
+                value=a[k]
+                errors[k].append(value)
+                scene_errors[name][k].append(value)
     def metrics(rows):
         for k,v in rows.items():
             n=max(1,v['pixels'])
@@ -471,7 +486,15 @@ def aggregate_depth(files):
              rod_to_back_rate=c['rod_to_back']/max(1,c['pairs']),gap_to_front_rate=c['gap_to_front']/max(1,c['pairs']))
              for arm,c in group.items()} for name,group in pairs.items()}
     return dict(regions=metrics(totals),per_scene={s:metrics(v) for s,v in scenes.items()},
-                errors={k:stats(v) for k,v in errors.items()},rod_gap_pairs=pair_stats,
+                errors={k:stats(v) for k,v in errors.items()},
+                per_scene_errors={name:{k:stats(v) for k,v in parts.items()} for name,parts in scene_errors.items()},
+                rod_gap_pairs=pair_stats,wall_rod_marks=special,
+                depth_edge_separation={arm:dict(v,false_step_rate=v['false_step']/max(1,v['connected']),
+                                  collapsed_tear_rate=v['collapsed_tear']/max(1,v['torn'])) for arm,v in edge_counts.items()})
+
+
+def aggregate_depth(files):
+    return dict(aggregate_scope(files,'development'),legacy=aggregate_scope(files,'legacy'),
                 selected_outside=read(RUN/'outside-selected.json'),initial_outside=read(RUN/'outside-initial.json'))
 
 

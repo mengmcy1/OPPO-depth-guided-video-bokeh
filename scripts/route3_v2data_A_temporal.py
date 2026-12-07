@@ -159,8 +159,8 @@ def predict(*,only=None):
     from route3_v2data_stage3a import gpu_setup
     from route3_v2data_ffgs import sharp_model,sharp_cloud,save_cloud
     from route3_ffgs_unfilled import rgba_depth
-    wait_headroom(7)
-    gpu_setup(dict(training=dict(max_process_gpu_gib=7)))
+    wait_headroom(13)
+    gpu_setup(dict(training=dict(max_process_gpu_gib=12)))
     net=load_net(PAIR,'A').requires_grad_(False)
     sharp=sharp_model()
     start=time.monotonic()
@@ -193,6 +193,8 @@ def predict(*,only=None):
             valid=(alpha.cpu().numpy()>=.1)&np.isfinite(z)&(z>0)
             save_npz(dest,A=a_depth,SHARP=z,SHARP_valid=valid)
             print('A_TIME_PRED',unit.name,frame,timing['seconds'],flush=True)
+            del estimate,sharp_gaussians,alpha,rendered,x
+            torch.cuda.empty_cache()
     if only is None:
         save_json(OUT/'prediction-receipt.json',dict(frames=165,seconds=time.monotonic()-start,
                              sharp_complete_clouds=165,peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30))
@@ -247,11 +249,47 @@ def costs(scenes):
                 source_record=str(candidates[0].name) if candidates else None)
 
 
+def plots(scenes,chosen):
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    result=[]
+    target=OUT/'plots'
+    target.mkdir(parents=True,exist_ok=True)
+    for name in chosen:
+        data=scenes[name]
+        fig,axes=plt.subplots(3,1,figsize=(8,7),layout='constrained')
+        frames=[r['frame'] for r in data['frames']]
+        after=[r['after'] for r in data['pairs']]
+        for arm in ('A','SHARP'):
+            axes[0].plot(after,[r['arms'][arm]['axial_m']['p95'] for r in data['pairs']],marker='o',label=arm)
+            axes[1].plot(frames,[r['inverse_depth'][arm]['rmse'] for r in data['frames']],marker='o',label=arm)
+            for i,kind in ((0,'near'),(1,'far')):
+                values=[r['focus'][str(i)][arm]['ratio'] if r['focus'][str(i)][arm] is not None
+                        else np.nan for r in data['frames']]
+                axes[2].plot(frames,values,marker='o',label=arm+' '+kind,linestyle='-' if i==0 else '--')
+        axes[0].set(ylabel='Temporal axial p95 (m)',title=name)
+        axes[1].set(ylabel='Inverse-depth RMSE (1/m)')
+        axes[2].axhline(1.,color='0.4',linewidth=1)
+        axes[2].set(xlabel='Target frame',ylabel='P / GT focus')
+        for ax in axes:
+            ax.grid(alpha=.2)
+            ax.legend()
+            ax.set_xticks(frames)
+        path=target/f'dev{name.split("-")[1]}.png'
+        fig.savefig(path,dpi=140)
+        plt.close(fig)
+        result.append(str(path.relative_to(OUT)))
+    return result
+
+
 def report():
     all_err=defaultdict(list)
     all_delta=defaultdict(list)
     all_inverse=defaultdict(list)
     output={}
+    anchor_parity={}
     for unit in library_unit_paths('dev'):
         truth=OUT/'truth'/unit.name
         predicted=OUT/'predictions'/unit.name
@@ -262,6 +300,11 @@ def report():
             with np.load(truth/f'f{frame:03d}.npz') as t,np.load(predicted/f'f{frame:03d}.npz') as a:
                 gt=t['z']; base=dict(z=gt,valid=t['valid'])
                 a0,sh=a['A'],a['SHARP']
+                if frame==30:
+                    with np.load(OUT.parent/'native'/unit.name/'f030.npz') as frozen:
+                        base=frozen['depth1']
+                        anchor_parity[unit.name]=dict(max_abs_m=float(np.max(np.abs(a0-base))),
+                           exact=bool(np.array_equal(a0,base)))
                 common=t['valid']&a['SHARP_valid']&np.isfinite(a0)&(a0>0)
                 source[frame]=dict(A=a0,SHARP=sh,valid=common)
                 errors={arm:(inverse(z)-inverse(gt))[common] for arm,z in [('A',a0),('SHARP',sh)]}
@@ -333,10 +376,10 @@ def report():
                 focus='P2 subject band recomputed from per-frame mesh GT at fixed nominal near/far anchor; ratio to per-frame GT subject median removes true depth change',
                 pooled={arm:dict(depth_change=metric(all_delta[arm]),inverse_change=metric(all_inverse[arm]),
                                  inverse_depth=metric(all_err[arm])) for arm in ('A','SHARP')},
-                scenes=output,instability=dict(rule='p95 inverse temporal residual expressed as f/1.4 CoC radius >1px OR adjacent focus ratio change >0.10',
+                scenes=output,observed_f030_parity=anchor_parity,
+                plots=plots(output,selected),instability=dict(rule='p95 inverse temporal residual expressed as f/1.4 CoC radius >1px OR adjacent focus ratio change >0.10',
                     severity=priority,detected=unstable,selected=selected,render_cost=costs(selected) if unstable else None),
                 runtime={k:read(OUT/(k+'-receipt.json')) for k in ('truth','da3','prediction')})
-    save_json(OUT/'summary.json',report)
     save_json(RECORD,report)
     lines=['# 怎么读','','几何误差是对应物理表面点的预测深度变化减真值变化。轴向使用 m，逆深度使用 m⁻¹。对焦抖动使用 P 焦距与逐帧真实主体中位深度的比值。','',
            '| 场景 | A 深度 p50/p95 m | SHARP 深度 p50/p95 m | A 近/远焦比值标准差 | SHARP 近/远焦比值标准差 |',
@@ -346,8 +389,21 @@ def report():
         def focus_string(row):
             return '/'.join(f"{item['std']:.4f}" if 'std' in item else '—' for item in row['focus'].values())
         lines.append(f'| {name} | {a["axial_temporal"]["p50"]:.4f}/{a["axial_temporal"]["p95"]:.4f} | {b["axial_temporal"]["p50"]:.4f}/{b["axial_temporal"]["p95"]:.4f} | {focus_string(a)} | {focus_string(b)} |')
+    lines+=['','## 11 帧误差波动','',
+             '| 场景 | A inverse RMSE std / range | SHARP inverse RMSE std / range |',
+             '|---|---:|---:|']
+    for name,v in output.items():
+        aa,bb=(v['summary'][arm] for arm in ('A','SHARP'))
+        lines.append(f'| {name} | {aa["frame_inverse_rmse_std"]:.4f}/{aa["frame_inverse_rmse_range"]:.4f} | '
+                     f'{bb["frame_inverse_rmse_std"]:.4f}/{bb["frame_inverse_rmse_range"]:.4f} |')
     lines+=['',f'达到明显不稳定条件的候选场景按预设指标排序，前三场为 {selected}。']
+    if unstable:
+        for estimate in report['instability']['render_cost']['history']:
+            lines.append(f'按登记历史单参考 {estimate["case_seconds"]:.1f} 秒估计，单主体两条轨迹约 '
+                         f'{estimate["one_subject_GPU_hours"]:.2f} 小时，两主体约 {estimate["both_subjects_GPU_hours"]:.2f} 小时。')
+    lines+=['',*[f'- [{name}]({name})' for name in report['plots']]]
     (OUT/'汇总.md').write_text('\n'.join(lines)+'\n',encoding='utf-8')
+    save_json(OUT/'summary.json',report)
 
 
 if __name__=='__main__':
