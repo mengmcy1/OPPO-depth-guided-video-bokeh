@@ -15996,11 +15996,26 @@
       "changed_inverse": 0,
       "changed_depth": 0,
       "seconds": 205.35417610779405
+    },
+    "lamp_corner_dev008_f030": {
+      "A": {
+        "n": 151,
+        "p50": 0.09727221727371216,
+        "p95": 0.2578199952840805,
+        "signed_p50": -0.08902502059936523
+      },
+      "E": {
+        "n": 151,
+        "p50": 0.09778487682342529,
+        "p95": 0.25511375069618225,
+        "signed_p50": -0.0892634391784668
+      }
     }
   },
   "interpretation": {
     "only_focus_improvement": false,
-    "rod_gap_pair_improved": true
+    "rod_gap_pair_improved": true,
+    "observed_result": "1k EMA 没有选中后层的开发集像素。近焦改善很小，远焦 f/1.4 P/G 合并均下降；dev004 杆缝正确对数仅增加 2，dev005 不变。无足够证据表明细结构得到实质改善，不作采用决定。"
   },
   "edge_note": "Module one retains V0 without learned tear predictions; edge-depth separation is recorded separately.",
   "window_cleanup": {
@@ -16011,5 +16026,11 @@
     "scope": "Only individually listed new E/windows/shard-*/*.npy files; shared A and old runs excluded.",
     "removed_files": 939,
     "reclaimed_bytes": 82062726528
+  },
+  "plot_inspection": {
+    "panels/dev005-f030.png": "绿色救回区域主要是杆间及局部轮廓的稀疏像素；连续的近层深度带仍在，杆缝正确率不变。P/G 远焦的几条竖直亮边均仍明显。",
+    "panels/dev004-f030.png": "A 与 E 的粗深度格栅在放大区基本相同，纵杆成为偏宽的近层带；P/G 均未消去竖直亮线。绿色修复点分散，不能据此认为格栅结构已恢复。",
+    "panels/dev003-f030.png": "局部杆上有少量绿色和红色变化标记，但横杆附近的误差条纹仍存在，P/G 构图基本不变。",
+    "panels/dev008-f030.png": "鞋与托架的深度轮廓大体一致，底部小物体边缘仍有明显误差；灯角固定 ROI 的误差 p50 微升、p95 微降。"
   }
 }
