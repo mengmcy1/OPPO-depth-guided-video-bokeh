@@ -347,11 +347,12 @@ def verify_registration(data, config_path=CONFIG):
 
 
 def train(mode, *, run=RUN, config_path=CONFIG, normal_front_weight=0., scheme_a=False, exclude_rod=False,
-          diagnose_fn=diagnose, choose_fn=choose):
-    data,order=checked_prepared()
+          diagnose_fn=diagnose, choose_fn=choose, prepared_fn=checked_prepared,
+          inventory_fn=dataset, batch_fn=frame_batch, module_fn=module):
+    data,order=prepared_fn()
     verify_registration(data,config_path)
     rows=data["rows"]
-    index=dataset()
+    index=inventory_fn()
     holdout=[i for i,r in enumerate(rows) if r["scene"] in set(index["holdout"])]
     path=run/mode
     report=path/"training.json"
@@ -362,7 +363,7 @@ def train(mode, *, run=RUN, config_path=CONFIG, normal_front_weight=0., scheme_a
     waited=gpu_gate(limit)
     start=time.monotonic()
     competitor_before=competitor_state()
-    model=module(mode,scheme_a=scheme_a)
+    model=module_fn(mode,scheme_a=scheme_a)
     ema=deepcopy(model).eval().requires_grad_(False)
     params=list(model.parameters())
     shadow=list(ema.parameters())
@@ -386,7 +387,7 @@ def train(mode, *, run=RUN, config_path=CONFIG, normal_front_weight=0., scheme_a
         if step%25==1:
             waited+=gpu_gate(limit)
         started=time.monotonic()
-        target=frame_batch(rows,order[step-1],mode)
+        target=batch_fn(rows,order[step-1],mode)
         optimizer.zero_grad(set_to_none=True)
         out=predict(model,target)
         loss=terms(out,target)
