@@ -120,7 +120,7 @@ def prepare_truth():
     save_json(OUT/'truth-receipt.json',dict(scenes=15,frames=165,pairs=150,seconds=time.monotonic()-start))
 
 
-def da3():
+def da3(*,only=None):
     from depth_anything_3.api import DepthAnything3
     from route3_v2data_prior_da3 import run_mode
     # Giant-Large previously peaked at 17.52 GiB. Keep 20 GiB headroom
@@ -136,6 +136,8 @@ def da3():
         K,poses=cameras(unit)
         photos={f:to_srgb8(observed_rgb(unit,f)) for f in sorted(set(ovg.TRAIN_FRAMES)|set(FRAMES))}
         for frame in FRAMES:
+            if only is not None and (unit.name.split('-')[1],frame)!=only:
+                continue
             dest=OUT/'da3'/unit.name/f'f{frame:03d}.npz'
             if dest.is_file():
                 continue
@@ -147,11 +149,12 @@ def da3():
                        confidence=result['confidence'][pick],pose=result['pose'][pick])
             save_json(dest.with_suffix('.json'),dict(window=ids,target=frame,A_neighbors=nbr,**audit))
             print('A_TIME_DA3',unit.name,frame,audit['seconds'],flush=True)
-    save_json(OUT/'da3-receipt.json',dict(frames=165,seconds=time.monotonic()-start))
+    if only is None:
+        save_json(OUT/'da3-receipt.json',dict(frames=165,seconds=time.monotonic()-start))
 
 
 @torch.inference_mode()
-def predict():
+def predict(*,only=None):
     from route3_v2data_stage3a import gpu_setup
     from route3_v2data_ffgs import sharp_model,sharp_cloud,save_cloud
     from route3_ffgs_unfilled import rgba_depth
@@ -164,6 +167,8 @@ def predict():
         K,poses=cameras(unit)
         k=torch.as_tensor(K,device='cuda')
         for frame in FRAMES:
+            if only is not None and (unit.name.split('-')[1],frame)!=only:
+                continue
             dest=OUT/'predictions'/unit.name/f'f{frame:03d}.npz'
             if dest.is_file():
                 continue
@@ -187,8 +192,9 @@ def predict():
             valid=(alpha.cpu().numpy()>=.1)&np.isfinite(z)&(z>0)
             save_npz(dest,A=a_depth,SHARP=z,SHARP_valid=valid)
             print('A_TIME_PRED',unit.name,frame,timing['seconds'],flush=True)
-    save_json(OUT/'prediction-receipt.json',dict(frames=165,seconds=time.monotonic()-start,
-                         sharp_complete_clouds=165,peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30))
+    if only is None:
+        save_json(OUT/'prediction-receipt.json',dict(frames=165,seconds=time.monotonic()-start,
+                             sharp_complete_clouds=165,peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30))
 
 
 def metric(values):

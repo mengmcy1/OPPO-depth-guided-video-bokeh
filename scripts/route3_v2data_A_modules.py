@@ -500,7 +500,7 @@ def make_panels(kind):
         slug=name.split('-')[1]
         with np.load(path) as a:
             crop=largest_error_crop(a['far/G/new'],a['far/G/truth'],a['far/G/support'])
-            maximum=float(np.quantile(1/np.maximum(a['gt'],1e-6),.99))
+            maximum=float(np.quantile(1/a['gt'][np.isfinite(a['gt'])&(a['gt']>0)],.99))
             dep=[image_scalar(1/np.maximum(a[k],1e-6),maximum,cv2.COLORMAP_VIRIDIS)
                  for k in ('gt','A','new')]
             color=np.zeros((512,512,3),np.float32)

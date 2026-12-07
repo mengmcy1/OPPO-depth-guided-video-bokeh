@@ -262,7 +262,7 @@ def batch(rows,requests,mode=MODE,side=SIDE,*,labels=True,fit=False):
         offsets,tokens=window_map(name,frame)
         origin=np.array([x,y])
         hit=((offsets+LOCAL_SIDE>origin)&(offsets<origin+side)).all(1)
-        windows.append((torch.from_numpy(np.array(tokens[hit],copy=True)).cuda(),
+        windows.append((torch.from_numpy(np.asarray(tokens[hit])).cuda(),
                         torch.as_tensor(offsets[hit],device='cuda')))
         origins.append((x,y))
         coeff.append(row.get('CoC_K',25.3968253968254))

@@ -1,5 +1,6 @@
 """Persist the independent A-module queue and publish verified result receipts."""
 import argparse
+import fcntl
 import os
 from pathlib import Path
 import subprocess
@@ -127,6 +128,12 @@ def cleanup_windows():
 
 
 def publish(kind):
+    # Synchronize before editing the shared progress document; planners may
+    # have published new entries while a long training job was active.
+    git('fetch','origin','main')
+    git('merge','--ff-only','origin/main')
+    if git('diff','--name-only','--',str(DOC.relative_to(ROOT))):
+        raise RuntimeError('Shared progress document has local modifications; results retained')
     record=RECORDS/f'route3-v2data-A-{kind}-2026-12-07.json'
     result=read(record)
     if kind=='E':
@@ -141,7 +148,9 @@ def launch(name,commands):
     path=OUT/(name+'.log')
     log=path.open('a',buffering=1)
     shell=' && '.join(' '.join(__import__('shlex').quote(str(s)) for s in cmd) for cmd in commands)
-    process=subprocess.Popen(['bash','-c',shell],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT)
+    env=dict(os.environ,CUDA_VISIBLE_DEVICES='0',PYTHONPATH=f'{ROOT}:{SCRIPT}',
+             OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',MKL_NUM_THREADS='1')
+    process=subprocess.Popen(['bash','-c',shell],cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,env=env)
     save_json(OUT/(name+'.json'),dict(pid=process.pid,started=time.time(),commands=[list(map(str,c)) for c in commands]))
     return process
 
@@ -209,10 +218,12 @@ if __name__=='__main__':
     parser.add_argument('action',choices=('run','publish-tear','publish-E','publish-temporal'))
     args=parser.parse_args()
     if args.action=='run':
-        try:
-            controller()
-        except Exception as exc:
-            save_json(OUT/'dispatch.json',dict(phase='halted',error=str(exc),at=time.time()))
-            raise
+        with (OUT/'controller.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            try:
+                controller()
+            except Exception as exc:
+                save_json(OUT/'dispatch.json',dict(phase='halted',error=str(exc),at=time.time()))
+                raise
     else:
         publish(args.action.removeprefix('publish-'))
