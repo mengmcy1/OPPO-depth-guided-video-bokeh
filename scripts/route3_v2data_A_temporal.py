@@ -1,5 +1,6 @@
 """Static surface tracking and P-focus stability in fixed f025--f035 windows."""
 import argparse
+import fcntl
 from concurrent.futures import ProcessPoolExecutor
 from collections import defaultdict
 from pathlib import Path
@@ -351,4 +352,11 @@ def report():
 
 if __name__=='__main__':
     import sys
-    {'truth':prepare_truth,'da3':da3,'predict':predict,'report':report}[sys.argv[1]]()
+    action=sys.argv[1]
+    OUT.mkdir(parents=True,exist_ok=True)
+    receipt={'truth':'truth-receipt.json','da3':'da3-receipt.json','predict':'prediction-receipt.json',
+             'report':'summary.json'}[action]
+    with (OUT/(action+'.lock')).open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if not (OUT/receipt).is_file():
+            {'truth':prepare_truth,'da3':da3,'predict':predict,'report':report}[action]()

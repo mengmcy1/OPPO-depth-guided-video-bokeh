@@ -1,0 +1,130 @@
+{
+  "question": "Can E-H2 recover DA3 rod/gap mis-layering while keeping frozen A outside routed support?",
+  "input": "Frozen A 64 feature map, 16 channel observation/geometry input layout, identical DA2-S global/local features",
+  "output": "Hard-routed front depth and inverse depth, unchanged A outside M; rear start always A inverse2",
+  "comparison": "A with and without E-H2, independently of tear. Gate input attenuation 1 and source=0 everywhere.",
+  "routing": {
+    "luminance_sobel": 0.04,
+    "log_inverse_sobel": 0.03,
+    "DA3_confidence_training_quantile": 0.2,
+    "dilate_px": 3,
+    "confidence_includes_zero": true,
+    "old_disagreement_removed": true
+  },
+  "training": {
+    "steps": 20000,
+    "batch_crops": 8,
+    "crop_px": 256,
+    "region_anchors": {
+      "rod": 2,
+      "gap": 2,
+      "mv_valid": 2,
+      "mv_invalid": 2
+    },
+    "phase1_steps": 8000,
+    "phase2_steps": 12000,
+    "coefficient": {
+      "formula": "K=(0.05 m / 1.4) * fx_pixels, CoC diameter in pixels",
+      "min": 25.3968253968254,
+      "median": 25.3968253968254,
+      "max": 25.3968253968254
+    },
+    "loss_weights": {
+      "nll": 1.0,
+      "dual": 1.0,
+      "order": 0.1,
+      "segment": 0.1,
+      "coc": 0.1,
+      "gate_l1": 0.01
+    },
+    "optimizer": "Adam",
+    "lr_initial": 0.0003,
+    "lr_final": 1e-05,
+    "ema": 0.999,
+    "check_every": 1000,
+    "gpu_process_budget_gib": {
+      "E-L": 3.0,
+      "E-H1": 3.0,
+      "E-H2": 5.5
+    },
+    "h2_overlap": "arithmetic mean, active only inside M",
+    "gate_collapse": "Report extrema; halt for exact whole-domain zero or one at two consecutive phase-two checks",
+    "crop_order_sha256": "5ddf189758f9ca434b1ce356ada5497ca01321bca6d5dd13ba1cdb6c2d3999b0"
+  },
+  "scheme_A": {
+    "support": "visible & ~valid_dual",
+    "target": "min(log rho_GT_center, stopgrad(mu_f) + log(0.985))",
+    "fitted_value": "raw mu_b before front/back clipping; detach a and g for this term",
+    "objective": "Sum of the four per-zone means of Smooth L1 with beta 0.05, log inverse depth",
+    "weight": 1.0,
+    "from_step": 0,
+    "both_phases": true,
+    "rho2_rear_residual": "1.5 * tanh(h1), independent of a and g",
+    "multiview_rear_residual": "1.5 * a * g * tanh(h1)",
+    "front_residual": "unchanged from v2",
+    "rear_mass": "g * (1-w_f)",
+    "clip_ratio": 0.985,
+    "residual_limit": 1.5,
+    "order_penalty": "unchanged softplus(order_gap)",
+    "dual_supervision": "unchanged unbalanced pixel mean",
+    "normal_front_bce_weight": 0.1,
+    "semantics": "On single-surface pixels the rear component targets the same visible surface subject to order clipping, including rod interiors. It no longer denotes a surface behind the visible one. Retrain the tear head with the changed |delta log rho_b| channel. Other seed-propagation uses are deferred.",
+    "depth_offset_at_clip_percent": 1.522842639593902,
+    "coc_offset_at_rho_half_px": 0.19050000000000017
+  },
+  "selection": {
+    "metric": "Equal mean of the rod, gap, boundary and normal zone pixel means of 25.4 * abs(decoded rho - GT center rho), in px.",
+    "boundary": "For a boundary prediction at p, take the minimum error against valid ground truth at q in the 3x3 window about p.",
+    "see_source": "https://github.com/zhyever/PatchFusion/blob/main/estimator/utils/metric.py",
+    "rod_gate": "Holdout rod absolute decoded-error p50 <= 1.00 * OVG rho1 rod-error p50.",
+    "eligible_tie": "Earlier step",
+    "fallback": "Minimum rod p50, then earlier step if tied.",
+    "diagnostic_only": [
+      "NLL",
+      "spatial_switch"
+    ],
+    "checkpoints": "EMA every 1000 steps from 1000 to 20000"
+  },
+  "interpretation": "Pick on holdout in A training inventory only. Judge optics relative to A. If only P improves, with no G and paired rod/gap improvement, attribute improvement to focus.",
+  "cache": "Shared native A cache, disjoint 25-scene shards, local windows generated from new mask and consumed through mapped per-frame files. Full inventory before formal random-crop training.",
+  "geometry_sha256": "659f926a53955a2937fe34f287d981ded6f2f248059c0d147d7b077111c7326d",
+  "confidence": {
+    "threshold": 0.56689453125,
+    "samples": 224133120,
+    "zero": 2834081,
+    "distribution": "exact FP16 histogram including missing=0"
+  },
+  "step_zero": {
+    "max_abs_grad": [
+      0.0,
+      0.30000001192092896,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "gate_logit_grad": 0.0,
+    "initial_outside": {
+      "frames": 939,
+      "outside_pixels": 143927935,
+      "changed_inverse": 0,
+      "changed_depth": 0,
+      "seconds": 205.35417610779405
+    }
+  },
+  "cache_budget": {
+    "existing_bytes": 74289157863,
+    "global_bytes": 3949028352,
+    "local_bytes": 82062606336,
+    "estimated_peak_bytes": 160300792551,
+    "limit_bytes": 250000000000,
+    "windows": 26087,
+    "shards": 13
+  },
+  "window_cache": {
+    "frames": 939,
+    "windows": 26087,
+    "bytes": 82062726528,
+    "seconds": 442.9995563849807,
+    "peak_reserved_gib": 0.470703125
+  }
+}
