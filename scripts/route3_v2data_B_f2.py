@@ -117,7 +117,7 @@ def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=
         lock_wait=time.monotonic()-start
         sharp_started=time.monotonic()
         cloud = sharp_scene(observed, alignment)
-        torch.cuda.synchronize()
+        if profile:torch.cuda.synchronize()
         sharp_seconds=time.monotonic()-sharp_started
         intrinsics = torch.as_tensor(observed['K'],device='cuda')
         fill_gpu = torch.as_tensor(fill,device='cuda')
@@ -126,7 +126,7 @@ def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=
         anchor_started=time.monotonic()
         anchored, audit = anchor(cloud,intrinsics,fill_gpu,target,False,
                                  lambda row:write_json(stage/'anchor-progress.json',row))
-        torch.cuda.synchronize()
+        if profile:torch.cuda.synchronize()
         anchor_seconds=time.monotonic()-anchor_started
         if not audit['completed']:
             raise RuntimeError(f"legacy A-color failed for {unit.name} f{frame:03d}: {audit['stop_reason']}")
