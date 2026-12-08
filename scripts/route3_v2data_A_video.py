@@ -270,6 +270,14 @@ def corrections():
 
 @torch.inference_mode()
 def films(only=None):
+    import os
+    # Reuse the isolated, previously qualified CuPy dependency overlay rather
+    # than modifying the shared route3 environment.
+    dependency=ROOT.parent/'route3-bokehme-attribution-20261201/logs/bokehme-dependencies'
+    if not (dependency/'cupy').exists():raise FileNotFoundError(dependency)
+    sys.path.insert(0,str(dependency))
+    os.environ.setdefault('CUDA_HOME','/usr/local/cuda-12.8')
+    os.environ['PATH']=os.environ['CUDA_HOME']+'/bin:'+os.environ.get('PATH','')
     import route3_ovg_data as ovg
     from route3_v2data_prior_ablation import DA3_SLOT
     from route3_v2data_bokehme_cards import adapter,bokeh

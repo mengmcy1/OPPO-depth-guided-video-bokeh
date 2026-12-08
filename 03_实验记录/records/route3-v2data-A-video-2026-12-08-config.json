@@ -189,5 +189,13 @@
   "f2": "f030 reuse; f026/f035 old priors; 24 non-observation targets: target + nearest 12 original observations for old five-view DepthSplat support and aligned SHARP; same nominal-focus 2x2 aperture union, LaMa, fixed SHARP A-color 1000 steps. No GT depth in F2.",
   "temporal_metric": "display RGB mean absolute channel error change, archive GT common visible points and interpolation weights; region at source frame; coverage valid pairs/source mask pixels.",
   "replacement": "GT invalid disconnected, selective replacements change only valid GT connected/pred torn or GT torn/pred connected. SSE partitions mutually exclusive.",
-  "sharp_reference": "Complete native SHARP point clouds with same F2, K64 and fixed/tracked focus; BokehMe uses A center depth with original native adapter and no F2."
+  "sharp_reference": "Complete native SHARP point clouds with same F2, K64 and fixed/tracked focus; BokehMe uses A center depth with original native adapter and no F2.",
+  "minimal_check": {
+    "scene": "dev005",
+    "frame": 30,
+    "center_replay_max_m": 0.0,
+    "all_nine_arms": true,
+    "bokehme_dependencies": "reuse isolated prior 2026-12-01 BokehMe CuPy 13.6 overlay; no shared env changes",
+    "fps_verified": 24
+  }
 }
