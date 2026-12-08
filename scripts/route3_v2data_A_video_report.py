@@ -210,9 +210,9 @@ def cleanup_intermediate():
 
 
 def summarize():
-    t=temporal();c=corrections();v=read(OUT/'dev010.json')
+    t=temporal();c=read(OUT/'corrections-summary.json') if (OUT/'corrections-summary.json').is_file() else corrections();v=read(OUT/'dev010.json')
     pictures={n:montage(n) for n in t['scenes']}
-    cp=correction_panels()
+    cp=c.get('panels') or correction_panels()
     result=dict(configuration=read(ROOT/'03_实验记录/records/route3-v2data-A-video-2026-12-08-config.json'),
                 temporal=t,corrections=c,dev010=v,images=pictures,correction_panels=cp,
                 timing={k:read(OUT/(k+'-receipt.json')) for k in ('references','supports','F2-priors','F2','films','corrections')},
@@ -232,7 +232,9 @@ def summarize():
         lines.append('| '+k+' | '+' | '.join(f'{a}: {x["pooled"]["psnr"]:.3f} ({x["versus_18k"]["median_db"]:+.3f})' for a,x in v.items())+' |')
     lines+=['','### 分区 ΔSSE（相对 18k，负为改善）','','| 分组 | 像素数 | ΔSSE | 原 SSE |','|---|---:|---:|---:|']
     for k,v0 in sorted(c['delta_sse'].items()):lines.append(f'| {k} | {v0["pixels"]:,} | {v0["delta_sse"]:+.6f} | {v0["baseline_sse"]:.6f} |')
+    lines+=['','分项替换看图：',*[f'- [{p}]({p})：{n}' for p,n in c.get('plot_inspection',{}).items()]]
     lines+=dev010_table(v)
+    lines+=['','dev010 核查图：',*[f'- [f{f:03d}](dev010/f{f:03d}.png)' for f in FRAMES],*[f'- {k}: {v0}' for k,v0 in v.get('plot_inspection',{}).items()]]
     lines+=['','## 中间产物清理',f'本轮按 cleanup-plan.json 清理 {result["cleanup"]["files"]} 个临时数组，释放 {result["cleanup"]["reclaimed_bytes"]/1e9:.3f} GB，保留正式 F2、图、视频和光学真值。','','## 图和短视频','']
     for name,modes in pictures.items():
         for mode,m in modes.items():
