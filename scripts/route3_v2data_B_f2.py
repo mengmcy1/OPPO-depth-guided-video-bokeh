@@ -29,8 +29,9 @@ FILL_SCRIPT = ROOT/'scripts/route3_dual_layer_fill.py'
 FRAMES = (1, 30, 60)
 
 
-def prepare_input(unit, frame, cases, path):
-    observed = observation(unit, frame, aligned=True)
+def prepare_input(unit, frame, cases, path, *, observed=None):
+    if observed is None:
+        observed = observation(unit, frame, aligned=True)
     depth = np.where(observed['confidence'][0] > 0, observed['depth'][0], observed['depth'][1])
     depth = np.where(np.isfinite(depth) & (depth > 0), depth, 1e4).astype(np.float32)
     rgb = linear_to_srgb(torch.from_numpy(observed['rgb'])).numpy().clip(0, 1)
@@ -82,8 +83,11 @@ def sharp_scene(observed, alignment):
                          cloud.opacities[0].reshape(-1), cloud.colors[0], layers)
 
 
-def build_frame(unit, frame, cases, directory=None):
-    if frame not in FRAMES:
+def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=None):
+    # Explicit observed-only priors permit additional temporal targets.
+    if (observed is None) != (alignment is None):
+        raise ValueError("Explicit F2 observations and alignment must be paired")
+    if frame not in FRAMES and observed is None:
         raise ValueError("B F2 is defined on the three training optical frames")
     geometry_sha = sha256(unit/'manifest.json')
     dest = f2_entry(unit,frame,directory)
@@ -96,10 +100,11 @@ def build_frame(unit, frame, cases, directory=None):
     reserve(dest.parent, GIB)
     stage = dest.with_name(f".{dest.name}-attempt-{time.time_ns()}")
     stage.mkdir()
-    observed, background, extension = prepare_input(unit,frame,cases,stage/'source.npz')
+    observed, background, extension = prepare_input(unit,frame,cases,stage/'source.npz',observed=observed)
     fill = lama_fill(stage,stage/'source.npz')
-    summary = load(unit/'observations/priors/summary.json')
-    alignment = next(row for row in summary['rows'] if row['frame']==frame)
+    if alignment is None:
+        summary = load(unit/'observations/priors/summary.json')
+        alignment = next(row for row in summary['rows'] if row['frame']==frame)
     start = time.monotonic()
     with GPU_LOCK.open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
