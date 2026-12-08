@@ -1,0 +1,28 @@
+{
+  "rule": {
+    "source_percentiles": [
+      5,
+      95
+    ],
+    "minimum_coverage": 0.5,
+    "slope_range": [
+      0.2,
+      5
+    ],
+    "boundary_tolerance": 1e-06,
+    "fit_bounds": [
+      [
+        0.05,
+        20
+      ],
+      [
+        -2,
+        2
+      ]
+    ],
+    "mode": "opt-in, old acceptance required"
+  },
+  "audit": "historical accepted coefficients; source coverage on retained FP16 priors with original seeded fit subset, replay previous deleted temporal inputs; do not refit historical parameters",
+  "comparison": "same-frame old/new F2 and full sequence; F2-A diagnostic only; old geometry and all reference masks unchanged; development/train only",
+  "storage_limit_bytes": 15000000000
+}

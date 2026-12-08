@@ -23,7 +23,29 @@ HIGH = .6
 CONSISTENT = .03
 
 
-def fit(name, frame, row, *, scene_seed=None):
+AFFINE_GUARD = dict(min_coverage=.5, source_quantiles=[5,95], slope_range=[.2,5.],
+                    fit_bounds=[[.05,20.],[-2.,2.]], boundary_tolerance=1e-6)
+
+
+def affine_guard(sharp, valid, train_pixels, a, b):
+    """Frozen F2-only guard, opt-in; do not change the old fit default."""
+    full = np.percentile(1./sharp[valid].astype(np.float64),[5,95]) if valid.any() else None
+    train = np.percentile(1./sharp.ravel()[train_pixels].astype(np.float64),[5,95]) if len(train_pixels) else None
+    coverage = None
+    if full is not None and train is not None:
+        span = full[1]-full[0]
+        overlap = max(0., min(full[1],train[1])-max(full[0],train[0]))
+        coverage = float(overlap/span) if span>0 else float(train[0]<=full[0]<=train[1])
+    reasons=[]
+    if coverage is not None and coverage < AFFINE_GUARD['min_coverage']:
+        reasons.append('extrapolation')
+    if not .2<=a<=5. or any(abs(p-bound)<=1e-6 for p,bounds in zip((a,b),AFFINE_GUARD['fit_bounds']) for bound in bounds):
+        reasons.append('degenerate_affine')
+    return dict(coverage=coverage,full_inverse_p05_p95=None if full is None else full.tolist(),
+                fit_inverse_p05_p95=None if train is None else train.tolist(),reasons=reasons)
+
+
+def fit(name, frame, row, *, scene_seed=None, guard_affine=False):
     sharp, ds = row['depth'][:2]
     valid = (row['confidence'][0] > 0) & np.isfinite(sharp) & (sharp > 0)
     common = valid & (row['confidence'][1] >= HIGH) & np.isfinite(ds) & (ds > 0)
@@ -61,6 +83,11 @@ def fit(name, frame, row, *, scene_seed=None):
                     reason = 'nonpositive_inverse_depth'
                 elif after['inverse_RMSE'] > before['inverse_RMSE'] or after['sparse_depth_AbsRel'] > before['sparse_depth_AbsRel']:
                     reason = 'heldout_error_increased'
+    if guard_affine:
+        guard=affine_guard(sharp,valid,train_pixels,a,b)
+        report['affine_guard']=guard
+        if reason is None and guard['reasons']:
+            reason=guard['reasons'][0]
     mapped = sharp.copy()
     if reason is None:
         mapped[valid] = 1./(a/sharp[valid].astype(np.float64)+b)

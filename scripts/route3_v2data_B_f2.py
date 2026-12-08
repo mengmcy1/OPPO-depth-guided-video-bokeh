@@ -83,7 +83,7 @@ def sharp_scene(observed, alignment):
                          cloud.opacities[0].reshape(-1), cloud.colors[0], layers)
 
 
-def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=None):
+def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=None, profile=False):
     # Explicit observed-only priors permit additional temporal targets.
     if (observed is None) != (alignment is None):
         raise ValueError("Explicit F2 observations and alignment must be paired")
@@ -100,8 +100,12 @@ def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=
     reserve(dest.parent, GIB)
     stage = dest.with_name(f".{dest.name}-attempt-{time.time_ns()}")
     stage.mkdir()
+    began=time.monotonic()
     observed, background, extension = prepare_input(unit,frame,cases,stage/'source.npz',observed=observed)
+    prepare_seconds=time.monotonic()-began
+    began=time.monotonic()
     fill = lama_fill(stage,stage/'source.npz')
+    lama_seconds=time.monotonic()-began
     if alignment is None:
         summary = load(unit/'observations/priors/summary.json')
         alignment = next(row for row in summary['rows'] if row['frame']==frame)
@@ -110,13 +114,20 @@ def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=
         fcntl.flock(lock,fcntl.LOCK_EX)
         torch.cuda.set_per_process_memory_fraction(.69,0)
         torch.cuda.reset_peak_memory_stats()
+        lock_wait=time.monotonic()-start
+        sharp_started=time.monotonic()
         cloud = sharp_scene(observed, alignment)
+        torch.cuda.synchronize()
+        sharp_seconds=time.monotonic()-sharp_started
         intrinsics = torch.as_tensor(observed['K'],device='cuda')
         fill_gpu = torch.as_tensor(fill,device='cuda')
         target = linear_to_srgb(torch.as_tensor(observed['rgb'],device='cuda')).clamp(0,1)
         torch.manual_seed(2026111121+frame)
+        anchor_started=time.monotonic()
         anchored, audit = anchor(cloud,intrinsics,fill_gpu,target,False,
                                  lambda row:write_json(stage/'anchor-progress.json',row))
+        torch.cuda.synchronize()
+        anchor_seconds=time.monotonic()-anchor_started
         if not audit['completed']:
             raise RuntimeError(f"legacy A-color failed for {unit.name} f{frame:03d}: {audit['stop_reason']}")
         torch.save({field.name:getattr(anchored,field.name).detach().cpu() for field in fields(anchored)},
@@ -131,6 +142,8 @@ def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=
                    dilation_radius_px=extension, focus_aperture_cases=[list(case) for case in cases],
                    network_weights_updated=False, seconds=time.monotonic()-start, peak_vram_bytes=peak,
                    product_sha256={file:sha256(stage/file) for file in ('background.npz','a-color.pt')})
+    if profile:receipt['profile']=dict(mask_seconds=prepare_seconds,lama_wall_seconds=lama_seconds,
+        GPU_lock_wait_seconds=lock_wait,sharp_cloud_mapping_seconds=sharp_seconds,color_fit_seconds=anchor_seconds)
     write_json(stage/'manifest.json',receipt)
     stage.rename(dest)
     return receipt

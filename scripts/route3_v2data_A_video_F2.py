@@ -22,7 +22,7 @@ def prior_path(unit,frame):
     return OUT/'F2-priors'/unit.name/f'f{frame:03d}.npz'
 
 
-def priors():
+def priors(*,profile=False):
     from route3_depthsplat_depth import network
     from route3_ovg_r2_priors import MODEL, support_map
     from route3_ovg_1c import fit
@@ -46,6 +46,7 @@ def priors():
                 continue
             dest=prior_path(unit,frame)
             if dest.is_file(): continue
+            began=time.monotonic()
             ids,_=windows(frame)
             for f in ids:
                 if f not in photos: photos[f]=to_srgb8(observed_rgb(unit,f))
@@ -63,7 +64,8 @@ def priors():
             sup=support_map(d,mat,pose,i)
             valid=np.isfinite(d[i])&(d[i]>=.05)&(d[i]<=200)&(sup>=2)
             save_npz(dest,ds=np.where(valid,d[i],0).astype(np.float32),
-                     ds_q=np.where(valid,np.minimum(sup/7.,1.),0.).astype(np.float32),frames=ids)
+                     ds_q=np.where(valid,np.minimum(sup/7.,1.),0.).astype(np.float32),frames=ids,
+                     **({'ds_seconds':np.asarray(time.monotonic()-began)} if profile else {}))
             print('A_VIDEO_DS',name,frame,flush=True)
     del net
     torch.cuda.empty_cache()
@@ -78,6 +80,8 @@ def priors():
             if dest.with_suffix('.json').is_file(): continue
             with np.load(dest) as a:
                 ds,q,ids=a['ds'],a['ds_q'],a['frames']
+                ds_seconds=float(a['ds_seconds']) if 'ds_seconds' in a.files else None
+            began=time.monotonic()
             z,conf=sharp_prior(sharp,to_srgb8(observed_rgb(unit,frame)),K,reference=True)
             depth=np.stack([z,ds,np.zeros_like(ds)])
             confidence=np.stack([conf,q,np.zeros_like(q)])
@@ -85,6 +89,7 @@ def priors():
             # Match registered formal B prior cache quantization before F2 reads it.
             save_npz(dest,ds=ds,ds_q=q,frames=ids,depth=depth.astype(np.float16),
                      confidence=confidence.astype(np.float16),aligned_sharp=aligned.astype(np.float16))
+            if profile:report['profile']=dict(depthsplat_support_seconds=ds_seconds,sharp_prior_fit_seconds=time.monotonic()-began)
             save_json(dest.with_suffix('.json'),report)
             torch.cuda.empty_cache()
             print('A_VIDEO_SHARP_PRIOR',name,frame,flush=True)
