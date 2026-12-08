@@ -247,7 +247,7 @@ def run_recoverable(output,source,validated):
                         else legacy_masks(geometry_root(name),case))["recoverable"]
                 target=optical_target(unit,name,case)
                 offsets=aperture_disk(CONFIG["native_eval_rays"],.05/(2*case["fstop"]),device=K.device,dtype=K.dtype)
-                filler=f2_for(unit,plan["entry"],frame,x,focus,offsets)
+                filler=f2_for(unit,plan["entry"],frame,x,focus,offsets, version="v1")
                 hidden=model.second(split5.item_for(plan),depth,focus,case["fstop"])
                 scores,images={},{}
                 for method,base in frames.items():
@@ -328,7 +328,7 @@ def run(output, source, pushback=False):
                 if computed is None or abs(focus-computed)>1e-6:
                     raise ValueError("Actual P2 focus differs from the calibrated baseline")
                 center=K.new_zeros((1,2))
-                f2=f2_for(plan["unit"],plan["entry"],plan["frame"],x,focus,center)
+                f2=f2_for(plan["unit"],plan["entry"],plan["frame"],x,focus,center, version="v1")
                 hidden=model.second(split5.item_for(plan),foreground_depth,focus,case["fstop"])
                 if hidden is not None:
                     assert (hidden.source_frames==1).all()

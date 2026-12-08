@@ -78,7 +78,7 @@ def area_setup(unit,frame,ref,src,depth,K):
 def replaced_f2(unit,frame,K,focus,rays,peeled,ref):
     g,rgb,valid=peeled
     extra=valid & ref["valid"] & (g["object_id"]!=ref["object_id"]) & (g["depth_axial_m"]>ref["gt"]+1e-4)
-    fields,params=read_f2(f2_entry(unit,frame,STAGE1/"development-F2"),unit)
+    fields,params=read_f2(f2_entry(unit,frame,STAGE1/"development-F2"),unit, version="v1")
     fill=fields["fill_rgb_linear"].copy()
     hw=fill.shape[:2]
     extra=cv2.resize(extra.astype(np.uint8),hw[::-1],interpolation=cv2.INTER_NEAREST).astype(bool)
@@ -166,7 +166,7 @@ def render_frame(output,scene,frame,unit,cases,prepared):
                     skips.append(dict(case=key,arm=label,reason=str(error)))
                     torch.cuda.empty_cache()
             try:
-                fill=f2_for(unit,None,frame,x,own,rays)
+                fill=f2_for(unit,None,frame,x,own,rays, version="v1")
                 cached=regression(output,scene,frame,case)
                 run("F2", lambda:optics.render(clean,None,K,own,rays,fill)[0] if cached is None else cached)
                 run("Query",lambda:archived[f"{key}/P"])
@@ -186,13 +186,13 @@ def render_frame(output,scene,frame,unit,cases,prepared):
                         zero[arm]=zero["F2"]
                 if decision=="Route3_add_factor":
                     scaled=pupil(K,stop,own/(own-.05))
-                    run("edge_b",lambda:optics.render(clean,None,K,own,scaled,f2_for(unit,None,frame,x,own,scaled))[0])
+                    run("edge_b",lambda:optics.render(clean,None,K,own,scaled,f2_for(unit,None,frame,x,own,scaled, version="v1"))[0])
                     zero["edge_b"]=zero["F2"]
                 elif decision=="BokehMe_remove_factor":
                     run("bokeh_aligned",lambda:bokeh(controller,rgb_display,depth_np,K_np,own,stop,aligned=True))
                 d_fill,d_support=replaced_f2(unit,frame,K,own,rays,peeled,ref)
                 run("edge_d",lambda:optics.render(clean,None,K,own,rays,d_fill)[0])
-                f0=f2_for(unit,None,frame,x,own,center)
+                f0=f2_for(unit,None,frame,x,own,center, version="v1")
                 d0,_=replaced_f2(unit,frame,K,own,center,peeled,ref)
                 zero["F2"]=region_sse(gallery.display(raster(clean,K,own,center,512,512,f0)[0].cpu().numpy()),rgb_display,mask_full)
                 if color is not None:
@@ -207,7 +207,7 @@ def render_frame(output,scene,frame,unit,cases,prepared):
                 zd=raster(clean,K,own,center,512,512,d0)[0]
                 zero["edge_d"]=region_sse(gallery.display(zd.cpu().numpy()),rgb_display,mask_full)
                 del fill,d_fill,f0,d0
-                gt_fill=f2_for(unit,None,frame,x,gt_focus,rays)
+                gt_fill=f2_for(unit,None,frame,x,gt_focus,rays, version="v1")
                 run("GT_BokehMe",lambda:bokeh(controller,rgb_display,gt_np,K_np,gt_focus,stop))
                 run("GT_F2",lambda:optics.render(absolute,None,K,gt_focus,rays,gt_fill)[0])
                 hidden,placement=oracle_hidden(peeled,ref,gt,K,gt_focus,stop)
@@ -225,7 +225,7 @@ def render_frame(output,scene,frame,unit,cases,prepared):
                     scale=gt_focus/(gt_focus-.05)
                     aligned=pupil(K,stop,scale)
                     run("GT_Route3_aligned",lambda:optics.render(absolute,None,K,gt_focus,aligned,
-                                                                  f2_for(unit,None,frame,x,gt_focus,aligned))[0])
+                                                                  f2_for(unit,None,frame,x,gt_focus,aligned, version="v1"))[0])
                 rows.append(dict(case=key,focus_index=case["focus_index"],fstop=stop,P_m=own,G_m=gt_focus,
                     available=list(images),F2_source="E-Query fp16 archive" if cached is not None else "new fixed-v2 render",
                     query_source="camfix-matched baseline prediction cache",GT_pairs=["P","G"],GT_rendered_once=True,
@@ -305,9 +305,9 @@ def area_only(output,only):
                 for case in meta["cases"]:
                     rays=pupil(K,case["fstop"])
                     own=case["our_focus"]
-                    fill=f2_for(unit,None,frame,x,own,rays)
+                    fill=f2_for(unit,None,frame,x,own,rays, version="v1")
                     pictures[case["id"]]=area_rgb(correction,clean,K,own,rays,fill)
-            f0=f2_for(unit,None,frame,x,1.4,center)
+            f0=f2_for(unit,None,frame,x,1.4,center, version="v1")
             origin=gallery.display(raster(clean,K,1.4,center,512,512,f0)[0].cpu().numpy())
             alternate=area_rgb(correction,clean,K,1.4,center,f0) if correction is not None else origin
             pinhole=gallery.display(rgb.cpu().numpy())

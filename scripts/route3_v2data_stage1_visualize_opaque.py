@@ -80,7 +80,7 @@ def render_case(plan, state, query, index, original):
     mask = masks[index]
     gt = optical_target(unit, name, case)
     offsets = aperture_disk(CONFIG["native_eval_rays"], .05/(2*case["fstop"]), device=K.device, dtype=K.dtype)
-    fill = f2_for(unit, plan["entry"], frame, x, focus, offsets)
+    fill = f2_for(unit, plan["entry"], frame, x, focus, offsets, version="v1")
     visible = new["visible"]
     q_layer = gallery.query_layer(query.network, new, K, frame, case, index)
     gt_layer = oracle_hidden(peeled_truth(unit, name, frame), ref, new["depth"], K, focus, case["fstop"])[0]

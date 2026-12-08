@@ -130,7 +130,7 @@ def build_frame(unit, frame, cases, network, views):
     gt_hidden = peeled_truth(unit, unit.name, frame)
     profile = read(PROFILE)["profile"]
 
-    lookup, arrays = read_f2(f2_entry(unit, frame, F2_ROOT), unit)
+    lookup, arrays = read_f2(f2_entry(unit, frame, F2_ROOT), unit, version="v1")
     a_color = GaussianScene(**{k: t.to(K.device) for k,t in arrays.items()})
     a_visible = copy_scene(a_color, a_color.source_frames == 0)
     # Match S2a: initialize the band and focus from aligned SHARP, with

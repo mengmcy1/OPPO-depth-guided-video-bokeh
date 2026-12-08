@@ -222,7 +222,7 @@ def frame_scores(net,query,views,item,cases,scene,model_label,edge,target_for,ba
     return rows
 
 
-def dev_rows(net,query,units,label,edge,f2_root):
+def dev_rows(net,query,units,label,edge,f2_root,*,f2_version):
     result=[]
     for unit in units:
         cases=development_cases(unit)
@@ -233,7 +233,9 @@ def dev_rows(net,query,units,label,edge,f2_root):
             def target(case):
                 return legacy.load(unit/"labels"/(case["id"]+"-optics.npz"),("rgb_linear",))["rgb_linear"].astype(np.float32)
             def bg(inputs,case,focus,offsets):
-                return observed_background(dict(tiers="B",unit=unit,frame=case["frame"],f2_root=f2_root),inputs,focus,offsets)
+                spec=dict(tiers="B",unit=unit,frame=case["frame"])
+                if f2_version=="v1":spec["f2_root"]=f2_root
+                return observed_background(spec,inputs,focus,offsets,version=f2_version)
             result.extend(frame_scores(net,query,views,item,subset,unit.name,label,edge,target,bg,
                                        lambda c,g,v,k:new_regions(unit,c,g,v,k)))
         print("stage1 dev scoring",label,unit.name,flush=True)
@@ -336,7 +338,7 @@ def geometry_loss_gaps(net, inventory, phase, weight):
             rows=[]
             for n,i in enumerate(pick):
                 gen=torch.Generator(device="cuda").manual_seed(CONFIG["seed"]+n)
-                terms,_,weights=stage_objective(net,inventory,pool[i],phase,gen)
+                terms,_,weights=stage_objective(net,inventory,pool[i],phase,gen, f2_version="v1")
                 total=sum(weights[key]*value for key,value in terms.items() if key!="same_surface")
                 surface=terms.get("same_surface")
                 value=float(surface) if surface is not None else None
@@ -368,24 +370,32 @@ def development_units(smoke=False):
     return units[:1] if smoke else units
 
 
-def prepare_development(units,f2_root):
+def prepare_development(units,f2_root,*,f2_version):
+    from route3_v2data_f2_versions import require_version,resolve
+    require_version(f2_version)
+    if f2_version=="v2":
+        if f2_root is not None:raise ValueError("F2 v2 cannot override registry")
+        for unit in units:
+            for frame in FRAMES:resolve(unit,frame,version="v2")
+        return
+    if f2_root is None:raise ValueError("F2 v1 requires a historical cache root")
     f2_root.mkdir(parents=True,exist_ok=True)
     for unit in units:
         dev_cache(unit,development_cases(unit),f2_root)
 
 
-def evaluate(checkpoint,output,phase,branch,weight,*,f2_root,smoke=False,versions=("ema","model"),
+def evaluate(checkpoint,output,phase,branch,weight,*,f2_root,f2_version,smoke=False,versions=("ema","model"),
              query_checkpoint=QUERY):
     output.mkdir(parents=True,exist_ok=True)
     regular=development_units(smoke)
-    prepare_development(regular,f2_root)
+    prepare_development(regular,f2_root,f2_version=f2_version)
     return score_checkpoint(checkpoint,output,phase,branch,weight,regular,f2_root,smoke,versions,
-                            query_checkpoint)
+                            query_checkpoint,f2_version=f2_version)
 
 
 @torch.inference_mode()
 def score_checkpoint(checkpoint,output,phase,branch,weight,regular,f2_root,smoke,versions,
-                     query_checkpoint=QUERY):
+                     query_checkpoint=QUERY,*,f2_version):
     query=query_net(query_checkpoint)
     query_sha=sha256(query_checkpoint)
     results={}
@@ -393,7 +403,7 @@ def score_checkpoint(checkpoint,output,phase,branch,weight,regular,f2_root,smoke
         path=output/(key+".json")
         previous=load(path)
         saved_query=previous.get("query_checkpoint_sha256")
-        if previous.get("query_pair_protocol")==QUERY_PAIR_PROTOCOL and (
+        if previous.get("f2_version","v1")==f2_version and previous.get("query_pair_protocol")==QUERY_PAIR_PROTOCOL and (
             saved_query==query_sha or (saved_query is None and query_checkpoint.resolve()==QUERY.resolve())
         ):
             results[key]=previous
@@ -401,8 +411,10 @@ def score_checkpoint(checkpoint,output,phase,branch,weight,regular,f2_root,smoke
         started=time.monotonic()
         net=load_paired_checkpoint(checkpoint,key).eval()
         edge=EdgeStatistics()
-        dev=dev_rows(net,query,regular,key,edge,f2_root)
-        old=[] if smoke else old_rows(net,query,key,edge)
+        if previous and previous.get("f2_version","v1")!=f2_version:
+            raise ValueError("Use a new evaluation output for a different F2 recipe")
+        dev=dev_rows(net,query,regular,key,edge,f2_root,f2_version=f2_version)
+        old=[] if smoke or f2_version=="v2" else old_rows(net,query,key,edge)
         all_edges=list(edge.rows())
         near=[row["absolute_p95_m_inv"] for row in all_edges
               if row["scene"] in {q.name for q in regular} and row["relation"]=="same_foreground_surface"
@@ -410,7 +422,7 @@ def score_checkpoint(checkpoint,output,phase,branch,weight,regular,f2_root,smoke
         gaps={} if smoke else geometry_loss_gaps(net,DevelopmentData(regular),phase,weight)
         print("stage1 scored",key,"development scenes",len(regular),
               "legacy scenes",len({row["scene"] for row in old}),"loss tiers",",".join(gaps),flush=True)
-        results[key]=dict(branch=branch,phase=phase,checkpoint=str(checkpoint),checkpoint_sha256=sha256(checkpoint),
+        results[key]=dict(f2_version=f2_version,branch=branch,phase=phase,checkpoint=str(checkpoint),checkpoint_sha256=sha256(checkpoint),
                           data_gaps=gaps,development=summary(dev),legacy=summary(old),
                           development_rows=dev,legacy_rows=old,edge_statistics=all_edges,
                           same_surface_step_m_inv=float(np.median(near)) if near else None,
@@ -419,7 +431,7 @@ def score_checkpoint(checkpoint,output,phase,branch,weight,regular,f2_root,smoke
                           query_pair_protocol=QUERY_PAIR_PROTOCOL,
                           query_checkpoint_sha256=query_sha,
                           scoring_seconds=time.monotonic()-started,
-                          legacy_note="B K16 L_occ now uses native 512 instead of 2x2 agreement pooling")
+                          legacy_note=("legacy not v2-audited; not evaluated" if f2_version=="v2" else "B K16 L_occ now uses native 512 instead of 2x2 agreement pooling"))
         write_json(path,results[key])
         del net
         torch.cuda.empty_cache()
@@ -483,7 +495,8 @@ if __name__=="__main__":
     p.add_argument("--checkpoint",type=Path,required=True)
     p.add_argument("--query-checkpoint",type=Path,default=QUERY)
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--f2-root",type=Path,required=True)
+    p.add_argument("--f2-version",choices=("v1","v2"),required=True)
+    p.add_argument("--f2-root",type=Path)
     p.add_argument("--phase",choices=("1a","1b"),required=True)
     p.add_argument("--branch",choices=("original","same-surface"),required=True)
     p.add_argument("--weight",type=float,required=True)
@@ -496,10 +509,10 @@ if __name__=="__main__":
     torch.set_num_threads(4)
     cv2.setNumThreads(2)
     if args.prepare_f2_only:
-        prepare_development(development_units(args.smoke),args.f2_root)
+        prepare_development(development_units(args.smoke),args.f2_root,f2_version=args.f2_version)
     else:
         torch.cuda.set_per_process_memory_fraction(12*GIB/torch.cuda.get_device_properties(0).total_memory,0)
         versions=("ema",) if args.ema_only else ("ema","model")
         evaluate(args.checkpoint,args.output,args.phase,args.branch,args.weight,
-                 f2_root=args.f2_root,smoke=args.smoke,versions=versions,
+                 f2_root=args.f2_root,f2_version=args.f2_version,smoke=args.smoke,versions=versions,
                  query_checkpoint=args.query_checkpoint)

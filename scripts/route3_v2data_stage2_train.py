@@ -356,7 +356,7 @@ def labeled_objective(model, item, rng, generator, phase, *, common_audit=False)
                                       sparse=tier=="B")
     bg_spec = spec if tier=="B" else None
     if split.any():
-        zero_filler = observed_background(bg_spec,small,1.4,center)
+        zero_filler = observed_background(bg_spec,small,1.4,center, version="v1")
         zero = raster(base,K,1.4,center,*size,zero_filler)[0]
         terms["zero"] = masked_mean((zero-rgb).abs().mean(-1), split)
     else:
@@ -368,7 +368,7 @@ def labeled_objective(model, item, rng, generator, phase, *, common_audit=False)
         hidden = model.second(item,ap["depth1"][0].detach().cpu().numpy(),focus,fstop)
         hidden = push_behind_split_background(hidden,split,tensor(first_small["depth"]),K)
         cloud = merge_layers(base,hidden)
-        filler = observed_background(bg_spec,small,focus,offsets)
+        filler = observed_background(bg_spec,small,focus,offsets, version="v1")
         colors = raster(cloud,K,focus,offsets,*size,filler)
         a,b = colors.chunk(2)
         ref = linear_reference(spec)
@@ -418,7 +418,7 @@ def preflight(run):
             support = np.ones(truth.shape[:2],bool)
             if split=="development":
                 spec=dict(tiers="B",unit=ovg.formal_unit(name),frame=f,f2_root=STAGE1/"development-F2")
-                filler=observed_background(spec,x,focus,center)
+                filler=observed_background(spec,x,focus,center, version="v1")
             else:
                 entry=next(r[2] for r in case_frames() if r[0]==name and r[1]==f)
                 filler=background_samples(dict(tiers="B",entry=entry),K,focus,center,(512,512))

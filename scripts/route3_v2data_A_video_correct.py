@@ -181,7 +181,7 @@ def films():
             rgb=observed_rgb(unit,frame)
             x=dict(rgb=torch.from_numpy(np.ascontiguousarray(rgb.transpose(2,0,1)[None])).cuda(),K=k[None])
             storage=STAGE1/'development-F2' if frame==30 else OLD/'F2'
-            def fill(f):return observed_background(dict(tiers='B',unit=unit,frame=frame,f2_root=storage),x,f,offsets)
+            def fill(f):return observed_background(dict(tiers='B',unit=unit,frame=frame,f2_root=storage),x,f,offsets, version="v1")
             ptruth=reference(name,frame,'tracking')
             gt_fill=fill(gt)
             images={'SHARP-P':render(cloud,None,k,sharp_focus,offsets,fill(sharp_focus))[0],

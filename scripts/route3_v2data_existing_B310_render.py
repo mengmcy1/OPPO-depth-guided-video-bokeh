@@ -75,7 +75,7 @@ def render_scene(output,method,scene,frame,meta):
                     if focus is None:
                         raise ValueError("No positive own depth for the shared focal subject")
                     rays=aperture_disk(64,.05/(2*1.4),device=K.device,dtype=K.dtype)
-                    fill=f2_for(unit,None,frame,options,focus,rays) if options is not None else None
+                    fill=f2_for(unit,None,frame,options,focus,rays, version="v1") if options is not None else None
                     images,holes=evaluate_images(cloud,K,focus,rays,fill,neutral_only=neutral)
                     kind="neutral" if neutral else "no_F2"
                     rowkey=f"{cid}/{mode}"

@@ -218,8 +218,8 @@ def background_samples(spec, K, focus, offsets, size):
     return render_f2(A, p['background_depth'], image, K, focus, offsets, size)
 
 
-def render_f2(scene, background_depth, fill_rgb_linear, K, focus, offsets, size, *, crop=None):
-    """Evaluate the legacy A-color and LaMa F2 lookup on the requested rays."""
+def f2_lama_lookup(background_depth, fill_rgb_linear, K, focus, offsets, size, *, crop=None):
+    """Evaluate the shifted LaMa lookup, before A-color compositing."""
     h, w = size
     bg = cv2.resize(background_depth, (w, h), interpolation=cv2.INTER_NEAREST_EXACT)
     image = cv2.resize(fill_rgb_linear, (w, h), interpolation=cv2.INTER_AREA)
@@ -234,6 +234,13 @@ def render_f2(scene, background_depth, fill_rgb_linear, K, focus, offsets, size,
     grid = 2 * (uv[None] + shifts) / K.new_tensor([w, h]) - 1
     src = image.permute(2, 0, 1)[None].expand(len(offsets), -1, -1, -1)
     fill = torch.nn.functional.grid_sample(src, grid, padding_mode='border', align_corners=False).permute(0, 2, 3, 1)
+    return fill
+
+
+def render_f2(scene, background_depth, fill_rgb_linear, K, focus, offsets, size, *, crop=None):
+    """Evaluate the legacy A-color and LaMa F2 lookup on the requested rays."""
+    fill = f2_lama_lookup(background_depth, fill_rgb_linear, K, focus, offsets, size, crop=crop)
+    height,width = crop[2:] if crop is not None else size
     with torch.no_grad():
         intrinsics = crop_camera(K, crop) if crop is not None else K
         return raster(scene, intrinsics, focus, offsets, height, width, fill)

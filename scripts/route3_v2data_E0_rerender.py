@@ -96,7 +96,7 @@ def near_trace(unit,entry,name,frame,case,x,y,native,K,truth,visible,hidden):
     support=interior&native["valid"]&np.isin(native["object_id"],native["foreground"])&good.all(0)
     offsets=K.new_tensor(labelled["aperture_xy"])
     nominal=case["focus_m"]
-    fill=ref.f2_for(unit,entry,frame,x,nominal,offsets)
+    fill=ref.f2_for(unit,entry,frame,x,nominal,offsets, version="v1")
     return ref.ray_diagnostics(visible,hidden,K,nominal,offsets,fill,support,truth)[0]
 
 
@@ -299,12 +299,12 @@ def render_frame(folder,bundle,job,arms,conventions,previous=None,*,far_f2=False
                             off=old_arrays[f"P/{idx}/{arm}/F2"]
                 else:
                     extras={}
-                    fill=ref.f2_for(unit,entry,frame,x,target,offsets)
+                    fill=ref.f2_for(unit,entry,frame,x,target,offsets, version="v1")
                     on=ref.display(ref.light(visible,hidden,K,target,offsets,fill))
                     off=None
                     if idx==0 or far_f2:
                         off=ref.display(ref.light(visible,None,K,target,offsets,fill)) if hidden is not None else on
-                    zeros=zero_scores(visible,hidden,K,target,center,ref.f2_for(unit,entry,frame,x,target,center),
+                    zeros=zero_scores(visible,hidden,K,target,center,ref.f2_for(unit,entry,frame,x,target,center, version="v1"),
                                       pinhole,full,common,zv)
                     method=dict(focus_m=target,GT_focus_m=row["GT_focus_m"],
                         optical={k0:ref.region_sse(on,truth,mask) for k0,mask in masks.items()},
@@ -326,7 +326,7 @@ def render_frame(folder,bundle,job,arms,conventions,previous=None,*,far_f2=False
                     check_zero(method0,method,name,tag,arm,strict_floors=strict_floors)
                 row["methods"][arm]=dict(method)
                 if far_diagnostics and idx==1 and kind=="G" and arm in DIAGNOSTIC_ARMS:
-                    fill=ref.f2_for(unit,entry,frame,x,target,offsets)
+                    fill=ref.f2_for(unit,entry,frame,x,target,offsets, version="v1")
                     row["methods"][arm]["far_diagnostic"]=far_trace(visible,hidden,K,target,offsets,fill,
                             masks["far_recoverable"],truth,method["optical"]["far_recoverable"])
                 if save_panel and kind!="V":

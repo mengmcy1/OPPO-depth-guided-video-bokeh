@@ -97,7 +97,7 @@ def run_training():
                    optical_reference_pools=pools))
         args = SimpleNamespace(run=root,output=path.parent.parent,phase="1b",branch="same-surface",
                                steps=STEPS,start=None,memory_gib=17,threads=3)
-        train(args,inventory=inventory,network_factory=gate_network,extra_objective=extra_objective,learning_rate=LR)
+        train(args,f2_version="v1",inventory=inventory,network_factory=gate_network,extra_objective=extra_objective,learning_rate=LR)
 
 
 def decoded(arm, prediction, inputs):

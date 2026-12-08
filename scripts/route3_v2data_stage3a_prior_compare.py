@@ -169,7 +169,7 @@ def evaluate_prior_comparison(net, placer, output, fixed, current_rows, start_ro
                 visible = fixed_visible_surfels({"depth1":depth[None]},inputs)
                 hidden,_ = hidden_layer(placer,unit,name,frame,case,ref,depth,K)
                 cloud = merge_layers(visible,hidden)
-                fill = f2_for(unit,None,frame,inputs,focus,offsets)
+                fill = f2_for(unit,None,frame,inputs,focus,offsets, version="v1")
                 image = render(cloud,K,focus,offsets,fill)
                 row["methods"][method] = dict(region_sse(image,truth,area),focus_m=focus)
                 if method in PANEL_PRIORS and (slug,frame,idx) in fixed:

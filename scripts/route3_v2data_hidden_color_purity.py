@@ -147,8 +147,8 @@ def substitute_alternatives(geometry,unit,name,frame,native,K,parents,variants):
 def render_substitutes(geometry,arm,tag,focus,unit,name,frame,entry,case,native,x,K,
                        offsets,center,pinhole,truth,area,region,lpips,layout,parents,variants,best,pictures,raw):
     visible,depth,maximum=geometry
-    fill=ref.f2_for(unit,entry,frame,x,focus,offsets)
-    zero=ZeroAperture(visible,K,focus,center,ref.f2_for(unit,entry,frame,x,focus,center),pinhole,
+    fill=ref.f2_for(unit,entry,frame,x,focus,offsets, version="v1")
+    zero=ZeroAperture(visible,K,focus,center,ref.f2_for(unit,entry,frame,x,focus,center, version="v1"),pinhole,
                       (name,case["id"],tag,arm))
     f2=render_chunked(visible,None,K,focus,offsets,fill)
     cloud=placed(parents,unit,name,frame,native,depth,maximum,K)
@@ -179,9 +179,9 @@ def render_substitutes(geometry,arm,tag,focus,unit,name,frame,entry,case,native,
 
 def render_query(visible,cloud,details,args,case,tag,focus,offsets,pictures):
     unit,name,frame,entry,x,K,truth,area,lpips,layout,evidence,views,proxy,center,pinhole=args
-    fill=ref.f2_for(unit,entry,frame,x,focus,offsets)
+    fill=ref.f2_for(unit,entry,frame,x,focus,offsets, version="v1")
     key=(name,case["id"],tag)
-    zero=ZeroAperture(visible,K,focus,center,ref.f2_for(unit,entry,frame,x,focus,center),pinhole,key)
+    zero=ZeroAperture(visible,K,focus,center,ref.f2_for(unit,entry,frame,x,focus,center, version="v1"),pinhole,key)
     trace_at="QGT@0.50" if key==FAILURE_CASE else None
     off=render_chunked(visible,None,K,focus,offsets,fill)
     change=None
@@ -251,7 +251,7 @@ def supplement_zero(previous, surface, unit, name, frame, entry, native, x, K, c
             for arm,geometry in surface.items():
                 focus=old["focus_error"][arm]["GT_focus_m" if tag=="G" else "focus_m"]
                 visible,depth,maximum=geometry
-                zfill=ref.f2_for(unit,entry,frame,x,focus,center)
+                zfill=ref.f2_for(unit,entry,frame,x,focus,center, version="v1")
                 zero=ZeroAperture(visible,K,focus,center,zfill,pinhole,(name,case["id"],tag,arm))
                 s0=placed(parents,unit,name,frame,native,depth,maximum,K)
                 candidate={"F2":zero.arm("F2"),"S0":zero.arm("S0",s0)}

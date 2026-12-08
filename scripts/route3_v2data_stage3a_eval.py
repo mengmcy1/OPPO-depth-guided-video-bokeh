@@ -104,10 +104,10 @@ def evaluate_frame(net,placer,unit,name,frame,entry,cases,loss_model,edges,outpu
         masks[area] = m["in_focus"] if idx==0 else m["recoverable"]
         hidden,audit = hidden_layer(placer,unit,name,frame,case,ref,pred["depth1"][0],K)
         cloud = merge_layers(visible,hidden)
-        fill = f2_for(unit,entry,frame,x,focus,optical)
+        fill = f2_for(unit,entry,frame,x,focus,optical, version="v1")
         on = render(cloud,K,focus,optical,fill)
         off = render(visible,K,focus,optical,fill)
-        zfill = f2_for(unit,entry,frame,x,focus,center)
+        zfill = f2_for(unit,entry,frame,x,focus,center, version="v1")
         combined = render(cloud,K,focus,center,zfill)
         metrics = score(on,truth,masks,loss_model)
         metrics.update(zero_visible=zero,zero_combined=region_sse(combined,pinhole,full))

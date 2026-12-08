@@ -44,7 +44,7 @@ def balanced_count(valid, boundary, cap):
     return min(edge, common)+min(inner, common)
 
 
-def stage_objective(net, inventory, item, stage, generator, *, spec=None, audit_k16=False,
+def stage_objective(net, inventory, item, stage, generator, *, f2_version, spec=None, audit_k16=False,
                     audit_transmission=False, b_occ_mode=B_OCC_MODE, stage3_place=None,
                     stage3_crop=None, prepared=None, auxiliary_only=False):
     """Use native K16 for occlusion and an optional optical target for Bokeh."""
@@ -147,7 +147,7 @@ def stage_objective(net, inventory, item, stage, generator, *, spec=None, audit_
         counts.update(hidden_eligible=placed["eligible"],hidden_placed=placed["placed"],
                       hidden_has_grad=any(v.requires_grad for v in vars(hidden).values()) if hidden is not None else False)
     combined = merge_layers(visible,hidden)
-    zero = raster(combined,K,focus,center,*shape,observed_background(spec,x,focus,center))[0]
+    zero = raster(combined,K,focus,center,*shape,observed_background(spec,x,focus,center,version=f2_version))[0]
     if common.shape != shape:
         common = F.interpolate(common[None,None].float(),size=shape,mode='area')[0,0] > .999
     terms['zero'] = masked_mean((zero-x['rgb'][0].permute(1,2,0)).abs().mean(-1),common)
@@ -181,7 +181,7 @@ def stage_objective(net, inventory, item, stage, generator, *, spec=None, audit_
         target = torch.as_tensor(target_rgb,dtype=K.dtype,device=device)
         means = []
         for offsets in groups:
-            background = observed_background(spec,optical_input,focus,offsets,crop=stage3_crop)
+            background = observed_background(spec,optical_input,focus,offsets,crop=stage3_crop,version=f2_version)
             # Recompute one ray at a time in the backward pass to bound memory,
             # keeping the original two independent pupil subsets.
             def ray(means, scales, aperture, fill):
@@ -408,7 +408,7 @@ def run(args):
                     terms,counts,weights,ids = a_objective(net,head,inventory,p['seed'],args.device)
                     parameters = tuple(v for v in head.parameters() if v.requires_grad)
                 else:
-                    terms,counts,weights = stage_objective(net,inventory,item,stage,gen,spec=p['spec'])
+                    terms,counts,weights = stage_objective(net,inventory,item,stage,gen,spec=p['spec'], f2_version="v1")
                     parameters = tuple(v for v in net.parameters() if v.requires_grad)
                     ids = [item[0],item[1] if item[0]=='B' else Path(item[1]).parent.name,item[2]]
                 data = statistics(terms,counts,weights,parameters,args.candidate_weight)

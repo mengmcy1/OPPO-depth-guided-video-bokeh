@@ -179,7 +179,7 @@ def f2_and_s2(scene,frame,unit,entry,work,K,x,ref,predictions,case_mask,*,arms=A
         for mode,focus in (('P',own),('G',gt_focus)):
             if focus is None:
                 raise ValueError(f'No finite P focus on {scene}/{case["id"]}/{arm}')
-            fill=f2_for(unit,entry,frame,dict(x,K=K[None]),focus,offsets)
+            fill=f2_for(unit,entry,frame,dict(x,K=K[None]),focus,offsets, version="v1")
             base=render(cloud,None,K,focus,offsets,fill)[0]
             colored=base if hidden is None else render(cloud,hidden,K,focus,offsets,fill)[0]
             rows.append(dict(arm=arm,focus=mode,focus_m=focus,gt_focus=gt_focus,stop=stop,
@@ -222,7 +222,7 @@ def eval_data(net,scorer,job,config,mode):
             z=predictions[1]['depth1'][0]
             focus=p2_focus(z.cpu().numpy(),subject)
             offsets=aperture_disk(64,.05/(2*1.4),device=K.device,dtype=K.dtype)
-            fill=f2_for(unit,entry,frame,observed,focus,offsets)
+            fill=f2_for(unit,entry,frame,observed,focus,offsets, version="v1")
             displayed=render(fixed_visible_surfels(predictions[1],observed),None,K,focus,offsets,fill)[0]
             rows.append(dict(arm='A1',focus='P',focus_m=focus,gt_focus=gt_focus,stop=1.4,
                              region=region,focus_index=plan['focus_index'],case=plan['id'],

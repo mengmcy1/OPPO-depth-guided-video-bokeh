@@ -90,7 +90,7 @@ def ours(output):
                     chosen = optics.base.hidden_cloud(net, store, dict(frame=frame, input="native",
                         case=dict(case, focus_m=focus)), K, depth, band, indices=points, placement_depth=maximum)
                     pupil = aperture_disk(64, .05 / (2 * case["fstop"]), device=K.device, dtype=K.dtype)
-                    fill = f2_for(unit, entry, frame, x, focus, pupil)
+                    fill = f2_for(unit, entry, frame, x, focus, pupil, version="v1")
                     image = optics.render(visible, chosen, K, focus, pupil, fill)[0]
                     torch.cuda.synchronize()
                     if not np.isfinite(image).all():

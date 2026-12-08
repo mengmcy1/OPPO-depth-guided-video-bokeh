@@ -181,7 +181,7 @@ def render_frame(job, models, inputs, geometry, net=None, coordinates=None, *, r
             idx = case["focus_index"]
             stop = case["fstop"]
             pupil = base.aperture_disk(64, .05/(2*stop), device=K.device, dtype=K.dtype)
-            fill = base.f2_for(unit, entry, frame, x, focus, pupil)
+            fill = base.f2_for(unit, entry, frame, x, focus, pupil, version="v1")
             traced = net is not None and frame == 30 and idx == 1 and ref.title(scene) in PANEL_SCENES
             if idx == 1:
                 comparison = reference_cloud(unit, scene, frame, case, native, K, layer)
@@ -203,7 +203,7 @@ def render_frame(job, models, inputs, geometry, net=None, coordinates=None, *, r
                 query_rgb, q_color, q_mass = render(visible, cloud, K, focus, pupil, fill, trace=traced)
                 row["Query"] = score(query_rgb, truth, mask)
                 row["query_pixels"] = int(len(selected))
-                center_fill = base.f2_for(unit, entry, frame, x, focus, center)
+                center_fill = base.f2_for(unit, entry, frame, x, focus, center, version="v1")
                 composite = base.raster(merge_layers(visible, cloud), K, focus, center, 512, 512, center_fill)[0]
                 row["zero_visible"] = zero
                 row["zero_combined"] = score(ref.display(composite), pinhole, full)

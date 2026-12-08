@@ -10,6 +10,7 @@ from route3_v2data_F2_guard import OUT,OLD,CORRECTION,FRAMES,PREVIOUS,plan,array
 from route3_v2data_A_video import (head,cloud,render,reference,temporal_truth,region_sse,observed_background,aperture_disk,
     GaussianScene,gpu_setup,cameras,observed_rgb,p2_focus,load_net)
 from route3_v2data_A_video_correct import inputs_for
+from route3_v2data_optics import diagnostic_background
 from route3_v2data_A_modules import (native_path,mapped,OUT as MODULES,evaluation_data,jobs)
 from route3_v2data_E0_rerender import make_visible
 from route3_ovg_1b_optical_data import place
@@ -64,7 +65,9 @@ def continuous(only=None):
             support=array(OLD/'supports'/name/f'f{f:03d}.npz')
             images={}; scores={}
             def fill(root,focus):
-                return observed_background(dict(tiers='B',unit=unit,frame=f,f2_root=root),x,focus,offsets)
+                if root==OUT/'F2-A':
+                    return diagnostic_background(dict(tiers='B',unit=unit,frame=f,f2_root=root),x,focus,offsets)
+                return observed_background(dict(tiers='B',unit=unit,frame=f),x,focus,offsets,version='v2')
             def add(prefix,arm,layer,hidden,background):
                 focus=foci[arm];mode='fixed' if arm=='e' else 'tracking'
                 im=render(layer,hidden,K,focus,offsets,background)[0]
@@ -133,7 +136,7 @@ def static():
             for mode,focus in [('P',focusP),('G',gt)]:
                 r=prior[case['id'],mode]
                 if r['new_focus']!=focus:raise ValueError('Static mainline focus changed')
-                background=observed_background(dict(tiers='B',unit=unit,frame=f,f2_root=OUT/'F2-guard'),x,focus,rays)
+                background=observed_background(dict(tiers='B',unit=unit,frame=f),x,focus,rays,version='v2')
                 image=render(visible,None,K,focus,rays,background)[0]
                 scores={k:region_sse(image,truth,m) for k,m in [(region,mask),('boundary_2px',ref['edge2'])]}
                 if any(scores[k]['pixels']!=r['scores']['tear'][k]['pixels'] for k in scores):raise ValueError('Static support mismatch')
@@ -147,7 +150,7 @@ def static():
         gt=K.new_tensor(np.where(ref0['valid']&(ref0['gt']>0),ref0['gt'],1e4).astype(np.float32))
         abs_cloud=cloud(rgb,gt,K)
         rays=aperture_disk(64,.05/2.8,device=K.device,dtype=K.dtype)
-        fill=observed_background(dict(tiers='B',unit=unit,frame=f,f2_root=OUT/'F2-guard'),x,focus,rays)
+        fill=observed_background(dict(tiers='B',unit=unit,frame=f),x,focus,rays,version='v2')
         image=render(abs_cloud,None,K,focus,rays,fill)[0]
         with np.load(STATIC_GT/'frames'/name/f'f{f:03d}.npz') as raw:
             old=region_sse(raw[key+'/GT_F2'],truth,masks['far_recoverable'])

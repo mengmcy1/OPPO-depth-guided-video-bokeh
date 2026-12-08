@@ -297,8 +297,8 @@ def evaluate(run,step,weights,*,variant="V0",smoke=False,joint=None):
             raw = dict(case,focus_m=focus)
             hidden = hidden_cloud(query,store,dict(frame=frame,input="native",case=raw),K,depth,band)
             offsets = aperture_disk(64,.05/(2*stop),device=K.device,dtype=K.dtype)
-            fill = f2_for(unit,entry,frame,x,focus,offsets)
-            zfill = f2_for(unit,entry,frame,x,focus,center)
+            fill = f2_for(unit,entry,frame,x,focus,offsets, version="v1")
+            zfill = f2_for(unit,entry,frame,x,focus,center, version="v1")
             if variant=="V0":
                 on,maps,rays = traced_render(visible,hidden,K,focus,offsets,fill,(512,512),area)
                 off = render(visible,K,focus,offsets,fill)

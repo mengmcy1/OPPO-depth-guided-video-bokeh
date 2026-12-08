@@ -12,6 +12,7 @@ from route3_ovg_card import lens_offsets
 from route3_v2data_B_inputs import cameras, observed_rgb
 from route3_v2data_loader import FORMAL_DATA, ROOT, legacy, read
 from src.aperture_renderer import GaussianScene
+from route3_v2data_f2_versions import require_version, resolve, checked_entry
 
 
 def linear_reference(spec):
@@ -143,7 +144,7 @@ def f2_entry(unit, frame, directory=None):
 
 
 @lru_cache(maxsize=4)
-def read_f2(entry, unit):
+def _read_f2(entry, unit):
     if not (entry/'manifest.json').is_file():
         raise FileNotFoundError(f"B optical frame has no derived LaMa F2 cache: {entry.name}")
     record = read(entry/'manifest.json')
@@ -155,14 +156,39 @@ def read_f2(entry, unit):
     return fields, cloud
 
 
+def read_f2(entry, unit, *, version):
+    """Read only an explicitly versioned, validated cache."""
+    require_version(version)
+    frame = int(entry.name[1:])
+    if version == 'v2':
+        if entry.resolve() != resolve(unit,frame,version=version).resolve():
+            raise ValueError('F2 v2 source does not match registry')
+    else:
+        resolve(unit,frame,version=version,directory=entry.parent.parent)
+    return _read_f2(entry,unit)
+
+
 @torch.no_grad()
-def observed_background(spec, inputs, focus, offsets, *, crop=None):
+def observed_background(spec, inputs, focus, offsets, *, version, crop=None):
     """Use the fixed derived legacy F2 lookup for B optical training only."""
+    require_version(version)
     if not spec or spec['tiers'] != 'B':
         return None
-    entry = f2_entry(spec['unit'], spec['frame'], spec.get('f2_root'))
-    fields, cloud = read_f2(entry, spec['unit'])
+    entry = resolve(spec['unit'], spec['frame'], version=version, directory=spec.get('f2_root'))
+    fields, cloud = read_f2(entry, spec['unit'], version=version)
     K = inputs['K'][0]
     scene = GaussianScene(**{key:value.to(K.device) for key,value in cloud.items()})
     return render_f2(scene, fields['background_depth'], fields['fill_rgb_linear'],
                      K, focus, offsets, tuple(inputs['rgb'].shape[-2:]), crop=crop)
+
+
+@torch.no_grad()
+def diagnostic_background(spec, inputs, focus, offsets, *, crop=None):
+    """Explicit non-production F2-A diagnostic; never a v2 resolution."""
+    entry = f2_entry(spec['unit'], spec['frame'], spec['f2_root'])
+    checked_entry(entry,spec['unit'],spec['frame'])
+    fields, cloud = _read_f2(entry,spec['unit'])
+    K=inputs['K'][0]
+    scene=GaussianScene(**{k:v.to(K.device) for k,v in cloud.items()})
+    return render_f2(scene,fields['background_depth'],fields['fill_rgb_linear'],K,focus,offsets,
+                     tuple(inputs['rgb'].shape[-2:]),crop=crop)

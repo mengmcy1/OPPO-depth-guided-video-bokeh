@@ -83,7 +83,7 @@ def train(data, output):
 
 
 def run_evaluation(checkpoint, query, f2_root, output):
-    args = [sys.executable, "-u", str(EVALUATOR), "--checkpoint", str(checkpoint),
+    args = [sys.executable, "-u", str(EVALUATOR), "--f2-version", "v1", "--checkpoint", str(checkpoint),
             "--query-checkpoint", str(query), "--output", str(output), "--f2-root", str(f2_root),
             "--phase", "1b", "--branch", "same-surface", "--weight", "20", "--ema-only"]
     output.mkdir(parents=True, exist_ok=True)

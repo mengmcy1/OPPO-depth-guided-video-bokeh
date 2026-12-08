@@ -274,7 +274,7 @@ def holdout_case(scene, frame, models, target, *, purpose):
         for focus,dist in foci.items():
             candidate=optics.base.hidden_cloud(net,store,dict(frame=frame,input="native",case=dict(case,focus_m=dist)),
                                                K,depth,bands[focus],placement_depth=maximum)
-            fill=observed_background(spec,x,dist,rays)
+            fill=observed_background(spec,x,dist,rays, version="v1")
             off,_,_=optics.render(visible,None,K,dist,rays,fill)
             reference,ref_rgb,ref_mass=optics.render(visible,s2,K,dist,rays,fill,trace=True)
             _,q_rgb,q_mass=optics.render(visible,candidate,K,dist,rays,fill,trace=True)

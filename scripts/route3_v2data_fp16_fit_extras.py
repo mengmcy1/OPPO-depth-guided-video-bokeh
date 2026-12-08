@@ -115,7 +115,7 @@ def verify_optics():
         evaluated={}
         for name0,pupil in (("K64",aperture_disk(64,.05/(2*1.4),device=K.device,dtype=K.dtype)),
                             ("pinhole",K.new_zeros((1,2)))):
-            fill=f2_for(unit,entry,frame,inputs,focus,pupil)
+            fill=f2_for(unit,entry,frame,inputs,focus,pupil, version="v1")
             a,b=(render(c,K,focus,pupil,fill) for c in clouds)
             if not np.array_equal(a,b):
                 raise ValueError(f"Unchanged {name}/{case['id']}/{name0} differs")
@@ -185,7 +185,7 @@ def replay_priors():
                     raise ValueError("Prior pair did not match corrected fit")
                 visible=fixed_visible_surfels({"depth1":depth[None]},inputs)
                 focus=row["methods"][method]["focus_m"]
-                rendered=render(merge_layers(visible,hidden),K,focus,offsets,f2_for(unit,None,frame,inputs,focus,offsets))
+                rendered=render(merge_layers(visible,hidden),K,focus,offsets,f2_for(unit,None,frame,inputs,focus,offsets, version="v1"))
                 score=region_sse(rendered,truth,mask)
                 if score["pixels"]!=row["methods"][method]["pixels"]:
                     raise ValueError("Prior-only support changed")

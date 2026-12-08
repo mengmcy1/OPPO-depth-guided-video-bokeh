@@ -175,7 +175,7 @@ def scene_inputs(unit):
     return views,sources,StaticWorld(unit/'labels/scene-geometry.npz',512)
 
 
-def train_scene(inv,net,network,scene,frame,specs,dest):
+def train_scene(inv,net,network,scene,frame,specs,dest,*,f2_version):
     views,sources,world=scene_inputs(inv.b[scene])
     unit=inv.b[scene]
     item=('B',scene,TRAIN_FRAMES.index(frame))
@@ -195,7 +195,7 @@ def train_scene(inv,net,network,scene,frame,specs,dest):
         focus,stop=spec['focus'],spec['fstop']
         near='focus0' in label
         offsets=aperture_disk(TRAIN_RAYS,.05/(2*stop),device=K.device,dtype=K.dtype)
-        fill=observed_background(spec,observed,focus,offsets)
+        fill=observed_background(spec,observed,focus,offsets,version=f2_version)
         layer,match,metadata,queries=hidden(focus,stop)
         tagged=tags(visible,layer,match,metadata) if layer is not None else None
         target=linear_reference(spec)
@@ -274,7 +274,7 @@ def prepare():
             if all((dest/(s['truth'].stem.removesuffix('-optics')+'.npz')).is_file() for s in specs):
                 continue
             try:
-                train_scene(inv,net,network,scene,n,specs,dest)
+                train_scene(inv,net,network,scene,n,specs,dest,f2_version="v1")
             except (OSError,KeyError,ValueError) as exc:
                 save_json(dest/'failed.json',dict(error=str(exc)))
                 print('QGATE_SKIPPED',scene,str(exc),flush=True)
@@ -580,7 +580,7 @@ def evaluate(*,smoke=False,qualify_full=False,shard=0,shards=1):
                         rgb,stats,queries,quality=results[focus]
                     else:
                         rays=aperture_disk(64,.05/(2*stop),device=K.device,dtype=K.dtype)
-                        fill=f2_for(unit,entry,frame,obs,focus,rays)
+                        fill=f2_for(unit,entry,frame,obs,focus,rays, version="v1")
                         layer,match,info,queries=hidden(focus,stop)
                         tagged=tags(vis,layer,match,info) if layer is not None else None
                         audit_key=(case['id'],focus)

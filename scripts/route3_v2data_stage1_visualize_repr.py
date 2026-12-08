@@ -139,8 +139,8 @@ def prep_case(plan, state, query, index, original):
         raise ValueError("Frozen P2 focus differs from source gallery")
     offsets=aperture_disk(CONFIG["native_eval_rays"],.05/(2*case["fstop"]),device=K.device,dtype=K.dtype)
     center=K.new_zeros((1,2))
-    fill=f2_for(unit,plan["entry"],frame,x,focus,offsets)
-    zfill=f2_for(unit,plan["entry"],frame,x,focus,center)
+    fill=f2_for(unit,plan["entry"],frame,x,focus,offsets, version="v1")
+    zfill=f2_for(unit,plan["entry"],frame,x,focus,center, version="v1")
     truth=optical_target(unit,name,case)
     pinhole=display(x["rgb"][0].permute(1,2,0).cpu().numpy())
     gt,_=oracle_hidden(peeled_truth(unit,name,frame),ref,new["depth"],K,focus,case["fstop"])
@@ -153,7 +153,7 @@ def prep_case(plan, state, query, index, original):
     ray_mask=interior&ref["valid"]&np.isin(ref["object_id"],ref["foreground"])&good.all(0)
     replays=K.new_tensor(k["aperture_xy"])
     nominal=float(case["focus_m"])
-    kfill=f2_for(unit,plan["entry"],frame,x,nominal,replays)
+    kfill=f2_for(unit,plan["entry"],frame,x,nominal,replays, version="v1")
     return dict(K=K,focus=focus,offsets=offsets,fill=fill,center=center,zfill=zfill,truth=truth,pinhole=pinhole,
                 hidden=hidden,ray_mask=ray_mask,replays=replays,nominal=nominal,kfill=kfill,mask=masks[index],
                 is_near=index==0)

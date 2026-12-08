@@ -64,6 +64,7 @@ def run_batches(inventory, plan, *, validate_support=True):
             terms,counts,weights = stage_objective(
                 net,inventory,item,stage,generator,spec=spec,
                 audit_k16=not validate_support, audit_transmission=spec is not None,
+                f2_version="v1",
             )
             parameters = tuple(value for value in net.parameters() if value.requires_grad)
             losses = statistics(terms,counts,weights,parameters,1.)

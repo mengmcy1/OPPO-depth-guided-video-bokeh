@@ -130,13 +130,13 @@ def checkpoint_path(output, step):
 
 
 def store_checkpoint(path, net, ema, opt, step, phase, branch, inventory, counts, batches, seconds,
-                     reference_usage):
+                     reference_usage, *, f2_version):
     if path.exists():
         raise FileExistsError(path)
     path.parent.mkdir(parents=True,exist_ok=True)
     pending = path.with_name(f".{path.name}.{os.getpid()}.part")
     torch.save(dict(
-        phase=phase, branch=branch, step=step, inventory=inventory, counts=dict(counts),
+        phase=phase, branch=branch, step=step, inventory=inventory, counts=dict(counts), f2_version=f2_version,
         batches=batches, measured_seconds=seconds,reference_usage=reference_usage,
         model={key:value.detach().cpu() for key,value in net.state_dict().items() if not key.startswith("encoder.")},
         ema={key:value.detach().cpu() for key,value in ema.items()},
@@ -145,8 +145,10 @@ def store_checkpoint(path, net, ema, opt, step, phase, branch, inventory, counts
     pending.rename(path)
 
 
-def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, extra_objective=None,
+def train(args, *, f2_version, inventory=None, phase_steps=TOTAL, network_factory=model, extra_objective=None,
           learning_rate=None):
+    from route3_v2data_f2_versions import require_version
+    require_version(f2_version)
     base = args.run.resolve()
     base.mkdir(parents=True,exist_ok=True)
     args.output.mkdir(parents=True,exist_ok=True)
@@ -188,6 +190,8 @@ def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, ext
         for name in ema:
             ema[name].copy_(saved["ema"][name])
         if saved["phase"]==args.phase:
+            if args.phase=="1b" and saved.get("f2_version","v1")!=f2_version:
+                raise ValueError("Use a separate run for a different F2 recipe")
             step_start=saved["step"]+1
             prior_seconds=saved["measured_seconds"]
             counts.update(saved["counts"])
@@ -225,7 +229,7 @@ def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, ext
             batch = inventory.load(item, "cuda")
             prediction = net(batch[0], protect_residual=True, render_heads=args.phase=="1a")
             prepared = (batch, prediction)
-        terms,support,loss_weights=stage_objective(net,inventory,item,args.phase,generator,spec=spec,prepared=prepared)
+        terms,support,loss_weights=stage_objective(net,inventory,item,args.phase,generator,spec=spec,prepared=prepared, f2_version=f2_version)
         total=sum(loss_weights[name]*value for name,value in terms.items() if name!="same_surface")
         extra_log = {}
         if extra_objective is not None:
@@ -276,11 +280,12 @@ def train(args, *, inventory=None, phase_steps=TOTAL, network_factory=model, ext
                     B_batches_L_bokeh_fraction=usage["B_batches_with_L_bokeh"]/usage["B_batches"],
                 ))
             store_checkpoint(checkpoint_path(args.output,step),net,ema,opt,step,args.phase,args.branch,
-                             frozen,counts,receipts,elapsed,reference_usage)
+                             frozen,counts,receipts,elapsed,reference_usage,f2_version=f2_version)
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--f2-version",choices=("v1","v2"),required=True)
     parser.add_argument("--run",type=Path,default=OUTPUT)
     parser.add_argument("--output",type=Path,required=True)
     parser.add_argument("--phase",choices=tuple(MIX),required=True)
@@ -292,4 +297,4 @@ if __name__=="__main__":
     args=parser.parse_args()
     if not 1<=args.steps<=TOTAL:
         parser.error(f"steps must be between 1 and {TOTAL}")
-    train(args)
+    train(args,f2_version=args.f2_version)

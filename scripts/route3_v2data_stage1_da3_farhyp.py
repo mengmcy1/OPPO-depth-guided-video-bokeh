@@ -203,7 +203,7 @@ def qualify(output, arm, memory_gib):
     batch=inv.load(item,"cuda")
     t0=monotonic()
     out=net(batch[0],protect_residual=True,render_heads=False)
-    terms,support,weights = stage_objective(net,inv,item,"1b",gen,spec=spec,prepared=(batch,out))
+    terms,support,weights = stage_objective(net,inv,item,"1b",gen,spec=spec,prepared=(batch,out), f2_version="v1")
     chosen = read(output/"run-config.json")["same_surface_weight"]
     loss=sum((chosen if k=="same_surface" else weights[k])*v for k,v in terms.items())
     extra = {}
@@ -256,7 +256,7 @@ def run_training(output, arm, memory, threads):
                 continue
             args = SimpleNamespace(run=common,output=local/phase,phase=phase,branch="same-surface",
                                    steps=steps,start=start,memory_gib=memory,threads=threads)
-            train(args,inventory=inventory,phase_steps=steps,network_factory=far_model if arm=="B" else model,
+            train(args,f2_version="v1",inventory=inventory,phase_steps=steps,network_factory=far_model if arm=="B" else model,
                   extra_objective=extra_objective if arm=="B" else None)
 
 

@@ -98,7 +98,7 @@ def wait_for_1b(run,runner,production_record):
 
 
 def milestone_command(run, dest, phase, branch, path, weight):
-    return ["taskset","-c","23,24,25,26",sys.executable,"-u",str(EVALUATOR),
+    return ["taskset","-c","23,24,25,26",sys.executable,"-u",str(EVALUATOR), "--f2-version", "v1",
             "--phase",phase,"--branch",branch,"--weight",str(weight if branch=="same-surface" else 0.),
             "--checkpoint",str(path),"--output",str(dest),"--f2-root",str(run/"development-F2")]
 

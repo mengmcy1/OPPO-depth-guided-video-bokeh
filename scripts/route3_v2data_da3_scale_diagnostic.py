@@ -212,7 +212,7 @@ def render(output):
                         focus = p2_focus(aligned,subject)
                         if not np.isclose(prior,row["unscaled"]["focus_m"],rtol=2e-6):
                             raise ValueError(f"Reconstructed unaligned focus differs in {scene}/{cid}")
-                        fill = f2_for(unit,None,frame,inputs,focus,offsets)
+                        fill = f2_for(unit,None,frame,inputs,focus,offsets, version="v1")
                         prediction = aperture_image(cloud,K,focus,offsets,fill)
                         score = region_sse(prediction,support[f"{cid}/truth"],support[f"{cid}/support"])
                         if score["pixels"] != row["unscaled"]["pixels"]:

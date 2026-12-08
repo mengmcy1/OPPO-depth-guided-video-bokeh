@@ -318,7 +318,7 @@ def evaluate(mode, only=()):
                 z=changed['depth1'][0]
                 focus=evaluator.p2_focus(z.cpu().numpy(),subject)
                 offsets=aperture_disk(64,.05/(2*1.4),device=K.device,dtype=K.dtype)
-                fill=f2_for(unit,entry,frame,observed,focus,offsets)
+                fill=f2_for(unit,entry,frame,observed,focus,offsets, version="v1")
                 display=evaluator.render(fixed_visible_surfels(changed,observed),None,K,focus,offsets,fill)[0]
                 rows.append(dict(arm='A1',focus='P',focus_m=focus,gt_focus=gt_focus,stop=1.4,
                     region=region,focus_index=metadata['focus_index'],case=metadata['id'],

@@ -234,7 +234,7 @@ def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_pa
         z, al = raw_z.cpu().numpy(),alpha.cpu().numpy()
         visible = ref["valid"] & np.isfinite(z) & (z>0) & (al>=.1) & (ref["gt"]>0)
         scale = float(np.median(ref["gt"][visible].astype(np.float32))/np.median(z[visible])) if visible.any() else None
-        fill0 = f2_for(unit, entry, frame, render_input, 1., center)[0]
+        fill0 = f2_for(unit, entry, frame, render_input, 1., center, version="v1")[0]
     failure = []
     try:
         optimized,audit = anchored(cloud,K,fill0,K.new_tensor(target),dest/"anchored-colors.pt")
@@ -296,7 +296,7 @@ def frame_evaluation(output, job, method, cloud, timing, lpips, *, supplement_pa
                         try:
                             torch.cuda.synchronize()
                             start=time.monotonic()
-                            fill=f2_for(unit,entry,frame,render_input,focus,offsets)
+                            fill=f2_for(unit,entry,frame,render_input,focus,offsets, version="v1")
                             prediction=aperture_image(current,K,focus,offsets,fill)
                             torch.cuda.synchronize()
                             elapsed=time.monotonic()-start
@@ -414,11 +414,11 @@ def our_panels(output):
             query=optics.base.hidden_cloud(network,store,dict(frame=frame,input="native",case=dict(case,focus_m=focus)),
                                             K,depth,band,placement_depth=limit)
             if side not in pictures:
-                fill=f2_for(unit,entry,frame,x,focus,offsets)
+                fill=f2_for(unit,entry,frame,x,focus,offsets, version="v1")
                 pictures[side]=optics.render(cloud,query,K,focus,offsets,fill)[0].astype(np.float16)
             if "zero_combined" not in pictures:
                 center=K.new_zeros((1,2))
-                background=f2_for(unit,entry,frame,x,focus,center)
+                background=f2_for(unit,entry,frame,x,focus,center, version="v1")
                 from src.layered_aperture import merge_layers
                 combined=raster(merge_layers(cloud,query),K,focus,center,NATIVE,NATIVE,background)[0]
                 visible=raster(cloud,K,focus,center,NATIVE,NATIVE)[0]

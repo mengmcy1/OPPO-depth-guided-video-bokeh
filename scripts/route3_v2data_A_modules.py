@@ -384,7 +384,7 @@ def score_edges(name,frame,field):
 
 def zero_scores(cloud,K,focus,unit,entry,frame,x,pinhole):
     center=K.new_zeros((1,2))
-    fill=f2_for(unit,entry,frame,x,focus,center)
+    fill=f2_for(unit,entry,frame,x,focus,center, version="v1")
     visible=display(raster(cloud,K,focus,center,512,512)[0].cpu().numpy())
     combined=display(raster(cloud,K,focus,center,512,512,fill)[0].cpu().numpy())
     domain=np.ones((512,512),bool)
@@ -461,7 +461,7 @@ def optics(kind):
                 focus_a=za if mode=='P' else gt
                 focus_new=zp if mode=='P' else gt
                 for arm,cloud,focus in (('A',cloud_a,focus_a),(kind,cloud_new,focus_new)):
-                    fill=f2_for(unit,entry,frame,x,focus,offsets)
+                    fill=f2_for(unit,entry,frame,x,focus,offsets, version="v1")
                     image=render(cloud,None,K,focus,offsets,fill)[0]
                     scores[arm]={k:region_sse(image,truth,v) for k,v in optics_masks.items()}
                     scores[arm]['zero']=zero_scores(cloud,K,focus,unit,entry,frame,x,pinhole)

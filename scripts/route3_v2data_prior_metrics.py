@@ -161,7 +161,7 @@ def evaluate_job(net, arm, job, root, data, *, prediction=None, panel=None, focu
             try:
                 if focus is None:
                     raise ValueError("No positive predicted depth on the shared P2 subject")
-                background = f2_for(unit,entry,frame,optics,focus,rays)
+                background = f2_for(unit,entry,frame,optics,focus,rays, version="v1")
                 rendered = aperture_image(cloud,K[0],focus,rays,background)
                 metric = region_sse(rendered,truth,support)
                 rows.append(dict(**fields,**metric,focus_m=focus,gt_focus_m=gt_focus,

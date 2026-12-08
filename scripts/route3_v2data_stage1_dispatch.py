@@ -74,7 +74,7 @@ class Runner:
             path.mkdir(parents=True,exist_ok=True)
             limit=9.0 if parallel else 16.0
             cores=self.affinity[BRANCHES.index(branch)]
-            args=["taskset","-c",",".join(map(str,cores)),sys.executable,"-u",str(WORKER),
+            args=["taskset","-c",",".join(map(str,cores)),sys.executable,"-u",str(WORKER),"--f2-version","v1",
                   "--run",str(self.run),"--output",str(path),"--phase",phase,"--branch",branch,
                   "--steps",str(steps),"--memory-gib",str(limit),"--threads",str(len(cores))]
             if sources.get(branch):

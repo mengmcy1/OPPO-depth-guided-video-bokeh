@@ -116,7 +116,7 @@ def replay(output, source):
                 if computed is None or abs(focus-computed)>1e-6:
                     raise ValueError("Actual P2 focus differs from the calibrated baseline")
                 offset=K.new_zeros((1,2))
-                f2=f2_for(plan["unit"],plan["entry"],plan["frame"],x,focus,offset)
+                f2=f2_for(plan["unit"],plan["entry"],plan["frame"],x,focus,offset, version="v1")
                 hidden=model.second(split5.item_for(plan),g["depth1"][0].cpu().numpy(),focus,case["fstop"])
                 zero=raster(merge_layers(frames["C6"],hidden),K,focus,offset,512,512,f2)[0].cpu().numpy()
                 display_error=display(zero).astype(np.float64)-pinhole.astype(np.float64)

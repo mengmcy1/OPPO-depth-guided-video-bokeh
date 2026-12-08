@@ -169,8 +169,8 @@ def run(output,smoke):
                     store = FrameQueries(views,pack_frame(views,frame,center_np,[gt_band],memory))
                     query_row = dict(input="c7",frame=frame,case=dict(case,focus_m=focus))
                     hidden = hidden_cloud(model.query.network,store,query_row,K,base,gt_band)
-                bg = f2_for(unit,entry,frame,x,focus,offsets)
-                bg0 = f2_for(unit,entry,frame,x,focus,center)
+                bg = f2_for(unit,entry,frame,x,focus,offsets, version="v1")
+                bg0 = f2_for(unit,entry,frame,x,focus,center, version="v1")
                 photos = []
                 for method,appearance in surfaces:
                     h = hidden

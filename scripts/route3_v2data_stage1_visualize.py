@@ -196,7 +196,7 @@ def render_case(plan, state, queries, index, old_blank):
         raise ValueError("评分掩码为空")
     offsets = aperture_disk(CONFIG["native_eval_rays"], .05/(2*case["fstop"]), device=K.device, dtype=K.dtype)
     gt = optical_target(unit, name, case)
-    fill = f2_for(unit, plan["entry"], frame, x, new_focus, offsets)
+    fill = f2_for(unit, plan["entry"], frame, x, new_focus, offsets, version="v1")
     focuses = {"GT": float(case["focus_m"]), "input": None}
     images = {"input": x["rgb"][0].permute(1, 2, 0)}
     if old is not None:
@@ -204,7 +204,7 @@ def render_case(plan, state, queries, index, old_blank):
         if focus is None:
             raise ValueError("S1 的 P2 无有效主体")
         hidden = query_layer(queries["old"], old, K, frame, case, index)
-        old_fill = f2_for(unit, plan["entry"], frame, x, focus, offsets)
+        old_fill = f2_for(unit, plan["entry"], frame, x, focus, offsets, version="v1")
         images["S1"] = render_offsets(merge_layers(old["visible"], hidden), K, focus, offsets, old_fill)
         focuses["S1"] = focus
     else:

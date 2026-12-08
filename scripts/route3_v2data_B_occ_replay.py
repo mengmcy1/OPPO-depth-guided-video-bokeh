@@ -82,7 +82,7 @@ def step(net, item, cached, seed, mode, *, spec=None):
     params = tuple(x for x in net.parameters() if x.requires_grad)
     with patch('route3_v2data_dryrun.ray_fields', cached.get_rays), patch('route3_v2data_dryrun.occupancy', cached.sample):
         start = time.monotonic()
-        terms, counts, weights = stage_objective(net,cached,item,'1b',gen,spec=spec,b_occ_mode=mode)
+        terms, counts, weights = stage_objective(net,cached,item,'1b',gen,spec=spec,b_occ_mode=mode, f2_version="v1")
         loss = sum(weights.get(k,1.)*v for k,v in terms.items())
         torch.cuda.synchronize()
         forward = time.monotonic()-start

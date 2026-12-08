@@ -318,7 +318,7 @@ def run():
         mask=masks["recoverable"]
         truth=ref.optical_target(unit,name,case)
         offsets=ref.aperture_disk(64,.05/(2*case["fstop"]),device=K.device,dtype=K.dtype)
-        fill=ref.f2_for(unit,entry,frame,x,focus,offsets)
+        fill=ref.f2_for(unit,entry,frame,x,focus,offsets, version="v1")
         color=x["rgb"][0].permute(1,2,0)
         visible,_=make_visible(color,depth,K,None)
         details, hidden, alternative, proxy=hidden_measurements(unit,name,case,native,depth,mask,K)

@@ -214,7 +214,7 @@ def run(only=()):
                                       K,depth,bands[case['id']],indices=used,placement_depth=depth,audit=audit)
         matched,xyz,colors=corresponding(hidden,audit,store.features,sources,views,frame,ref,peel,K)
         rays=aperture_disk(64,.05/(2*1.4),device=K.device,dtype=K.dtype)
-        fill=f2_for(unit,None,frame,x,focus,rays)
+        fill=f2_for(unit,None,frame,x,focus,rays, version="v1")
         truth,masks=cached_case(scene,frame,case['id'])
         mask=masks['far_recoverable']
         stats,images,leak=trace_arms(visible,hidden,peeled,matched,xyz,colors,world,frame,K,focus,rays,fill,truth,mask)

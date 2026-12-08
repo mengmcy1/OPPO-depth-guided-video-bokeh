@@ -238,7 +238,7 @@ def corrections():
             for mode,focus in [('P',focusP),('G',gt)]:
                 before=prior[case['id'],mode]
                 if focus!=before['new_focus']:raise ValueError('P/G focus mismatch')
-                fill=f2_for(unit,entry,frame,x,focus,offsets)
+                fill=f2_for(unit,entry,frame,x,focus,offsets, version="v1")
                 r={a:render(layer,None,K,focus,offsets,fill)[0] for a,layer in layers.items()}
                 scores={a:{m:region_sse(image,truth,s) for m,s in masks.items()} for a,image in r.items()}
                 scores['A']={m:before['scores']['A'][m] for m in masks}
@@ -329,7 +329,7 @@ def films(only=None):
             images={}
             for focus, keys in [(v,[a for a,f in foci.items() if f==v]) for v in dict.fromkeys(foci.values())]:
                 if frame==30: storage=STAGE1/'development-F2'
-                fill=observed_background(dict(tiers='B',unit=unit,frame=frame,f2_root=storage),x,focus,offsets)
+                fill=observed_background(dict(tiers='B',unit=unit,frame=frame,f2_root=storage),x,focus,offsets, version="v1")
                 for key in keys:
                     if key.startswith('BokehMe'):
                         images[key]=bokeh(bm,display(inputs[0]['rgb']),old,K,focus,1.4)

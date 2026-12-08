@@ -175,9 +175,9 @@ def render():
                 visible=pixel_layer(color,z,K,torch.eye(4,device=K.device,dtype=K.dtype))
                 hidden,counts[key]=place_hidden(unit,name,FRAME,case,ref,z,z,K,return_stats=True)
                 if training:
-                    fill=observed_background(dict(tiers="B",unit=unit,frame=FRAME),inputs,focus[key],rays)
+                    fill=observed_background(dict(tiers="B",unit=unit,frame=FRAME),inputs,focus[key],rays, version="v1")
                 else:
-                    fill=f2_for(unit,None,FRAME,inputs,focus[key],rays)
+                    fill=f2_for(unit,None,FRAME,inputs,focus[key],rays, version="v1")
                 rendered=gallery.display(light(visible,hidden,K,focus[key],rays,fill).cpu().numpy())
                 renders[key]=rendered
                 scores[key]={k:region_sse(rendered,truth,m) for k,m in support.items()}

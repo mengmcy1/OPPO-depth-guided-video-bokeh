@@ -368,8 +368,8 @@ def frame_results(net,cohort,name,frame,unit,entry,cases,root,arms,*,
                 continue
             focus = focuses[which]
             rays = aperture_disk(64,.05/(2*case["fstop"]),device=K.device,dtype=K.dtype)
-            fill = f2_for(unit,entry,frame,x,focus,rays)
-            zfill = f2_for(unit,entry,frame,x,focus,center)
+            fill = f2_for(unit,entry,frame,x,focus,rays, version="v1")
+            zfill = f2_for(unit,entry,frame,x,focus,center, version="v1")
             hidden = place_hidden(unit,name,frame,case,ref,depth,maximum,K)
             on = display(light(visible,hidden,K,focus,rays,fill))
             if case["focus_index"]==0:
@@ -383,7 +383,7 @@ def frame_results(net,cohort,name,frame,unit,entry,cases,root,arms,*,
                 support = interior&ref["valid"]&np.isin(ref["object_id"],ref["foreground"])&good.all(0)
                 nominal = float(case["focus_m"])
                 replays = K.new_tensor(rays_label["aperture_xy"])
-                kfill = f2_for(unit,entry,frame,x,nominal,replays)
+                kfill = f2_for(unit,entry,frame,x,nominal,replays, version="v1")
                 diagnostics,heat = ray_diagnostics(visible,hidden,K,nominal,replays,kfill,support,gt)
             else:
                 off_score,diagnostics,heat = None,None,None

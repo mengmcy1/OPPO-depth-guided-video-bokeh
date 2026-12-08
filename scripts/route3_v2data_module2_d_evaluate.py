@@ -211,7 +211,7 @@ def diagnose_dev005(net, predict, cases, unit, entry, frame, official):
         return output
     focus = record["methods"]["V0_pred"]["focus_m"]
     rays = old.aperture_disk(64, .05/(2*case["fstop"]), device=K.device, dtype=K.dtype)
-    fill = old.f2_for(unit, entry, frame, x, focus, rays)
+    fill = old.f2_for(unit, entry, frame, x, focus, rays, version="v1")
     labels = dict(b=ovg.load(old.CACHE/name/f"f{frame:03d}.npz")["status"], **predict(x,pred))
     del pred
     crop = gap_crop(gap)

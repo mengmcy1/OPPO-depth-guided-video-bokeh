@@ -319,7 +319,7 @@ def smoke(net, inventory, tensors, groups, pool, placer, run):
     crop,thin = choose_crop(spec,np.random.default_rng([SEED,2]),True) if groups is not None else (None,0)
     torch.cuda.reset_peak_memory_stats()
     begin = time.monotonic()
-    losses, supports, _ = stage_objective(net,inventory,item,"3a",rng,spec=spec,stage3_place=placer,stage3_crop=crop)
+    losses, supports, _ = stage_objective(net,inventory,item,"3a",rng,spec=spec,stage3_place=placer,stage3_crop=crop, f2_version="v1")
     grads = torch.autograd.grad(losses["bokeh"],tensors,allow_unused=True)
     group = group_norms(grads,groups)
     result = dict(at=now(),scene=item[1],case=spec["truth"].stem,gate_pixels=active,
@@ -469,7 +469,7 @@ def train(run):
                 pixel_rng=torch.Generator(device="cuda").manual_seed(int(rng.integers(2**32)))
                 opt.zero_grad(set_to_none=True)
                 terms,support,_=stage_objective(net,inventory,item,"3a",pixel_rng,spec=spec,
-                                                stage3_place=placer,stage3_crop=crop)
+                                                stage3_place=placer,stage3_crop=crop, f2_version="v1")
                 total=sum(cfg["loss_weights"][k]*v for k,v in terms.items())
                 if not torch.isfinite(total):
                     raise FloatingPointError(f"Nonfinite 3a loss at step {step}, {tier}")

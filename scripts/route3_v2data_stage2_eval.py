@@ -70,10 +70,14 @@ def optical_target(unit, name, case):
     return display(exr(geometry_root(name)/"dof"/(case["id"]+".exr")))
 
 
-def f2_for(unit, entry, frame, inputs, focus, offsets):
+def f2_for(unit, entry, frame, inputs, focus, offsets, *, version):
+    from route3_v2data_f2_versions import require_version
+    require_version(version)
     if unit:
-        spec=dict(tiers="B",unit=unit,frame=frame,f2_root=training.STAGE1/"development-F2")
-        return observed_background(spec,inputs,focus,offsets)
+        spec=dict(tiers="B",unit=unit,frame=frame)
+        if version=="v1":spec["f2_root"]=training.STAGE1/"development-F2"
+        return observed_background(spec,inputs,focus,offsets,version=version)
+    if version=="v2":raise ValueError("Legacy F2 has no v2 audit")
     return background_samples(dict(tiers="B",entry=entry),inputs["K"][0],focus,offsets,(512,512))
 
 
@@ -130,7 +134,7 @@ def leakage(model,item,case,unit,entry,x,g,vis,front,split_mask,background_depth
     hidden=push_behind_split_background(hidden,split_mask,background_depth,K)
     base=merge_layers(vis,front)
     full=merge_layers(base,hidden)
-    fill=f2_for(unit,entry,frame,x,focus,rays)
+    fill=f2_for(unit,entry,frame,x,focus,rays, version="v1")
     mask=training.tensor(region)
     before,after,wqs,tvals,first,last=[],[],[],[],[],[]
     for i,offset in enumerate(rays):
@@ -205,7 +209,7 @@ def audit_zero_split(run):
         if focus is None:
             raise ValueError(f"Missing near-focus subject for {name} f{frame:03d}")
         center=K.new_zeros((1,2))
-        fill=f2_for(unit,entry,frame,x,focus,center)
+        fill=f2_for(unit,entry,frame,x,focus,center, version="v1")
         vis=training.visible(ap,x,b,"2a")
         front=training.background(ap,x,b,first)
         fixed=training.fixed_visible_surfels(g,x)
@@ -316,8 +320,8 @@ def evaluate_frames(model, phase, raw, out, *, endpoint=False, only_leaks=False,
             else:
                 regions["far_recoverable"]=spec_masks["recoverable"]
             offsets=aperture_disk(64,.05/(2*case["fstop"]),device=K.device,dtype=K.dtype)
-            fill=f2_for(unit,entry,frame,x,focus,offsets)
-            zfill=f2_for(unit,entry,frame,x,focus,center)
+            fill=f2_for(unit,entry,frame,x,focus,offsets, version="v1")
+            zfill=f2_for(unit,entry,frame,x,focus,center, version="v1")
             hidden=model.second(item,depth.cpu().numpy(),focus,case["fstop"])
             gt, gt_audit=oracle_hidden(peeled,ref,depth,K,focus,case["fstop"])
             for mode,(vis,front,split_mask,background_depth) in layers.items():

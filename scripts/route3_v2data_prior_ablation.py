@@ -182,7 +182,7 @@ def train(root, arm, memory, threads):
                 continue
             args = SimpleNamespace(run=common, output=local/phase, phase=phase, branch="same-surface",
                                    steps=PHASE_STEPS, start=start, memory_gib=memory, threads=threads)
-            stage1.train(args, inventory=inventory, phase_steps=PHASE_STEPS)
+            stage1.train(args, f2_version="v1", inventory=inventory, phase_steps=PHASE_STEPS)
 
 
 def freeze(root, budget_hours):

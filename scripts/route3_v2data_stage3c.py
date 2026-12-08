@@ -79,7 +79,7 @@ def setup(run):
 def auxiliary(geometry,inventory,item,spec,state,placer,rng,weights):
     pixel_rng=torch.Generator(device="cuda").manual_seed(int(rng.integers(2**32)))
     terms,counts,_=stage_objective(geometry,inventory,item,"3a",pixel_rng,spec=spec,
-                                    stage3_place=placer,prepared=state,auxiliary_only=True)
+                                    stage3_place=placer,prepared=state,auxiliary_only=True, f2_version="v1")
     return sum(weights[k]*v for k,v in terms.items()),terms,counts
 
 

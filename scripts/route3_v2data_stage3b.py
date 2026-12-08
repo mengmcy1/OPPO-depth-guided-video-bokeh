@@ -188,7 +188,7 @@ class BOptical:
         hidden = hidden_cloud(network,store,row,K,frozen_depth,band,indices,placement_depth=depth.detach())
         visible = fixed_visible_surfels({"depth1":depth[None]},x)
         offsets = aperture_disk(RENDER_RAYS,.05/(2*fstop),device=K.device,dtype=K.dtype)
-        fill = observed_background(spec,x,focus,offsets,crop=crop)
+        fill = observed_background(spec,x,focus,offsets,crop=crop, version="v1")
         top,left,h,w = crop
         kc = crop_camera(K,crop)
         target = K.new_tensor(linear_reference(spec)[top:top+h,left:left+w])
