@@ -15386,7 +15386,41 @@
         }
       }
     },
-    "temporal_definition": "display RGB, channel-mean absolute error change at GT same-surface correspondences; exact archived source indices, target indices and bilinear/fallback weights. Region defined at source frame t; coverage = matched finite source pixels / source region pixels. No rod-edge score without designated rod GT."
+    "temporal_definition": "display RGB, channel-mean absolute error change at GT same-surface correspondences; exact archived source indices, target indices and bilinear/fallback weights. Region defined at source frame t; coverage = matched finite source pixels / source region pixels. No rod-edge score without designated rod GT.",
+    "plot_inspection": {
+      "dev010": {
+        "panels": [
+          "panels/dev010-tracking-f029.png",
+          "panels/dev010-tracking-f030.png"
+        ],
+        "observation": "f029 的 a/b 前景包装文字过清楚，f030 b 突然明显变虚；d 在两帧的文字和上下轮廓误差较稳定。c 在 f030 仍保留偏清的文字，显示三帧中位滤波的延迟。远焦 b→d 为 34.391→47.580 dB，时序远焦 p95 0.03762→0.00435。该场优先查跟焦。"
+      },
+      "dev005": {
+        "panels": [
+          "panels/dev005-tracking-f025.png",
+          "panels/dev005-tracking-f030.png",
+          "panels/dev005-tracking-f035.png",
+          "panels/dev005-fixed-f030.png"
+        ],
+        "observation": "b 相对 a 减弱一些局部纵条误差，d 略缓和亮杆，但 f025、030、035 中杆宽、亮度及误差条纹仍变化。正确焦点下 SHARP 和同 A 深度的 BokehMe 的远焦时序 p95 均更低。此处不能只靠跟焦；应继续检查可见层深度、细分与 F2。"
+      },
+      "dev004": {
+        "panels": [
+          "panels/dev004-fixed-f025.png",
+          "panels/dev004-fixed-f030.png",
+          "panels/dev004-fixed-f035.png"
+        ],
+        "observation": "固定真实焦点的 e 在 f030 仍有明显窄亮杆，而 f025、035 的同类杆更宽，误差带随帧变化；SHARP 在这些杆边更均匀，同 A 深度 BokehMe 亦有窄亮线但误差较小。d/e 的远焦 p95 均约 0.0633，说明正确焦点后仍存在整条成像流程的残差，不是纯跟焦问题。"
+      }
+    },
+    "conclusion": {
+      "scope": "仅三个按不稳定程度预选的难例；不向完整开发集或真实视频泛化。",
+      "b_vs_a": "合并远焦 +0.860 dB，远焦时序 p95 0.07157→0.06672，杆边 0.06226→0.05813。dev004 基本持平略负。",
+      "c_vs_b": "全图时序 p95 0.03062→0.02584，但全图 PSNR -0.887 dB，远焦 p95 略增；dev010 远焦 -1.879 dB。诊断参考，不采用。",
+      "d_vs_b": "远焦 +1.237 dB，全图 +3.329 dB；dev010 远焦 +13.189 dB，主要跟焦。dev004/005 正确焦点后仍有明显杆边误差。",
+      "d_e": "两条真实轨迹的最大 CoC 半径差 ≤0.002421 px；d/e 光学与时序几乎相同。正确焦点下的剩余误差属于可见几何、表面细分、F2、渲染整条流程，不能只归因几何。",
+      "references": "同 A 深度的 BokehMe 和完整 SHARP 在正确焦点的三场合并远焦均超过 d；两者的同场时序残差更低。SHARP 是不同 3DGS 表示及几何，且本轮用相同 F2；BokehMe 用自己的渲染与背景处理。"
+    }
   },
   "corrections": {
     "tables": {
