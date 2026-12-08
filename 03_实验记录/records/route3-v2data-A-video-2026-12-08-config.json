@@ -1,0 +1,189 @@
+{
+  "problem": "Separate focus jitter from visible-layer/F2 pipeline temporal residual in three preselected hard cases, and isolate false tears/false links.",
+  "comparison": "a A/P; b A+tear/P; c b with causal 3-frame inverse focus median; d A+tear/GT tracking; e A+tear/fixed; complete SHARP and A-depth BokehMe d/e. Compare only within each target trajectory. Temporal error in display RGB with old GT correspondences and identical interpolation weights.",
+  "adoption": "Mainline A+18k tear+F2+K64. E-H2 closed; no window rebuild. Causal filtering diagnostic only. No training.",
+  "dev010": "Near subject invalid; retain far data. Cross walls/floor by raw DA3 validity.",
+  "model": {
+    "geometry_sha256": "659f926a53955a2937fe34f287d981ded6f2f248059c0d147d7b077111c7326d",
+    "tear_step": 18000,
+    "tear_input_channels": 75,
+    "hidden": "F2",
+    "subviews": 64
+  },
+  "scenes": {
+    "development-005-35442efa18790d0a": {
+      "seed": 20261120,
+      "samples": 1024,
+      "fps": 24,
+      "trajectory": {
+        "25": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.501395225524902
+        },
+        "26": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.504074096679688
+        },
+        "27": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.506451606750488
+        },
+        "28": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.509453773498535
+        },
+        "29": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.512763023376465
+        },
+        "30": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.516088485717773
+        },
+        "31": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.516705513000488
+        },
+        "32": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.514467239379883
+        },
+        "33": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.512317657470703
+        },
+        "34": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.510744094848633
+        },
+        "35": {
+          "fixed": 9.516088485717773,
+          "tracking": 9.508987426757812
+        }
+      },
+      "max_coc_radius_difference_px": 0.002063582018726088
+    },
+    "development-010-41701db7e3333e89": {
+      "seed": 20261120,
+      "samples": 1024,
+      "fps": 24,
+      "trajectory": {
+        "25": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.311689615249634
+        },
+        "26": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.3119499683380127
+        },
+        "27": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.3125035762786865
+        },
+        "28": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.312849998474121
+        },
+        "29": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.31326961517334
+        },
+        "30": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.313781499862671
+        },
+        "31": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.31390380859375
+        },
+        "32": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.313732147216797
+        },
+        "33": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.313725471496582
+        },
+        "34": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.313721179962158
+        },
+        "35": {
+          "fixed": 3.313781499862671,
+          "tracking": 3.313767433166504
+        }
+      },
+      "max_coc_radius_difference_px": 0.002420547732272717
+    },
+    "development-004-403a5734469f072d": {
+      "seed": 20261120,
+      "samples": 1024,
+      "fps": 24,
+      "trajectory": {
+        "25": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3305063247680664
+        },
+        "26": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3306634426116943
+        },
+        "27": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.330789804458618
+        },
+        "28": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3309502601623535
+        },
+        "29": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.331104040145874
+        },
+        "30": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.331267833709717
+        },
+        "31": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3313422203063965
+        },
+        "32": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3313281536102295
+        },
+        "33": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3313207626342773
+        },
+        "34": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.3313262462615967
+        },
+        "35": {
+          "fixed": 3.331267833709717,
+          "tracking": 3.331331968307495
+        }
+      },
+      "max_coc_radius_difference_px": 0.0008715746979836241
+    }
+  },
+  "frames": [
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35
+  ],
+  "aperture": 1.4,
+  "logical_refs": 66,
+  "physical_refs": 63,
+  "storage_limit_bytes": 100000000000,
+  "reference_cache": "separate exact focus metadata; f030 hardlink only after identical focus/seed/stop/samples check"
+}
