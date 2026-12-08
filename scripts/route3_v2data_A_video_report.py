@@ -60,7 +60,13 @@ def temporal():
     overall={arm:dict(optical={r:pool(pooled[arm,r]) for r in ('full','far')},
                      temporal={r:quantiles(np.concatenate(total_arrays[arm,r]),total_n[arm,r]) for r in ('full','far','rod_edge')})
              for arm in ARMS}
-    return dict(scenes=by_scene,overall=overall,
+    def compare(rows):
+        result={}
+        for name,new,old in [('tear_b_minus_a','b','a'),('smooth_c_minus_b','c','b'),('true_focus_d_minus_b','d','b')]:
+            result[name]=dict(psnr_delta={r:rows[new]['optical'][r]['psnr']-rows[old]['optical'][r]['psnr'] for r in ('far','full')},
+                temporal_p95_delta={r:None if rows[new]['temporal'][r]['p95'] is None else rows[new]['temporal'][r]['p95']-rows[old]['temporal'][r]['p95'] for r in ('full','far','rod_edge')})
+        return result
+    return dict(scenes=by_scene,overall=overall,paired_effects={'overall':compare(overall),**{n:compare(v['arms']) for n,v in by_scene.items()}},
         temporal_definition='display RGB, channel-mean absolute error change at GT same-surface correspondences; exact archived source indices, target indices and bilinear/fallback weights. Region defined at source frame t; coverage = matched finite source pixels / source region pixels. No rod-edge score without designated rod GT.')
 
 
@@ -227,9 +233,25 @@ def summarize():
                 x=r['temporal'][k]
                 return '不可评价' if x['p50'] is None else f'{x["p50"]:.5f}/{x["p95"]:.5f} ({x["pixels"]:,}; {x["coverage"]:.1%})'
             lines.append(f'| {a} | {r["optical"]["far"]["psnr"]:.3f} | {r["optical"]["full"]["psnr"]:.3f} | {cell("full")} | {cell("far")} | {cell("rod_edge")} |')
-    lines+=['','## 撕裂参照与分项替换','A 与 18k 及三个替换臂按共同像素比较。括号内为相对 18k 的逐场景配对中位数（dB）。']
+    lines+=['','## 逐帧 PSNR 与对焦','每格为远焦可恢复区 / 全图 PSNR (dB)。固定轨迹的 e、SHARP-e、BokehMe-e 与固定真值比较，其余与跟焦真值比较。']
+    for name, block in t['scenes'].items():
+        lines+=['',f'### {name}', '', '| 帧 | '+' | '.join(ARMS)+' |','|---|'+'---:|'*len(ARMS)]
+        for row in block['rows']:
+            scores=row['scores']
+            lines.append(f'| {row["frame"]:03d} | '+' | '.join(f'{scores[a]["far"]["psnr"]:.2f}/{scores[a]["full"]["psnr"]:.2f}' for a in ARMS)+' |')
+        lines+=['','焦距比（实际焦距 / 该帧真实主体深度）；a,b 同一焦距，d 恒为 1，e 为固定焦距比。','', '| 帧 | a/b | c | d | e | a/b 相邻变化 | c 相邻变化 |','|---|---:|---:|---:|---:|---:|---:|']
+        for i,row in enumerate(block['rows']):
+            ar=block['arms']; vals=[ar[a]['focus']['ratios'][i] for a in ('b','c','d','e')]
+            adj=[ar[a]['focus']['adjacent'][i-1] for a in ('b','c')] if i else None
+            lines.append(f'| {row["frame"]:03d} | '+' | '.join(f'{v:.5f}' for v in vals)+' | '+(' | '.join(f'{v:+.5f}' for v in adj) if adj else '— | —')+' |')
+    lines+=['','## 同目标轨迹配对效应','ΔPSNR 正为好，Δ时序 p95 负为好；这三组只改变撕裂、平滑或焦点之一。','', '| 场景 | 比较 | Δ远焦 / 全图 PSNR | Δ full/far/rod p95 |','|---|---|---|---|']
+    for sn,block in t['paired_effects'].items():
+        for a,r in block.items():
+            ps=r['psnr_delta'];tm=r['temporal_p95_delta']
+            lines.append(f'| {sn} | {a} | {ps["far"]:+.3f}/{ps["full"]:+.3f} | '+' / '.join(f'{tm[k]:+.5f}' if tm[k] is not None else '—' for k in ('full','far','rod_edge'))+' |')
+    lines+=['','## 撕裂参照与分项替换','A 与 18k 及三个替换臂按共同像素比较。每格为合并 PSNR（相对 A / 相对 18k 的逐场景配对中位数），单位 dB。','','| 范围 | A | 18k | GT | 只纠正误撕 | 只纠正误连 |','|---|---|---|---|---|---|']
     for k,v in sorted(c['tables'].items()):
-        lines.append('| '+k+' | '+' | '.join(f'{a}: {x["pooled"]["psnr"]:.3f} ({x["versus_18k"]["median_db"]:+.3f})' for a,x in v.items())+' |')
+        lines.append('| '+k+' | '+' | '.join(f'{v[a]["pooled"]["psnr"]:.3f} ({v[a]["versus_A"]["median_db"]:+.3f}/{v[a]["versus_18k"]["median_db"]:+.3f})' for a in ('A','tear',*CORRECTIONS))+' |')
     lines+=['','### 分区 ΔSSE（相对 18k，负为改善）','','| 分组 | 像素数 | ΔSSE | 原 SSE |','|---|---:|---:|---:|']
     for k,v0 in sorted(c['delta_sse'].items()):lines.append(f'| {k} | {v0["pixels"]:,} | {v0["delta_sse"]:+.6f} | {v0["baseline_sse"]:.6f} |')
     lines+=['','分项替换看图：',*[f'- [{p}]({p})：{n}' for p,n in c.get('plot_inspection',{}).items()]]
