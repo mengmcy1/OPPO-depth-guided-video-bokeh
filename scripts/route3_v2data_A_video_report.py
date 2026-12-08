@@ -176,6 +176,39 @@ def dev010_table(d):
     return lines
 
 
+def cleanup_intermediate():
+    # User authorized cleanup of this run's temporary products only. Keep
+    # final F2, reference metadata, images, videos, masks and old inputs.
+    import hashlib
+    selected=[]
+    for p in sorted((OUT/'F2-priors').glob('*/*.npz')):
+        with np.load(p) as a:
+            window=a['frames'].tolist()
+        fit=p.with_suffix('.json')
+        data=read(fit);data['window']=window
+        save_json(fit,data)
+        selected.append(p)
+    for p in sorted((OUT/'F2').glob('*/*/source.npz')):
+        selected.append(p)
+    for p in sorted((OUT/'F2').glob('*/*/lama/frame/fill.npz')):
+        selected.append(p)
+    plan_path=OUT/'cleanup-plan.json'
+    if plan_path.is_file():
+        manifest=read(plan_path)
+    else:
+        manifest=dict(files=[dict(path=str(p.relative_to(OUT)),bytes=p.stat().st_size) for p in selected],
+                      scope='Only the newly generated F2 input prior arrays and redundant LaMa fill/source staging arrays; persistent F2 and all earlier runs retained.')
+        save_json(plan_path,manifest)
+    for row in manifest['files']:
+        p=OUT/row['path']
+        if not p.resolve().is_relative_to(OUT.resolve()) or p.is_symlink():
+            raise ValueError('Unexpected cleanup target')
+        if p.exists():
+            if p.stat().st_size!=row['bytes']:raise ValueError('Temporary file changed before cleanup')
+            p.unlink()
+    return dict(files=len(manifest['files']),reclaimed_bytes=sum(row['bytes'] for row in manifest['files']),scope=manifest['scope'])
+
+
 def summarize():
     t=temporal();c=corrections();v=read(OUT/'dev010.json')
     pictures={n:montage(n) for n in t['scenes']}
@@ -185,6 +218,7 @@ def summarize():
                 timing={k:read(OUT/(k+'-receipt.json')) for k in ('references','supports','F2-priors','F2','films','corrections')},
                 logical_bytes=sum(x.stat().st_size for x in OUT.rglob('*') if x.is_file()))
     if result['logical_bytes']>100_000_000_000:raise RuntimeError('Storage budget exceeded')
+    result['cleanup']=cleanup_intermediate()
     lines=['# 怎么读','','仅比较预选三个难例。A 是冻结几何，b 是新主线 A+18k 撕裂头；c 是因果三帧逆焦距中位数（不采用）；d/e 是真值跟焦/固定焦平面。SHARP 为完整点云加相同 F2，BokehMe 用 A 深度和原生虚化渲染。a/b/c/d/SHARP-d/BokehMe-d 与跟焦真值比较，e/SHARP-e/BokehMe-e 与固定真值比较。PSNR 高为好，重投影后残差变化低为好。误差为 display RGB 的通道平均绝对值。掩码在源帧 t 定义，无杆标签记不可评价。d/e 只衡量整条成像流程稳定性。']
     for name,arms in [('合并（3 场）',t['overall']),*[(k,v['arms']) for k,v in t['scenes'].items()]]:
         lines+=['',f'## {name}','','| 臂 | Far PSNR | Full PSNR | Full p50/p95 | Far p50/p95 | Rod p50/p95 |','|---|---:|---:|---|---|---|']
@@ -199,7 +233,7 @@ def summarize():
     lines+=['','### 分区 ΔSSE（相对 18k，负为改善）','','| 分组 | 像素数 | ΔSSE | 原 SSE |','|---|---:|---:|---:|']
     for k,v0 in sorted(c['delta_sse'].items()):lines.append(f'| {k} | {v0["pixels"]:,} | {v0["delta_sse"]:+.6f} | {v0["baseline_sse"]:.6f} |')
     lines+=dev010_table(v)
-    lines+=['','## 图和短视频','']
+    lines+=['','## 中间产物清理',f'本轮按 cleanup-plan.json 清理 {result["cleanup"]["files"]} 个临时数组，释放 {result["cleanup"]["reclaimed_bytes"]/1e9:.3f} GB，保留正式 F2、图、视频和光学真值。','','## 图和短视频','']
     for name,modes in pictures.items():
         for mode,m in modes.items():
             lines.append(f'- {name} {mode} [短视频]({m["video"]})，裁块 {m["crop_xyxy"]}，{m["fps"]} fps；[f030面板]({m["panels"][5]})')

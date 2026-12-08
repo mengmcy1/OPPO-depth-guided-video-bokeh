@@ -269,7 +269,7 @@ def corrections():
 
 
 @torch.inference_mode()
-def films():
+def films(only=None):
     import route3_ovg_data as ovg
     from route3_v2data_prior_ablation import DA3_SLOT
     from route3_v2data_bokehme_cards import adapter,bokeh
@@ -278,6 +278,7 @@ def films():
     model=load_net(PAIR,'A').requires_grad_(False)
     h=head(); bm=adapter();start=time.monotonic()
     for name,spec in plan()['scenes'].items():
+        if only is not None and name.split('-')[1]!=only[0]:continue
         unit=Path(spec['unit']);K,poses=cameras(unit);Kgpu=torch.as_tensor(K,device='cuda')
         offsets=aperture_disk(64,.05/2.8,device='cuda',dtype=Kgpu.dtype)
         p_foci=[]
@@ -286,6 +287,7 @@ def films():
             pred=array(PREVIOUS/'predictions'/name/f'f{frame:03d}.npz')['A']
             p_foci.append(p2_focus(pred,t['subject'][1]))
         for i,frame in enumerate(FRAMES):
+            if only is not None and frame!=only[1]:continue
             dest=OUT/'films'/name/f'f{frame:03d}.npz'
             if dest.is_file() and dest.with_suffix('.json').is_file():continue
             t=temporal_truth(name,frame)
@@ -339,10 +341,12 @@ def films():
             print('A_VIDEO_FILM',name,frame,flush=True)
             del value,feat,a,b,sharp
             torch.cuda.empty_cache()
+    if only is not None:return
     save_json(OUT/'films-receipt.json',dict(frames=33,seconds=time.monotonic()-start,
           reference_mode='a,b,c,d,SHARP-d,BokehMe-d tracking; e,SHARP-e,BokehMe-e fixed',
           SHARP='complete native cloud, same F2 and K64',BokehMe='registered 576/1024 adapter, A depth, own renderer/no F2'))
 
 
 if __name__=='__main__':
-    {'supports':supports,'dev010':dev010,'corrections':corrections,'films':films}[sys.argv[1]]()
+    if sys.argv[1]=='film-one':films((sys.argv[2],int(sys.argv[3])))
+    else:{'supports':supports,'dev010':dev010,'corrections':corrections,'films':films}[sys.argv[1]]()
