@@ -48862,9 +48862,9 @@
   "interpretation": {
     "causal_dev005": "Same-frame combined intervention confirms the degenerate affine F2 mapping caused the large failure on the six dev005 frames. On identical GT geometry/focus/masks the affected six pooled GT_F2 PSNR 15.312→33.901 and SSE 11525.364→159.513; all six individually recover to 33.25–34.68 dB. Five unchanged frames remain 34.010 dB. This does not separately identify mask versus cloud path; both were changed by construction.",
     "S2_fallback": "Affected six dev005 GT_S2 33.550→37.082 dB (SSE 172.938→76.682), confirming that fallback to F2 was not independent of the defect.",
-    "continuous": "Three selected hard scenes, new F2: b far 28.401, d 29.938, g 32.651, g-S2 37.042 dB; far p95 0.05357/0.04675/0.01851/0.01769. Prior b-a far advantage disappears on this same subset (28.454→28.401) although temporal far residual improves slightly. Mainline is unchanged. The frozen rule is not universally beneficial: dev010 GT_F2 far 42.004→40.890.",
+    "continuous": "Three selected hard scenes, new F2: b far 28.401, d 29.938, g 32.651, g-S2 37.042 dB; far p95 0.05357/0.04675/0.01851/0.01769. Historical +0.860 dB on three hard-case videos was driven by the degenerate F2 frames in dev005. With corrected F2 far 28.454 to 28.401 (-0.053 dB) and far temporal p95 .05402 to .05357. Static dev15 evidence (about +0.6 near and +0.1 far) and mainline selection unchanged. The frozen rule is not universally beneficial: dev010 GT_F2 far 42.004→40.890.",
     "BokehMe": "Same A geometry BokehMe-d minus d: 4.358→2.078 dB overall; dev005 4.572→1.387; dev010 -3.633→-3.770; dev004 3.666→3.666 (no changed fits). Do not attribute the entire remaining gap to depth alone.",
-    "A_diagnostic": "F2-A accepted 14/33. Three-scene b/d far 28.325/29.828 vs 28.401/29.938 under new rule, near equal; g 25.465 vs 32.651, especially dev004 17.325 vs 28.279. F2-A exposes that aligning the fill to erroneous A depth can be unfavorable when GT geometry is used; not a mainline adoption.",
+    "A_diagnostic": "g uses GT visible geometry with a hole mask/background depth derived from A; this mismatched diagnostic is not a valid test of F2-A harm. Valid matched comparisons only b and d, -0.076/-0.110 dB; no additional gain, diagnostic only.",
     "static": "Original 45 frame GT_F2 32.5076→32.5517 dB on the exact same 167431 far pixels. Two changed dev011 frames decline. Mainline P near/far 36.4186/30.6696→36.4119/30.6644. All f/1.4 and f/2 P/G cells reported on old pixel denominators.",
     "scope": "Train audit matches 303; historical A optical 16/474, 6 scenes 8 frames. No retraining, no test data. Prior replay reproduced all 24 old parameter pairs exactly. The user-defined new F2 guard remains opt-in for backward replay."
   },
@@ -48873,5 +48873,6 @@
     "panels/dev005-f025-d.png": "固定 A 的几何与跟焦数值后，亮杆显著减弱，但轮廓宽度和位置仍有几何误差。",
     "panels/dev010-f033-g.png": "新规则回退后，底部边界误差有增加，表明规则并非以逐帧 PSNR 为选择指标。",
     "panels/dev004-f030-g.png": "旧与 guard 完全一致，此场无规则改判。仍存在原同深度渲染差距。"
-  }
+  },
+  "noise_audit_record": "route3-v2data-F2-noise-audit-2026-12-08.json"
 }
