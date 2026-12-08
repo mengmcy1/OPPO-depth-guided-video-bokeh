@@ -27,16 +27,18 @@ def changed_set(kind):
 
 
 @torch.inference_mode()
-def continuous():
+def continuous(only=None):
     gpu_setup(dict(training=dict(max_process_gpu_gib=12)))
     model=load_net(PAIR,'A').requires_grad_(False);tear=head()
     changed=changed_set('continuous')
     start=time.monotonic()
     for name,spec in plan()['scenes'].items():
+        if only is not None and name.split('-')[1]!=only[0]:continue
         unit=video.unit_for(name);K,_=cameras(unit);K=torch.as_tensor(K,device='cuda')
         offsets=aperture_disk(64,.05/2.8,device='cuda',dtype=K.dtype)
         foreground=array(unit/'labels/scene-geometry.npz')['foreground_object_ids']
         for f in FRAMES:
+            if only is not None and f!=only[1]:continue
             dest=OUT/'continuous'/name/f'f{f:03d}.npz'
             if dest.is_file() and dest.with_suffix('.json').is_file():continue
             t=temporal_truth(name,f)
@@ -103,6 +105,7 @@ def continuous():
             print('F2_GUARD_CONT_EVAL',name,f,(name,f) in changed,flush=True)
             del vb,vg, pred,feature,x
             torch.cuda.empty_cache()
+    if only is not None:return
     save_json(OUT/'continuous-eval-receipt.json',dict(frames=33,changed=len(changed),seconds=time.monotonic()-start))
 
 
@@ -159,4 +162,5 @@ def static():
 
 
 if __name__=='__main__':
-    {'continuous':continuous,'static':static}[sys.argv[1]]()
+    if sys.argv[1]=='one':continuous((sys.argv[2],int(sys.argv[3])))
+    else:{'continuous':continuous,'static':static}[sys.argv[1]]()
