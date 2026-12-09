@@ -136,25 +136,79 @@ class OVGNet(nn.Module):
             y,x=pick.T
             local=base[i,y,x]
             spread=(.1+.55*(1-conf[i,y,x]))*local
-            bins=(local[:,None]+spread[:,None]*torch.linspace(-1,1,8,device=rgb.device)).clamp(.005,20)
+            search=getattr(self, 'local_search', 'legacy8')
+            readout=getattr(self, 'local_readout', 'R1')
+            capture=getattr(self, 'capture_local_cost', False)
+            if search not in ('legacy8','N','W','WV'):
+                raise ValueError(f'Unknown local search configuration: {search}')
+            nbin=8 if search=='legacy8' else 32
+            if search in ('W','WV'):
+                raw=local[:,None]*torch.exp(torch.linspace(-1,1,nbin,device=rgb.device)*local.new_tensor(4.).log())
+            else:
+                raw=local[:,None]+spread[:,None]*torch.linspace(-1,1,nbin,device=rgb.device)
+            bins=raw.clamp(.005,20)
             xyz=ray[i,y,x,None]/bins[...,None]
             desc=target[i,:,y,x].T
             total=torch.zeros_like(bins)
             count=torch.zeros_like(bins)
+            states=[]
             for j in range(neighbors.shape[1]):
                 grid,safe,z=project(xyz,pose[i],poses[i,j],Kn[i,j],(H,W))
                 known=sample(c_neighbor[i,j,None],grid)[:,:,0]>.1
                 observed=sample(p_neighbor[i,j,None],grid,mode='nearest')[:,:,0]
-                safe=safe&(~known | (z<=observed*1.05))
+                projected=safe
+                allowed=(~known | (z<=observed*1.05))
+                if search=='WV':
+                    allowed=allowed | (conf[i,y,x,None]<.6)
+                safe=projected&allowed
+                if capture:
+                    # 0 not projected; 1 projected unknown; 2 known and accepted;
+                    # 3 known but depth-occluded. Unsearched cells are absent.
+                    states.append(torch.where(projected,torch.where(~known,1,torch.where(safe,2,3)),0).to(torch.uint8))
                 correlation=(sample(other[i,j],grid)*desc[:,None]).sum(-1)
                 total=total+torch.where(safe,correlation,0)
                 count=count+safe
             cost=total/count.clamp_min(1)
-            prob=F.softmax(torch.where(count>0,8*cost,-50),dim=-1)
-            delta=torch.where((count>0).any(-1),(prob*bins).sum(-1)-local,0.)
+            valid=count>0
+            # Legacy R1 stays bitwise compatible with the existing checkpoints.
+            if search=='legacy8' and readout=='R1':
+                prob=F.softmax(torch.where(valid,8*cost,-50),dim=-1)
+                chosen=(prob*bins).sum(-1)
+            else:
+                has=valid.any(-1,keepdim=True)
+                prob=F.softmax(torch.where(has,torch.where(valid,8*cost,-torch.inf),0.),dim=-1)
+                prob=torch.where(valid,prob,0.)
+                chosen=(prob*bins).sum(-1)
+                if readout=='R2':
+                    best=torch.where(valid,cost,-torch.inf).argmax(-1)
+                    window=(torch.arange(nbin,device=bins.device)[None]-best[:,None]).abs()<=1
+                    p=prob*window
+                    chosen=(p*bins).sum(-1)/p.sum(-1).clamp_min(1e-12)
+                elif readout=='R3':
+                    label=self.local_oracle[i,y,x]
+                    target_ok=torch.isfinite(label)&(label>0)
+                    best=torch.where(valid,(bins-label[:,None]).abs(),torch.inf).argmin(-1)
+                    chosen=torch.where(target_ok,bins.gather(1,best[:,None])[:,0],chosen)
+                elif readout!='R1':
+                    raise ValueError(f'Unknown local readout: {readout}')
+            delta=torch.where(valid.any(-1),chosen-local,0.)
+            if nbin==32:
+                pooled=torch.where(valid,cost,-torch.inf).reshape(-1,8,4).amax(-1)
+                # No evidence in a group is encoded as the neutral zero *after*
+                # max reduction; no invalid zero competes with a negative score.
+                packed=torch.where(valid.reshape(-1,8,4).any(-1),pooled,0.)
+            else:
+                packed=cost
             costs=features.new_zeros(8,h,w)
             correction=features.new_zeros(h,w)
-            costs[:,y,x]=cost.T
+            costs[:,y,x]=packed.T
+            if capture:
+                diag=dict(y=y.detach(),x=x.detach(),local=local.detach(),bins=bins.detach(),
+                          cost=cost.detach(),valid=valid.detach(),prob=prob.detach(),
+                          delta=delta.detach(),view_state=torch.stack(states,-1).detach(),
+                          packed=packed.detach(),shape=(h,w))
+                if i==0:self.local_cost_diagnostics=[]
+                self.local_cost_diagnostics.append(diag)
             correction[y,x]=delta
             deltas.append(correction);all_costs.append(costs)
             if self.needs_search_context:

@@ -146,7 +146,7 @@ def store_checkpoint(path, net, ema, opt, step, phase, branch, inventory, counts
 
 
 def train(args, *, f2_version, inventory=None, phase_steps=TOTAL, network_factory=model, extra_objective=None,
-          learning_rate=None):
+          learning_rate=None, init_ema_only=False, audit_f2=False):
     from route3_v2data_f2_versions import require_version
     require_version(f2_version)
     base = args.run.resolve()
@@ -175,9 +175,19 @@ def train(args, *, f2_version, inventory=None, phase_steps=TOTAL, network_factor
     directory = args.output/"checkpoints"
     existing = sorted(directory.glob("step-*.pt"))
     source = existing[-1] if existing else args.start
+    if init_ema_only and not existing and source is None:
+        raise ValueError("Fresh EMA initialization requires a source checkpoint")
     step_start, prior_seconds, counts, receipts = 1,0.0,Counter(),[]
     reference_usage = {}
-    if source:
+    if source and init_ema_only and not existing:
+        saved = torch.load(source,weights_only=True,map_location="cpu")
+        missing,extra = net.load_state_dict(dict(saved["model"],**saved["ema"]),strict=False)
+        if extra or any(not k.startswith("encoder.") for k in missing):
+            raise ValueError(f"Unexpected initialization layout: {missing}, {extra}")
+        for name in ema:
+            ema[name].copy_(dict(net.named_parameters())[name].detach())
+        del saved
+    elif source:
         saved = torch.load(source,weights_only=True,map_location="cpu")
         if saved["branch"]!=args.branch or saved["inventory"]!=frozen:
             raise ValueError("checkpoint does not use this branch and frozen batch inventory")
@@ -257,10 +267,16 @@ def train(args, *, f2_version, inventory=None, phase_steps=TOTAL, network_factor
         if spec:
             identity += [str(spec["focus"]),str(spec["fstop"])]
         receipts.append(hashlib.sha256(json.dumps(identity).encode()).hexdigest())
+        f2_audit={}
+        if audit_f2 and spec is not None and tier=="B":
+            from route3_v2data_f2_versions import resolve
+            entry=resolve(spec["unit"],spec["frame"],version=f2_version)
+            f2_audit={"f2_frame":dict(scene=spec["unit"].name,frame=int(spec["frame"]),
+                       source=str(entry),manifest_sha256=sha256(entry/"manifest.json"))}
         row = dict(step=step,tier=tier,total=float(total.detach()),grad_norm=float(gradient),
                    same_surface_unweighted=float(terms["same_surface"].detach()) if "same_surface" in terms else None,
                    optical=spec is not None, support_same_surface=support.get("same_surface",0),
-                   **extra_log)
+                   **extra_log,**f2_audit)
         with (args.output/"steps.jsonl").open("a") as stream:
             stream.write(json.dumps(row)+"\n")
         if step%50==0 or step==args.steps:
