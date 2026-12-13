@@ -62,7 +62,9 @@ def label_fields(item, dev=False):
         q &= (gt>0)&(abs(lab['depth1']-gt)<=np.finfo(np.float16).eps*gt)
         ref=b_foreground_reference(name,frame)
         ids=thin_surface_ids(unit)
-        if dev and name.split('-')[1]=='008':ids=ref['foreground']
+        if (dev and name.split('-')[1]=='008') or (
+                not len(ids) and read(unit/'scene-spec.json')['category']=='thin_structure'):
+            ids=ref['foreground']
         z=gt_regions(ref,ids)[0]
         rod,gap=z['foreground'],z['gap_background']
         # Exactly filter_labels()'s 64 (or registered grid^2) subrays,
