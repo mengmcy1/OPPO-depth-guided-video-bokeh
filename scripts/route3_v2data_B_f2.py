@@ -83,7 +83,8 @@ def sharp_scene(observed, alignment):
                          cloud.opacities[0].reshape(-1), cloud.colors[0], layers)
 
 
-def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=None, profile=False):
+def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=None, profile=False,
+                gpu_cap_gib=None):
     # Explicit observed-only priors permit additional temporal targets.
     if (observed is None) != (alignment is None):
         raise ValueError("Explicit F2 observations and alignment must be paired")
@@ -112,7 +113,10 @@ def build_frame(unit, frame, cases, directory=None, *, observed=None, alignment=
     start = time.monotonic()
     with GPU_LOCK.open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        torch.cuda.set_per_process_memory_fraction(.69,0)
+        memory_fraction = .69
+        if gpu_cap_gib is not None:
+            memory_fraction = min(memory_fraction, gpu_cap_gib*GIB/torch.cuda.get_device_properties(0).total_memory)
+        torch.cuda.set_per_process_memory_fraction(memory_fraction,0)
         torch.cuda.reset_peak_memory_stats()
         lock_wait=time.monotonic()-start
         sharp_started=time.monotonic()

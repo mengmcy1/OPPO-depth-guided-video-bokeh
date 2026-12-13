@@ -209,16 +209,17 @@ def quarter_local(net,p,shape):
     return z.cpu().numpy()
 
 
-def zero_score(cl,K,focus,unit,frame,x):
+def zero_score(cl,K,focus,unit,frame,x,*,background_at=None):
     center=K.new_zeros((1,2))
-    fill=f2_for(unit,None,frame,x,focus,center,version='v2')
+    fill=(background_at(focus,center) if background_at is not None
+          else f2_for(unit,None,frame,x,focus,center,version='v2'))
     pin=display(x['rgb'][0].permute(1,2,0).cpu().numpy())
     full=np.ones(pin.shape[:2],bool)
     return {k:region_sse(display(raster(cl,K,focus,center,512,512,bg)[0].cpu().numpy()),pin,full)
             for k,bg in [('visible',None),('combined',fill)]}
 
 
-def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=True,panel=True,fill_cache=None):
+def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=True,panel=True,fill_cache=None,background_at=None,score_intrinsics=None):
     z=pred['depth1'][0];rgb=x['rgb'][0].permute(1,2,0)
     field=None
     if tear_on:
@@ -226,10 +227,14 @@ def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=Tr
         field=(tear(feature).sigmoid()[0]>.5).cpu().numpy()
     cl=cloud(rgb,z,K,field)
     rows=[];pics={};skips=[]
+    support_K=K.cpu().numpy() if score_intrinsics is None else score_intrinsics
+    def background(focus,pupil):
+        if background_at is not None:return background_at(focus,pupil)
+        return f2_for(unit,None,frame,x,focus,pupil,version='v2')
     for case,subject,truth,support,region,gt_focus in cases:
         stop=case['fstop'];own=p2_focus(pred.get('focus_depth',z).cpu().numpy(),subject)
         pupil=aperture_disk(64,.05/(2*stop),device=K.device,dtype=K.dtype)
-        masks=dict(score_support(unit,unit.name,case,ref,K.cpu().numpy()),**{'rod_gap_roi':zones['rod']|zones['gap'],
+        masks=dict(score_support(unit,unit.name,case,ref,support_K),**{'rod_gap_roi':zones['rod']|zones['gap'],
                      'rod_roi':zones['rod'],'gap_roi':zones['gap']})
         masks[region]=support
         for mode,focus in [('P',own),('G',gt_focus)]:
@@ -239,9 +244,9 @@ def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=Tr
                 cache_key=(float(focus),float(stop))
                 if mode=='G' and fill_cache is not None:
                     if cache_key not in fill_cache:
-                        fill_cache[cache_key]=f2_for(unit,None,frame,x,focus,pupil,version='v2')
+                        fill_cache[cache_key]=background(focus,pupil)
                     fill=fill_cache[cache_key]
-                else:fill=f2_for(unit,None,frame,x,focus,pupil,version='v2')
+                else:fill=background(focus,pupil)
                 image=render(cl,None,K,focus,pupil,fill)[0]
                 scores={k:region_sse(image,truth,m) for k,m in masks.items()}
                 if any(scores[k]['pixels']!=int(m.sum()) for k,m in masks.items()):
@@ -253,7 +258,7 @@ def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=Tr
                     pics[case['id']+'/truth']=truth
             except (OSError,RuntimeError,ValueError,KeyError) as e:
                 skips.append(dict(case=case['id'],mode=mode,reason=str(e)))
-    zero=zero_score(cl,K,1.4,unit,frame,x)
+    zero=zero_score(cl,K,1.4,unit,frame,x,background_at=background_at)
     return rows,pics,zero,skips
 
 
