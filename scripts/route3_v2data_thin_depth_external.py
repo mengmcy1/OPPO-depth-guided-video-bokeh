@@ -195,6 +195,7 @@ def main():
     p.add_argument('--repo',type=Path,required=True);p.add_argument('--weights',type=Path,required=True)
     p.add_argument('--dependencies',type=Path);p.add_argument('--input',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True);p.add_argument('--memory-gib',type=float,default=25.);p.add_argument('--only',nargs='*',default=());p.add_argument('--verify-hook-only',action='store_true')
+    p.add_argument('--retain-observations',action='store_true',help='Save native outputs for all 13 input views')
     a=p.parse_args()
     if not sys.flags.isolated:raise ValueError('External model process must use Python -I')
     torch.set_num_threads(2)
@@ -231,6 +232,10 @@ def main():
         if a.only and scene.split('-')[1] not in a.only:continue
         packet=dest/scene/'native.npz'
         if packet.is_file() and packet.with_suffix('.json').is_file():
+            if a.retain_observations:
+                with np.load(packet) as cached:
+                    if not np.array_equal(cached['frames'],frames) or 'sensor_fx' not in cached:
+                        raise ValueError(f'Full-window native cache mismatch: {packet}')
             old=json.loads(packet.with_suffix('.json').read_text())
             result['frames'].append(old);verified|=bool(old.get('hook_final_depth_bitwise'));continue
         start=time.monotonic()
@@ -239,11 +244,16 @@ def main():
             if a.arm=='DepthPro2':fields,metadata=depthpro_predict(net,rgb,K)
             else:fields,metadata=mda_predict(net,a.arm,rgb,K,poses,not verified)
             if a.arm=='MDA':verified=True
-            sel=[int(np.where(frames==f)[0][0]) for f in (1,30,60)]
-            # All 13 observations are processed together, only evaluation frames retained.
+            retained=frames if a.retain_observations else np.asarray([1,30,60])
+            sel=[int(np.where(frames==f)[0][0]) for f in retained]
             arrays={k:v[sel] if v.shape[0]==len(frames) else v for k,v in fields.items()}
-            pack(packet,frames=np.asarray([1,30,60]),**arrays)
-            row=dict(scene=scene,seconds=time.monotonic()-start,peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30,**metadata)
+            if a.retain_observations:
+                arrays['sensor_fx']=K[:,0,0]
+            pack(packet,frames=retained,**arrays)
+            row=dict(scene=scene,seconds=time.monotonic()-start,peak_reserved_gib=torch.cuda.max_memory_reserved()/2**30,
+                     **metadata)
+            if a.retain_observations and a.arm=='DepthPro2':
+                row['sensor_fx_px']=float(K[0,0,0])
             write(packet.with_suffix('.json'),row);result['frames'].append(row)
             print('EXT_DONE',a.arm,scene,round(row['seconds'],2),flush=True)
         except (RuntimeError,OSError,ValueError,KeyError,AssertionError) as e:
