@@ -219,7 +219,9 @@ def zero_score(cl,K,focus,unit,frame,x,*,background_at=None):
             for k,bg in [('visible',None),('combined',fill)]}
 
 
-def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=True,panel=True,fill_cache=None,background_at=None,score_intrinsics=None):
+def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=True,panel=True,fill_cache=None,background_at=None,score_intrinsics=None,aperture_scale=1.):
+    if not np.isfinite(aperture_scale) or aperture_scale<=0:
+        raise ValueError("Positive finite aperture radius multiplier required")
     z=pred['depth1'][0];rgb=x['rgb'][0].permute(1,2,0)
     field=None
     if tear_on:
@@ -233,7 +235,7 @@ def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=Tr
         return f2_for(unit,None,frame,x,focus,pupil,version='v2')
     for case,subject,truth,support,region,gt_focus in cases:
         stop=case['fstop'];own=p2_focus(pred.get('focus_depth',z).cpu().numpy(),subject)
-        pupil=aperture_disk(64,.05/(2*stop),device=K.device,dtype=K.dtype)
+        pupil=aperture_disk(64,.05/(2*stop)*aperture_scale,device=K.device,dtype=K.dtype)
         masks=dict(score_support(unit,unit.name,case,ref,support_K),**{'rod_gap_roi':zones['rod']|zones['gap'],
                      'rod_roi':zones['rod'],'gap_roi':zones['gap']})
         masks[region]=support
@@ -241,7 +243,7 @@ def optics(pred,tear,unit,frame,x,K,ref,zones,cases,*,modes=('P','G'),tear_on=Tr
             if mode not in modes:continue
             try:
                 if focus is None:raise ValueError('Empty shared subject')
-                cache_key=(float(focus),float(stop))
+                cache_key=(float(focus),float(stop),float(aperture_scale))
                 if mode=='G' and fill_cache is not None:
                     if cache_key not in fill_cache:
                         fill_cache[cache_key]=background(focus,pupil)
