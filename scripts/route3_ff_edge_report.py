@@ -30,7 +30,11 @@ def measure(d, code, j, previous):
     dist = d["distance"]
     band = np.abs(dist) <= 2
     fur = (dist > 4) & (dist <= 16)
-    methods = [k for k in [*METHODS, "both", "texture", "nomatte", "rim"] if k in d]
+    methods = [
+        k
+        for k in [*METHODS, "both", "texture", "nomatte", "rim", "blur", "learned", "guard", "binary"]
+        if k in d
+    ]
     gray = {k: cv2.cvtColor(d[k].astype("f"), cv2.COLOR_RGB2GRAY) for k in methods}
     if previous is not None:
         a, b, prior, zone = previous
