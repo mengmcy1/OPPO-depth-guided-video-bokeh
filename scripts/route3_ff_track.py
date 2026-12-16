@@ -1,5 +1,7 @@
 """Optional positive-point SAM2 track and robust subject-depth correction."""
 
+import importlib.util
+import sys
 from pathlib import Path
 
 import cv2
@@ -11,10 +13,18 @@ from src.mask_layers import harmonic
 
 
 @torch.inference_mode()
-def subject_track(folder, clip, point, weights, tmp):
+def subject_track(folder, clip, point, weights, tmp, source=None, shape=None):
+    # Prefer an installed package. This project also keeps optional SAM
+    # dependencies outside the main rendering environment.
+    bundle = Path(__file__).resolve().parents[2] / "ext-sam2-20261216"
+    if importlib.util.find_spec("sam2") is None and (bundle / "sam2/sam2").is_dir():
+        sys.path.extend((str(bundle / "sam2"), str(bundle / "deps")))
     from sam2.build_sam import build_sam2_video_predictor
 
     a, b, w, h = clip["roi"]
+    if source is not None:
+        a, b = 0, 0
+        w, h = shape
     xy = np.array([[point[0] * (w - 1), point[1] * (h - 1)]], np.float32)
     net = build_sam2_video_predictor(
         "configs/sam2.1/sam2.1_hiera_l.yaml", str(weights), device="cuda", apply_postprocessing=False
@@ -23,11 +33,18 @@ def subject_track(folder, clip, point, weights, tmp):
     tmp.mkdir()
     with torch.autocast("cuda", dtype=torch.bfloat16):
         for i in range(clip["count"]):
-            im = np.load(folder / "inputs" / f"{i:06}.npy")
-            assert cv2.imwrite(
+            if source is not None:
+                raw = next(source, None)
+                if raw is None:
+                    raise ValueError("Source clip ends before tracking is complete")
+                im = cv2.resize(raw[0], shape, interpolation=cv2.INTER_AREA)[:, :, ::-1]
+            else:
+                im = np.load(folder / "inputs" / f"{i:06}.npy")
+            if not cv2.imwrite(
                 str(Path(tmp) / f"{i:06}.jpg"), im[b : b + h, a : a + w, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 98]
-            )
-        state = net.init_state(tmp, offload_video_to_cpu=True)
+            ):
+                raise OSError(f"Cannot create tracking source frame {i}")
+        state = net.init_state(str(tmp), offload_video_to_cpu=True)
         net.add_new_points_or_box(state, frame_idx=0, obj_id=1, points=xy, labels=np.ones(1, np.int32))
         for i, _, logits in net.propagate_in_video(state):
             mask = np.zeros(im.shape[:2], bool)
@@ -71,3 +88,44 @@ def stabilize(fields, mask, subject_coc=None):
         float(1 / mid),
         int((cleaned != z).sum()),
     )
+
+
+def extend_background(fields, mask, rgb, subject):
+    """Propagate only farther exterior evidence around a tracked surface.
+
+    The strip spans at most one projected subject-to-infinity separation at
+    the nominal 50 mm f/1.4 pupil. Scene layers stay independent of refocus.
+    The visible RGB never changes here. Newly exposed backing colours are
+    local estimates, not verified observations from another camera.
+    """
+    if subject is None or not mask.any() or mask.all():
+        return fields, 0
+    radius = max(1, int(np.ceil(fields["K"][0, 0] * 0.025 / 1.4 / subject)))
+    radius = min(radius, max(mask.shape) // 8)
+    exterior = cv2.distanceTransform((~mask).astype("uint8"), cv2.DIST_L2, 5)
+    interior = cv2.distanceTransform(mask.astype("uint8"), cv2.DIST_L2, 5)
+    z = fields["z"]
+    clean = exterior > radius
+    deeper = clean & (z > 1.03 * subject)
+
+    def smooth(x):
+        return cv2.GaussianBlur(x, (0, 0), radius, borderType=cv2.BORDER_REPLICATE)
+
+    weight = deeper.astype("f")
+    mass = smooth(weight)
+    total = smooth(clean.astype("f"))
+    supported = (mass > 0.01) & (mass > 0.5 * total)
+    estimate = np.divide(mass, smooth(weight / z).clip(min=1.0e-8))
+    # The exterior silhouette may include a dilated copy of the near depth.
+    # Change geometry only where the current sample is closer than the donor.
+    outside = (exterior > 0) & (exterior <= radius) & supported
+    fix = outside & (z < estimate)
+    front = np.where(fix, estimate, z)
+    inside = mask & (interior <= radius) & supported & (estimate > 1.03 * front)
+    rear = np.maximum(fields["z2"], front)
+    rear[inside] = estimate[inside]
+    colors = fields["rear"].copy()
+    propagated = smooth(weight[:, :, None] * rgb) / mass.clip(min=1.0e-8)[:, :, None]
+    colors[inside] = propagated[inside]
+    colors[fix] = rgb[fix]
+    return dict(fields, z=front, z2=rear, rear=colors), int(fix.sum() + inside.sum())

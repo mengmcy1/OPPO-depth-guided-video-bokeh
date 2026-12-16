@@ -1,6 +1,6 @@
 """Build reusable front and rear 3D Gaussians without per-frame fitting."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import torch
 from torch.nn import functional as F
@@ -70,8 +70,23 @@ def relative_focus_weight(front, rear, focus):
     return ratio.square() * (3.0 - 2.0 * ratio)
 
 
+def in_focus(depth, focus, lens_px):
+    """Unit support at the focal plane, zero for radius >= one native pixel."""
+    y = ((depth.reciprocal() - 1.0 / float(focus)).abs() * lens_px).clamp(0, 1)
+    return (1 - y).square() * (1 + 2 * y)
+
+
 def integrate(
-    frame, focus, stop, samples=64, focal_length=0.05, *, diagnostics=False, gate_focus=False, relative=False
+    frame,
+    focus,
+    stop,
+    samples=64,
+    focal_length=0.05,
+    *,
+    diagnostics=False,
+    gate_focus=False,
+    relative=False,
+    focus_visibility=False,
 ):
     """Integrate through one pupil. A closed aperture has exactly zero rear weight."""
     if focus <= 0 or stop <= 0 or focal_length <= 0 or samples < 1:
@@ -79,7 +94,18 @@ def integrate(
     h, w = frame.back_depth.shape
     k = frame.K
     offsets = aperture_disk(samples, focal_length / (2 * stop), device=k.device, dtype=k.dtype)
-    v, cover = raster(frame.front, k, focus, offsets, h, w, return_alpha=True)
+    front = frame.front
+    if focus_visibility:
+        lens_px = k[0, 0] * focal_length / (2 * stop)
+        sharp = in_focus(front.means[:, 2], focus, lens_px)
+        front = replace(front, colors=torch.cat((front.colors, sharp[:, None]), 1))
+    v, cover = raster(front, k, focus, offsets, h, w, return_alpha=True)
+    if focus_visibility:
+        # The fourth channel traverses precisely the same depth sort and alpha
+        # weights as linear RGB. Disoccluded sub-rays do not endorse a sharp pixel.
+        support = v[..., 3].amin(0).clamp(0, 1)
+        v = v[..., :3]
+
     back = raster(frame.rear, k, focus, offsets, h, w, background=fill_rays(frame, focus, offsets))
     # Match the H1g continuous centre convention. At f/2 with K64 even
     # the nearest nonzero sample has a gate of one.
@@ -93,6 +119,10 @@ def integrate(
         return sum(part.clamp(0, 1).sum(0) for part in y.split(4)) / samples
 
     result = {"layers": average(composite)}
+    if focus_visibility:
+        # Do not inject any new light at a closed pupil, even at K=1.
+        result["center_support"] = in_focus(frame.front_depth, focus, lens_px) * gate.amax()
+        result["common_support"] = result["center_support"] * support
     if relative:
         weight = relative_focus_weight(frame.front_depth, frame.back_depth, focus)
         result["relative"] = torch.lerp(average(ref), result["layers"], weight)

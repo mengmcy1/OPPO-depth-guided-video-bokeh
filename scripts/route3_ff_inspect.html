@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频虚化 · 逐帧对照</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f6f6;--muted:#a4b2b9;--line:#364047;--mint:#70e0ba}
+*{box-sizing:border-box}body{margin:auto;max-width:1540px;padding:24px 32px;background:#101416;color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+header,nav,.bar,.group,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:25px;font-weight:640;letter-spacing:.04em;margin:0}small,footer,#meta{font-size:13px;letter-spacing:.025em;color:var(--muted)}
+nav{margin:20px 0;gap:7px}button,select{font:inherit;color:inherit;padding:7px 14px;background:#1d2428;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button[aria-pressed=true],#play{background:var(--mint);color:#0b2721;border-color:transparent}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #f4dc91}
+.bar{justify-content:space-between;margin:12px 0}.group{gap:8px}button,select{min-height:40px}
+#stage{position:relative;overflow:hidden;background:#07090b;border-radius:9px;display:flex;align-items:center;justify-content:center;touch-action:none}
+canvas{display:block;max-height:64vh;max-width:100%;cursor:crosshair;touch-action:none}
+input[type=range]{accent-color:var(--mint);cursor:pointer;min-width:80px;flex:1;height:28px}
+#frame{font:15px ui-monospace,monospace;font-variant-numeric:tabular-nums;color:var(--mint)}
+#note{font-size:15px;background:#1c2426;padding:13px 17px;border-left:3px solid var(--mint);line-height:1.7}
+footer{justify-content:space-between;margin-top:16px}
+@media(max-width:740px){body{padding:14px 10px}h1{font-size:20px}.bar,header,nav{gap:6px}button,select{font-size:13px;padding:5px 9px}nav{margin:12px 0}#note{font-size:13px}#frame{font-size:12px}footer{font-size:12px}#stage{border-radius:4px}}
+</style></head>
+<body>
+<header><h1>视频虚化 · 逐帧对照</h1><span id="meta"></span></header>
+<nav id="clips" aria-label="选择片段"></nav>
+<div class="bar"><div class="group"><select aria-label="左侧版本" id="left"></select><span>与</span><select aria-label="右侧版本" id="right"></select></div>
+<div class="group"><button id="mode">切换滑动对照</button><button id="zoom">局部放大</button><button id="reset">复位</button></div></div>
+<div id="stage"><canvas id="picture" aria-label="并排或滑动比较两种视频虚化效果"></canvas></div>
+<div class="bar"><button id="play">播放</button><button id="prev" aria-label="上一帧">‹</button><button id="next" aria-label="下一帧">›</button>
+<span id="frame"></span><input id="seek" aria-label="时间位置" type="range" min="0" value="0"><select aria-label="播放帧率" id="rate"><option value="4">4 帧/秒</option><option value="8" selected>8 帧/秒</option><option value="24">24 帧/秒</option></select></div>
+<p id="note"></p>
+<footer><span>空格播放或暂停 · 左右键逐帧 · 放大后可拖动平移</span><span>本地回放 · WebP 预览 · 定量结果使用原始数组</span></footer>
+<script>
+const clips=__CLIPS__;
+const $=id=>document.getElementById(id), canvas=$("picture"), brush=canvas.getContext("2d");
+let id=0,i=0,split=innerWidth<740,div=.5,zoom=1,center=[.5,.5],playing=false,t0=0,drag=null,cache={},seq=0;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+function getImage(version,idx){
+ const k=version+"-"+idx;
+ if(!cache[k]){const pic=new Image();pic.src="data:image/webp;base64,"+clips[id].images[version][idx];cache[k]=pic}
+ return cache[k]
+}
+async function draw(){
+ const rev=++seq,item=clips[id], left=$('left').selectedIndex,right=$('right').selectedIndex;
+ const a=getImage(left,i),b=getImage(right,i);
+ await Promise.all([a.decode(),b.decode()]);
+ if(rev!==seq)return;
+ const w=a.naturalWidth,h=a.naturalHeight,g=split?0:10,ww=w*(split?1:2)+g;
+ if(canvas.width!==ww||canvas.height!==h){canvas.width=ww;canvas.height=h}
+ const cw=w/zoom,ch=h/zoom,dx=clamp(center[0]*w-cw/2,0,w-cw),dy=clamp(center[1]*h-ch/2,0,h-ch);
+ brush.fillStyle="#101416";brush.fillRect(0,0,ww,h);
+ function paint(pic,x){brush.drawImage(pic,dx,dy,cw,ch,x,0,w,h)}
+ paint(a,0);
+ if(split){
+  const j=Math.round(w*div);
+  brush.save();brush.beginPath();brush.rect(j,0,w-j,h);brush.clip();paint(b,0);brush.restore();
+  brush.strokeStyle="#adffe1";brush.lineWidth=Math.max(2,w/420);brush.beginPath();brush.moveTo(j,0);brush.lineTo(j,h);brush.stroke();
+  brush.fillStyle="#adffe1";brush.beginPath();brush.arc(j,h*.5,w*.011,0,2*Math.PI);brush.fill()
+ }else{paint(b,w+g)}
+ const font=Math.ceil(w*.024);brush.font="bold "+font+"px sans-serif";
+ for(const [x,s] of [[10,left<2?"AB"[left]:"左"],[ww-font*1.8-10,right<2?"AB"[right]:"右"]]){
+  brush.fillStyle="rgba(10,19,23,.76)";brush.fillRect(x,10,font*1.8,font*1.6);
+  brush.fillStyle="#fff";brush.fillText(s,x+font*.53,10+font*1.17)
+ }
+ $('seek').value=i;
+ $('frame').textContent=String(i+item.origin).padStart(2,"0")+" / "+(item.origin+item.images[0].length-1);
+ $('mode').textContent=split?"切换并排对照":"切换滑动对照";$('zoom').textContent=zoom>1?"恢复全图":"局部放大";
+ getImage(left,(i+1)%item.images[0].length);getImage(right,(i+1)%item.images[0].length)
+}
+function pause(){playing=false;$('play').textContent="播放"}
+function step(d){let n=clips[id].images[0].length;i=(i+d+n)%n;draw()}
+function tick(t){if(playing&&t-t0>=1000/Number($('rate').value)){t0=t;step(1)}requestAnimationFrame(tick)}
+function choose(n){
+ pause();cache={};id=n;const item=clips[n];i=item.origin===25?5:10;div=.5;zoom=1;center=[...item.zoom];
+ $('meta').textContent=item.meta;$('note').textContent=item.note;
+ for(const key of ["left","right"]){$(key).replaceChildren(...item.labels.map(v=>new Option(v)));$(key).selectedIndex=key==="left"?0:1}
+ $('seek').max=item.images[0].length-1;[...$('clips').children].forEach((b,j)=>b.setAttribute("aria-pressed",String(j===id)));draw()
+}
+clips.forEach((clip,n)=>{let b=document.createElement("button");b.textContent=clip.title;b.onclick=()=>choose(n);$("clips").append(b)});
+$('play').onclick=()=>{if(playing){pause()}else{playing=true;t0=performance.now();$('play').textContent="暂停"}};
+$('next').onclick=()=>{pause();step(1)};$('prev').onclick=()=>{pause();step(-1)};
+$('seek').oninput=()=>{pause();i=Number($('seek').value);draw()};
+$('mode').onclick=()=>{split=!split;draw()};$('zoom').onclick=()=>{zoom=zoom===1?2.6:1;draw()};
+$('left').onchange=$('right').onchange=()=>draw();$('reset').onclick=()=>choose(id);
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);let r=canvas.getBoundingClientRect(),p=(e.clientX-r.left)/r.width;
+ drag={x:e.clientX,y:e.clientY,old:[...center],line:split&&(zoom===1||Math.abs(p-div)<.08)};
+ if(drag.line){div=clamp(p,.01,.99);draw()}};
+canvas.onpointermove=e=>{if(!drag)return;let r=canvas.getBoundingClientRect();
+ if(drag.line){div=clamp((e.clientX-r.left)/r.width,.01,.99)}
+ else if(zoom>1){center=[clamp(drag.old[0]-(e.clientX-drag.x)*(split?1:2)/r.width/zoom,0,1),clamp(drag.old[1]-(e.clientY-drag.y)/r.height/zoom,0,1)]}
+ draw()};
+canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
+document.onkeydown=e=>{if(["SELECT","INPUT"].includes(e.target.tagName))return;
+ const button=({"ArrowLeft":"prev","ArrowRight":"next"," ":"play"})[e.key];if(button){e.preventDefault();$(button).click()}};
+choose(0);requestAnimationFrame(tick);
+</script>
+</body>
+</html>

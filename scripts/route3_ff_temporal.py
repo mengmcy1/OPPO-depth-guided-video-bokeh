@@ -95,12 +95,13 @@ def evaluate(version, relative=False):
             print("clip", name, f, round(monotonic() - started, 2), flush=True)
 
 
-def report():
+def report(destination=None):
+    destination = destination or DEST
     summary = {}
     all_v = defaultdict(list)
     counts = defaultdict(int)
     for name in plan()["scenes"]:
-        dest = DEST / name
+        dest = destination / name
         by_scene = summary[name] = {}
         errors = {}
         prior_masks = None
@@ -143,7 +144,7 @@ def report():
         r["far_db"] = float(
             -10 * np.log10(sum(v["far_sse"] for v in vals) / (3 * sum(v["pixels"] for v in vals)))
         )
-    save_json(DEST / "summary.json", summary)
+    save_json(destination / "summary.json", summary)
 
 
 if __name__ == "__main__":

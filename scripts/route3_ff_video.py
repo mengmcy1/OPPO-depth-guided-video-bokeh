@@ -79,11 +79,20 @@ def prior(args):
     model = DepthAnything3.from_pretrained(str(args.da3)).eval().cuda()
     meta = json.loads((args.output / "clip.json").read_text())
     chunks = []
-    for start, end in clip_ranges(meta["count"], args.window):
+    from src.ff_windows import bridge_ranges
+
+    ranges = list(clip_ranges(meta["count"], args.window))
+    windows = [(a, b, None) for a, b in ranges]
+    if args.bridge:
+        windows.extend(bridge_ranges(ranges, args.window))
+    for start, end, seam in sorted(windows):
         rgb = [np.load(args.output / "inputs" / f"{i:06}.npy") for i in range(start, end)]
         data, audit = run_mode(model, "estimated", list(range(end - start)), rgb, None, None, args.resolution)
         np.savez(args.output / "inputs" / f"prior-{start:06}.npz", **data)
-        chunks.append(dict(start=start, end=end, **audit))
+        row = dict(start=start, end=end, **audit)
+        if seam is not None:
+            row["seam"] = seam
+        chunks.append(row)
     (args.output / "prior.json").write_text(json.dumps(chunks, indent=2) + "\n")
 
 
@@ -108,6 +117,7 @@ def extract(args):
         "roi": box,
         "fps": args.fps or fps,
         "window": args.window,
+        "bridge": args.bridge,
         "process_res": args.resolution,
         "model": args.da3.name,
     }
@@ -119,6 +129,7 @@ def extract(args):
             str(args.video),
             str(args.output),
             "--prior-worker",
+            *(["--bridge"] if args.bridge else []),
             "--window",
             str(args.window),
             "--da3",
@@ -130,7 +141,7 @@ def extract(args):
     )
 
 
-def estimate(root, weights, fx=None, save=True):
+def window_predictions(root, weights, fx=None, surface_weights=None):
     import torch
     from route3_ff_model import encode, load_frozen, load_layers, window
     from route3_ovg_data import srgb_to_linear
@@ -138,13 +149,14 @@ def estimate(root, weights, fx=None, save=True):
     torch.set_num_threads(2)
     net, tear = load_frozen()
     model = load_layers(weights)
+    if surface_weights is not None:
+        from src.ff_surface import load_surface
+
+        correction = load_surface(surface_weights)
 
     def cpu(x):
         return x.detach().cpu().numpy()
 
-    dest = root / "gaussians"
-    if save:
-        dest.mkdir()
     with torch.inference_mode():
         for row in json.loads((root / "prior.json").read_text()):
             s, e = row["start"], row["end"]
@@ -163,6 +175,8 @@ def estimate(root, weights, fx=None, save=True):
                 x = window(images, da, i, intrinsics)
                 feat, z, t = encode(net, tear, x)
                 pred = model(feat)
+                if surface_weights is not None:
+                    pred = correction.refine(feat, pred)
                 packed = {
                     "K": intrinsics[i],
                     "z": cpu(pred["front"][0]),
@@ -172,9 +186,19 @@ def estimate(root, weights, fx=None, save=True):
                     "base": cpu(z[0]),
                     "prob": cpu(pred["prob"][0]),
                 }
-                if save:
-                    np.savez(dest / f"{s + i:06}.npz", **packed)
-                yield s + i, rgb, packed
+                yield row, s + i, rgb, packed
+
+
+def estimate(root, weights, fx=None, save=True, surface_weights=None):
+    from src.ff_windows import merge_windows
+
+    dest = root / "gaussians"
+    if save:
+        dest.mkdir()
+    for i, rgb, packed in merge_windows(window_predictions(root, weights, fx, surface_weights)):
+        if save:
+            np.savez(dest / f"{i:06}.npz", **packed)
+        yield i, rgb, packed
 
 
 def from_cache(root, n):
@@ -209,26 +233,51 @@ def render_video(args):
     video = (
         from_cache(root, clip["count"])
         if args.reuse
-        else estimate(root, args.weights, args.fx, args.keep_layers)
+        else estimate(root, args.weights, args.fx, args.keep_layers, args.surface)
     )
+    if args.center_blend:
+        from src.ff_radiance import center_policy, load_center, use_center
+
+        center_blend = load_center(args.center_blend)
+    if args.rear_gate:
+        from src.ff_radiance import apply_gate, load_gate
+
+        rear_gate = load_gate(args.rear_gate)
+    a, b, w, h = clip["roi"]
+    if args.render_long_side:
+        from src.ff_detail import lift, output_shape
+
+        full_source = frames(args.video)
+        w, h = output_shape(clip["roi"], args.render_long_side)
+        a = b = 0
     tracks = {}
+    track_high = False
     if args.track_sam or args.track_file:
-        from route3_ff_track import stabilize, subject_track
+        from route3_ff_track import extend_background, stabilize, subject_track
 
         if args.track_file:
             with np.load(args.track_file) as saved:
                 masks = saved["masks"]
-            if masks.shape != (clip["count"], 512, 512) or masks.dtype != bool:
+            track_high = bool(args.render_long_side and masks.shape == (clip["count"], h, w))
+            if (not track_high and masks.shape != (clip["count"], 512, 512)) or masks.dtype != bool:
                 raise ValueError("Tracking cache must match this video")
             tracks = dict(enumerate(masks))
         else:
-            tracks = subject_track(root, clip, args.focus, args.track_sam, args.output / "tracked-rgb")
+            track_high = bool(args.render_long_side)
+            tracks = subject_track(
+                root,
+                clip,
+                args.focus,
+                args.track_sam,
+                args.output / "tracked-rgb",
+                frames(args.video) if track_high else None,
+                (w, h),
+            )
         np.savez_compressed(
             args.output / "track.npz", masks=np.stack([tracks[i] for i in range(clip["count"])])
         )
         torch.cuda.empty_cache()
     select = get_focus(args, clip["roi"])
-    a, b, w, h = clip["roi"]
     fps = args.fps or clip["fps"]
     focus_values = []
     rows = []
@@ -245,10 +294,30 @@ def render_video(args):
         with torch.inference_mode():
             for i, rgb, fields in video:
                 corrected = 0
+                extension = 0
                 subject = None
-                if i in tracks:
+                if i in tracks and not track_high:
                     fields, subject, corrected = stabilize(fields, tracks[i], args.subject_coc)
+                    if args.extend_background:
+                        fields, extension = extend_background(fields, tracks[i], rgb, subject)
                 value = subject if subject is not None and args.focus_m is None else select(fields["z"])
+                if args.render_long_side:
+                    pair = next(full_source, None)
+                    if pair is None:
+                        raise ValueError("Source ends before the cached clip")
+                    raw = pair[0]
+                    verify, roi = letters(raw)
+                    if list(roi) != clip["roi"] or not np.array_equal(
+                        verify, np.load(root / "inputs" / f"{i:06}.npy")
+                    ):
+                        raise ValueError("The cached prediction does not match this source frame")
+                    rgb, fields = lift(raw, rgb, fields, clip["roi"], (w, h))
+                if i in tracks and track_high:
+                    fields, subject, corrected = stabilize(fields, tracks[i], args.subject_coc)
+                    if args.extend_background:
+                        fields, extension = extend_background(fields, tracks[i], rgb, subject)
+                    if subject is not None and args.focus_m is None:
+                        value = subject
                 focus_values.append(value)
                 focus = float(1 / np.median(1 / np.array(focus_values[-args.smooth :])))
                 tensors = [
@@ -262,9 +331,22 @@ def render_video(args):
                     args.f_number,
                     args.samples,
                     args.focal_mm / 1000.0,
+                    diagnostics=bool(args.rear_gate or args.center_blend),
+                    focus_visibility=args.center_policy in ("center", "common"),
                     gate_focus=args.gate,
                     relative=args.relative_focus,
                 )
+                if args.center_blend:
+                    probability = torch.as_tensor(fields["prob"], device="cuda")
+                    _, alpha = use_center(
+                        center_blend, gs, result, probability, focus, args.f_number, args.focal_mm / 1000.0
+                    )
+                    result["layers"], _ = center_policy(gs, result, alpha, args.center_policy)
+                if args.rear_gate:
+                    probability = torch.as_tensor(fields["prob"], device="cuda")
+                    result["layers"], _ = apply_gate(
+                        rear_gate, gs, result, probability, focus, args.f_number, args.focal_mm / 1000.0
+                    )
                 image = linear_to_srgb(
                     result["relative" if args.relative_focus else ("gated" if args.gate else "layers")]
                 ).clamp(0, 1)
@@ -276,6 +358,7 @@ def render_video(args):
                         "focus": focus,
                         "raw_focus": value,
                         "corrected": corrected,
+                        "extension": extension,
                         "fx": float(fields["K"][0, 0]),
                     }
                 )
@@ -297,6 +380,11 @@ def render_video(args):
         "subject_coc": args.subject_coc,
         "gate": args.gate,
         "relative_focus": args.relative_focus,
+        "surface": args.surface.parent.name if args.surface else None,
+        "rear_gate": args.rear_gate.parent.name if args.rear_gate else None,
+        "center_blend": args.center_blend.name if args.center_blend else None,
+        "center_policy": args.center_policy if args.center_blend else None,
+        "bridge": clip.get("bridge", False),
     }
     (args.output / "render.json").write_text(json.dumps(info, indent=2) + "\n")
 
@@ -308,15 +396,44 @@ def main():
     parser.add_argument("--weights", type=Path, default=DEFAULT / "layers-v3/step-2400.pt")
     parser.add_argument("--da3-python", type=Path, default=ROOT.parent / "envs/infinisplat-v2/bin/python")
     parser.add_argument("--da3", type=Path, default=ROOT / "models/DA3NESTED-GIANT-LARGE-1.1")
+    parser.add_argument(
+        "--render-long-side",
+        type=int,
+        help="Render at a higher even sensor resolution from matching original frames, e.g. 1280",
+    )
     parser.add_argument("--window", type=int, default=11)
     parser.add_argument("--resolution", type=int, default=504)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--fps", type=float)
+    parser.add_argument("--surface", type=Path, help="Optional trained v3 surface correction")
+    parser.add_argument(
+        "--reuse-prior", type=Path, help="Use an existing clip and DA3 predictions to test new heads"
+    )
     blending = parser.add_mutually_exclusive_group()
+    blending.add_argument(
+        "--center-blend", type=Path, help="Optional learned post-integral mixture with the input observation"
+    )
+    blending.add_argument("--rear-gate", type=Path, help="Optional trained rear-layer blend")
     blending.add_argument(
         "--relative-focus", action="store_true", help="Blend back radiance using relative focus between layers"
     )
     blending.add_argument("--gate", action="store_true", help="Reduce rear contributions for in-focus surfaces")
+    parser.add_argument(
+        "--center-policy",
+        choices=["soft", "confident", "center", "common"],
+        default="soft",
+        help="How to constrain the learned mixture with pinhole RGB",
+    )
+    parser.add_argument(
+        "--bridge",
+        action="store_true",
+        help="Add a cross-window estimate and taper between predictions on the same RGB frame",
+    )
+    parser.add_argument(
+        "--extend-background",
+        action="store_true",
+        help="Use reliable exterior depth and colour near the tracked silhouette",
+    )
     parser.add_argument("--keep-layers", action="store_true")
     parser.add_argument("--reuse", type=Path, help="Read the saved representation instead of running inference")
     parser.add_argument("--fx", type=float, help="Optional calibrated focal length on the padded 512px sensor")
@@ -354,6 +471,16 @@ def main():
         )
     ):
         parser.error("Check positive camera, sampling and duration settings and image coordinates")
+    if args.extend_background and not (args.track_sam or args.track_file):
+        parser.error("Background extension uses a subject track")
+    if args.center_policy != "soft" and not args.center_blend:
+        parser.error("Select a trained --center-blend for this policy")
+    if args.bridge and (args.reuse or args.reuse_prior):
+        parser.error("Cached clips preserve their own window layout")
+    if args.reuse and (args.reuse_prior or args.surface):
+        parser.error("Use --reuse-prior for new geometry. --reuse keeps geometry fixed.")
+    if args.reuse_prior and args.prior_only:
+        parser.error("Choose either prior extraction or reuse")
     if args.window < 3 or (args.prior_only and args.reuse):
         parser.error("Use a window of at least 3 and one inference mode")
     if args.subject_coc is not None and (not (args.track_sam or args.track_file) or not 0 < args.subject_coc):
@@ -365,7 +492,10 @@ def main():
         prior(args)
         return
     args.output.mkdir(parents=True, exist_ok=False)
-    if not args.reuse:
+    if args.reuse_prior:
+        for key in ("inputs", "clip.json", "prior.json"):
+            (args.output / key).symlink_to((args.reuse_prior / key).resolve(strict=True))
+    elif not args.reuse:
         extract(args)
     if not args.prior_only:
         render_video(args)
