@@ -1,0 +1,201 @@
+{
+  "base": "8755cc6",
+  "date": "2026-12-16",
+  "device": "RTX 5090 32 GB, GPU 0",
+  "input": "DAVIS full resolution RGB resized to 720p, same tracked subjects. No bokeh targets. Prior full clips from route3-ff-track and route3-ff-transfer.",
+  "ATB": {
+    "commit": "f7a16959dd219080fb8eec0d32bb9602d8970c22",
+    "weights": "any-to-bokeh/checkpoints",
+    "seed_per_clip": 0,
+    "resolution": [
+      1024,
+      576
+    ],
+    "window": 4,
+    "overlap": 2,
+    "decode": 2,
+    "K": 16,
+    "VDA": "4f5ae23172ba60fd7bc11ef671cca678842c7072",
+    "control": "Video Depth Anything ViT-L 518. Each clip normalized as one unit, PNG8 truncation. Focus is the tracked-mask mean disparity rounded to five decimals."
+  },
+  "C": "v3 720p, K32, 50mm f/1.4. Strong uses the same input geometry and focus with --pupil-gain 3. Effective f/0.467. The automatic in-focus correction can disengage.",
+  "3DGS+VDA": {
+    "radius_per_disparity_px_720p": 24.975592529316778,
+    "calibration": "W4/D2 plane 1.2487796264658388 px/native strength at 1024. Control sensitivity only, not equivalence to optical blur. Same VDA and focal disparity as ATB, cap subject to 0.5px. Retain v3 rear ratio and colour, extend rear alone. Not metric."
+  },
+  "metric": "Common grid 1024x576. Each frame mean abs(8-bit luma - 3x3 box). Mean over frames then divide by the source value. Interior >4 px inside the original track, exterior >20 px outside. Texture and encoding affect this proxy. Median of median predicted radii (720p units), C before lift and correction, VDA plane calibration. Positive signed radius on the nearer side.",
+  "scenes": {
+    "goat": {
+      "C_radius": 0.7369287610054016,
+      "vda_radius": 10.181212425231934,
+      "C_near_fraction": 0.2651553595128425,
+      "vda_near_fraction": 0.19302088767317366,
+      "interior": {
+        "raw": 1.0,
+        "atb": 0.6732883618986993,
+        "C": 0.9704447122156551,
+        "strong": 0.7537815749822295,
+        "vda": 0.9467342863182245
+      },
+      "exterior": {
+        "raw": 1.0,
+        "atb": 0.22816549180245824,
+        "C": 0.8156216181627114,
+        "strong": 0.535685962597647,
+        "vda": 0.280275328188975
+      },
+      "n": 33,
+      "atb_seconds": 19.661003962159157,
+      "peak_reserved": 23.564453125,
+      "max_control_error": 8.58306884765625e-06,
+      "atb_allocated_gib": 19.717045307159424,
+      "vda_seconds": 2.883222348988056
+    },
+    "libby": {
+      "C_radius": 1.3174062967300415,
+      "vda_radius": 1.983380675315857,
+      "C_near_fraction": 0.16886286267177958,
+      "vda_near_fraction": 0.3807996538783495,
+      "interior": {
+        "raw": 1.0,
+        "atb": 0.8268212600792718,
+        "C": 0.9846945772516643,
+        "strong": 0.8094382538142584,
+        "vda": 0.9986037154522409,
+        "bridge": 0.9846452971073324
+      },
+      "exterior": {
+        "raw": 1.0,
+        "atb": 0.5438331847945707,
+        "C": 0.6575837606230138,
+        "strong": 0.4584119771178745,
+        "vda": 0.6384115344074756,
+        "bridge": 0.6854194295968155
+      },
+      "n": 33,
+      "atb_seconds": 20.21086772158742,
+      "peak_reserved": 23.564453125,
+      "max_control_error": 8.58306884765625e-06,
+      "atb_allocated_gib": 19.717045307159424,
+      "vda_seconds": 3.534213788807392
+    },
+    "dog": {
+      "C_radius": 1.6115109324455261,
+      "vda_radius": 3.870074152946472,
+      "C_near_fraction": 0.6666713099760222,
+      "vda_near_fraction": 0.25977300150222515,
+      "interior": {
+        "raw": 1.0,
+        "atb": 0.6665956239488824,
+        "C": 1.0564422265839617,
+        "strong": 0.9341948833083925,
+        "vda": 1.049017284398447
+      },
+      "exterior": {
+        "raw": 1.0,
+        "atb": 0.39768179535503423,
+        "C": 0.6575865691080268,
+        "strong": 0.3832279321981317,
+        "vda": 0.43419564403836075
+      },
+      "n": 60,
+      "atb_seconds": 34.999132581055164,
+      "peak_reserved": 23.564453125,
+      "max_control_error": 9.059906005859375e-06,
+      "atb_allocated_gib": 19.71818208694458,
+      "vda_seconds": 4.417489022016525
+    },
+    "swan": {
+      "C_radius": 3.2577418088912964,
+      "vda_radius": 13.626911640167236,
+      "C_near_fraction": 0.19394538813820017,
+      "vda_near_fraction": 0.0016203939276694416,
+      "interior": {
+        "raw": 1.0,
+        "atb": 0.698926732140488,
+        "C": 0.9637761129581432,
+        "strong": 0.755717201448889,
+        "vda": 0.9500376561676863
+      },
+      "exterior": {
+        "raw": 1.0,
+        "atb": 0.15403643315564367,
+        "C": 0.4159847238337603,
+        "strong": 0.2876374635204625,
+        "vda": 0.25155068649798046
+      },
+      "n": 50,
+      "atb_seconds": 29.366787895560265,
+      "peak_reserved": 23.564453125,
+      "max_control_error": 9.641051292419434e-06,
+      "atb_allocated_gib": 19.718754291534424,
+      "vda_seconds": 4.230965919792652
+    }
+  },
+  "pole": {
+    "region": "Post hoc. Geometric medians on 15x85 y420:505 near the pillar axis. For brightness, align the same raw patch at f027 via NCC, compare f026-027 and f027-028 on the aligned 720p sensor, ATB cubic resize. Mean absolute difference of signed luma steps vs raw. Left edge contains background and dog. Not pure flicker.",
+    "median_radius_26_28": {
+      "C": [
+        6.627764701843262,
+        4.11043643951416,
+        6.984736442565918
+      ],
+      "spatial": [
+        6.627764701843262,
+        4.087863922119141,
+        6.984736442565918
+      ],
+      "temporal": [
+        6.423825263977051,
+        6.404597282409668,
+        6.972583770751953
+      ]
+    },
+    "excess_luma": {
+      "C": {
+        "centre": 3.8521568775177,
+        "left": 5.1289591789245605,
+        "band": 4.6063127517700195
+      },
+      "bridge": {
+        "centre": 3.784705877304077,
+        "left": 4.915384769439697,
+        "band": 4.433142185211182
+      },
+      "spatial": {
+        "centre": 3.9356863498687744,
+        "left": 5.152488708496094,
+        "band": 4.643758773803711
+      },
+      "temporal": {
+        "centre": 4.190587997436523,
+        "left": 5.176470756530762,
+        "band": 4.671592712402344
+      },
+      "strong": {
+        "centre": 6.65490198135376,
+        "left": 13.087782859802246,
+        "band": 9.891678810119629
+      },
+      "vda": {
+        "centre": 2.716862678527832,
+        "left": 3.4529411792755127,
+        "band": 3.4734575748443604
+      },
+      "atb": {
+        "centre": 2.3090195655822754,
+        "left": 3.1122171878814697,
+        "band": 2.6516499519348145
+      }
+    },
+    "min_ncc_26_28": 0.9267392158508301
+  },
+  "decision": "Keep C, leave virtual pupil multiplier configurable. Prefer VDA controls for the next ablation. Neither correction solved the observed flicker. Do not promote on four clips.",
+  "artifacts": {
+    "root": "outputs/route3-ff-atb-2026-12-16",
+    "web": "web/index.html",
+    "report": "汇总.md",
+    "frames": "{clip}/appearance.json",
+    "pole": "post-align.json"
+  }
+}

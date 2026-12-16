@@ -230,6 +230,7 @@ def render_video(args):
     from src.ff_splat import build_frame, integrate
 
     root = args.reuse or args.output
+    effective_stop = args.f_number / args.pupil_gain
     clip = json.loads((root / "clip.json").read_text())
     if args.reuse and not (root / "gaussians").is_dir():
         raise ValueError("--reuse requires a clip processed with --keep-layers")
@@ -337,7 +338,7 @@ def render_video(args):
                             (w, h),
                             interpolation=cv2.INTER_NEAREST_EXACT,
                         ).astype(bool)
-                    lens_px = float(fields["K"][0, 0]) * args.focal_mm / (2000 * args.f_number)
+                    lens_px = float(fields["K"][0, 0]) * args.focal_mm / (2000 * effective_stop)
                     matte = estimate_silhouette(
                         rgb,
                         m,
@@ -355,7 +356,7 @@ def render_video(args):
                 result = integrate(
                     gs,
                     focus,
-                    args.f_number,
+                    effective_stop,
                     args.samples,
                     args.focal_mm / 1000.0,
                     diagnostics=bool(args.rear_gate or args.center_blend),
@@ -367,13 +368,13 @@ def render_video(args):
                 if args.center_blend:
                     probability = torch.as_tensor(fields["prob"], device="cuda")
                     _, alpha = use_center(
-                        center_blend, gs, result, probability, focus, args.f_number, args.focal_mm / 1000.0
+                        center_blend, gs, result, probability, focus, effective_stop, args.focal_mm / 1000.0
                     )
                     result["layers"], _ = center_policy(gs, result, alpha, args.center_policy)
                 if args.rear_gate:
                     probability = torch.as_tensor(fields["prob"], device="cuda")
                     result["layers"], _ = apply_gate(
-                        rear_gate, gs, result, probability, focus, args.f_number, args.focal_mm / 1000.0
+                        rear_gate, gs, result, probability, focus, effective_stop, args.focal_mm / 1000.0
                     )
                 image = linear_to_srgb(
                     result["relative" if args.relative_focus else ("gated" if args.gate else "layers")]
@@ -402,6 +403,8 @@ def render_video(args):
         "fps": fps,
         "seconds": monotonic() - started,
         "aperture": args.f_number,
+        "pupil_gain": args.pupil_gain,
+        "effective_stop": effective_stop,
         "physical_focal_length_mm": args.focal_mm,
         "samples": args.samples,
         "source": "cached" if args.reuse else args.weights.parent.name + "/" + args.weights.name,
@@ -526,6 +529,12 @@ def main():
         help="Inverse-focus median length (default 1 with tracked partial coverage, 3 otherwise)",
     )
     parser.add_argument("--f-number", type=float, default=1.4)
+    parser.add_argument(
+        "--pupil-gain",
+        type=float,
+        default=1.0,
+        help="Scale the virtual aperture radius at fixed focus and camera intrinsics. Default 1.",
+    )
     parser.add_argument("--samples", type=int, default=64)
     parser.add_argument("--prior-worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--prior-only", action="store_true")
@@ -538,6 +547,7 @@ def main():
             args.fx,
             args.focal_mm,
             args.f_number,
+            args.pupil_gain,
             args.samples,
             args.fps,
             args.resolution,

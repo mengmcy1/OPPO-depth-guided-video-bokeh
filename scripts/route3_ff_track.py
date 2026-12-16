@@ -90,7 +90,7 @@ def stabilize(fields, mask, subject_coc=None):
     )
 
 
-def extend_background(fields, mask, rgb, subject):
+def extend_background(fields, mask, rgb, subject, *, radius_px=None):
     """Propagate only farther exterior evidence around a tracked surface.
 
     The strip spans at most one projected subject-to-infinity separation at
@@ -101,6 +101,8 @@ def extend_background(fields, mask, rgb, subject):
     if subject is None or not mask.any() or mask.all():
         return fields, 0
     radius = max(1, int(np.ceil(fields["K"][0, 0] * 0.025 / 1.4 / subject)))
+    if radius_px is not None:
+        radius = max(1, int(radius_px))
     radius = min(radius, max(mask.shape) // 8)
     exterior = cv2.distanceTransform((~mask).astype("uint8"), cv2.DIST_L2, 5)
     interior = cv2.distanceTransform(mask.astype("uint8"), cv2.DIST_L2, 5)

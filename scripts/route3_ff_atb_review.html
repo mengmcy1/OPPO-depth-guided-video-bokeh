@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化 · 原片与 ATB 同步对照</title>
+<style>
+:root{color-scheme:dark;--ink:#f1f6f8;--muted:#abbdc5;--mint:#7ae6c4;--edge:#34434c}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#0c1319;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(100%,1670px);margin:auto;padding:14px clamp(10px,2.2vw,38px)}
+header,nav,.bar,.group,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.bar,footer{justify-content:space-between}
+header{margin-bottom:12px}
+h1{font-size:23px;letter-spacing:.05em;margin:0;font-weight:650}
+small,footer{color:var(--muted);font-size:13px}
+a{color:var(--mint);text-underline-offset:4px}
+button,select{background:#1a2630;color:var(--ink);border:1px solid var(--edge);border-radius:7px;font:inherit;cursor:pointer;padding:5px 12px;min-height:36px}
+button:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true],#play{background:var(--mint);color:#0c2821;border-color:var(--mint)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ffe09a}
+#stage{display:grid;gap:5px;max-width:100%;margin:10px auto;background:#080e12;touch-action:none;align-items:center}
+figure{margin:0;min-width:0;position:relative;overflow:hidden}
+canvas{display:block;width:100%;cursor:zoom-in}
+figcaption{position:absolute;top:8px;left:8px;background:rgba(6,16,20,.84);padding:3px 10px;border-radius:5px;font-size:14px;letter-spacing:.03em;pointer-events:none}
+figcaption em{font-style:normal;color:var(--mint);margin-right:6px;font-weight:bold}
+#controls{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+#step{flex:1;min-width:94px;height:25px;accent-color:var(--mint)}
+#pos{font:15px monospace;color:var(--mint);min-width:63px}
+#hint{margin:10px 0 8px;padding:10px 13px;background:#16242c;border-left:3px solid var(--mint)}
+#compare{margin:8px 0}
+#compare[hidden],video[hidden]{display:none}
+details{color:var(--muted);margin:8px 0;font-size:14px}
+summary{cursor:pointer}p{margin:6px 0}
+#error{color:#ffc483}
+@media(max-width:750px){body{font-size:13px}h1{font-size:18px}button,select{padding:5px 8px;min-height:34px}figcaption{font-size:11px;padding:1px 5px;top:3px;left:3px}nav,.group,.bar,header,#controls{gap:5px}#stage{gap:3px;margin:8px auto}#pos{font-size:13px;min-width:55px}#compare select{max-width:44vw}main{padding-top:9px}}
+</style>
+</head>
+<body><main>
+<header><h1>视频虚化 · 同帧对照</h1><small id="meta"></small></header>
+<div class="bar"><nav id="clips" aria-label="视频片段"></nav>
+<div class="group">
+<button id="grid">综合对照</button><button id="strength">光圈强度</button><button id="pair">两两放大</button>
+</div></div>
+<div class="group" id="compare" hidden><select id="left" aria-label="左侧"></select><span>与</span><select id="right" aria-label="右侧"></select></div>
+<div id="stage" aria-label="同步播放器"></div>
+<video id="v" muted loop playsinline hidden preload="auto"></video>
+<div id="controls">
+<button id="play">播放</button><button id="prev" aria-label="上一帧">‹</button><button id="next" aria-label="下一帧">›</button>
+<span id="pos"></span><input type="range" id="step" min="0" value="0" aria-label="逐帧位置">
+<select id="speed" aria-label="速度"><option value="0.25">¼ 速</option><option value="0.5">½ 速</option><option value="1" selected>原速</option></select>
+<button id="zoom">局部放大</button><button id="reset">复位</button>
+</div>
+<div id="error" role="alert"></div>
+<div id="hint"></div>
+<footer><span>空格播放或暂停　·　左右键逐帧　·　点击放大，拖动平移</span><a id="download" download>下载同屏视频 ↓</a></footer>
+<details><summary>各版本怎么读</summary>
+<p>输入原片来自 DAVIS 帧序列。所有对照沿用同一段视频、同一帧序和首帧单点得到的主体跟踪，原片没有防抖。整段以 24 帧/秒播放。画面统一为 1024 × 576，局部为相同裁块。</p>
+<p>ATB 使用 Any-to-Bokeh 作者模型、视频深度 Video Depth Anything（VDA）和原生强度 K=16。为适配显存，每个窗口 4 帧，重叠 2 帧，解码分块 2 帧。</p>
+<p>C 是原有的双层 3DGS 跟焦，使用 50 mm、f/1.4。三倍光圈保持 C 的场景和焦点，将虚拟光圈半径乘 3，变得离焦的轮廓会自动退出焦内修正。跨窗融合增加相邻窗口间的重叠预测。</p>
+<p>3DGS + VDA 采用 ATB 同一份归一化视差和焦点，按平面标定换算参考半径，沿用高斯后层和主体清晰保护。这个实验额外用了 VDA，不能据此认为各方法的实际虚化强度完全相同。实拍没有虚化真值。</p>
+</details>
+</main>
+<script>
+const clips=__CLIPS__,labels=__LABELS__, $=id=>document.getElementById(id),v=$('v');
+const ext=v.canPlayType('video/mp4; codecs="avc1.640028"')?'.mp4':'.webm';
+const bound=(x,a,b)=>Math.min(b,Math.max(a,x));
+let state,layout='grid',panes=[],step=0,zoom=1,cx=.5,cy=.5,drag=null,serial=0;
+const rail=()=>state.code==='rail';
+const index=t=>bound(Math.floor(t*state.fps+.002),0,state.count-1);
+function draw(j=step){
+ if(v.readyState<2||v.videoWidth!==state.width*3||v.videoHeight!==state.height*2)return;
+ step=j;$('step').value=j;
+ $('pos').textContent=String(j+state.origin).padStart(2,'0')+' / '+(state.count+state.origin-1);
+ const w=state.width,h=state.height,sw=w/zoom,sh=h/zoom;
+ const sx=bound(cx*w-sw/2,0,w-sw),sy=bound(cy*h-sh/2,0,h-sh);
+ for(const {c,k} of panes){
+   c.getContext('2d',{alpha:false}).drawImage(v,(k%3)*w+sx,Math.floor(k/3)*h+sy,sw,sh,0,0,w,h);
+   c.style.cursor=zoom===1?'zoom-in':'grab';
+ }
+}
+function size(){
+ const cols=innerWidth<690?(layout==='pair'?1:2):layout==='pair'?2:rail()?3:2;
+ const rows=Math.ceil(panes.length/cols),limit=Math.max(380,innerHeight-244);
+ $('stage').style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';
+ $('stage').style.width=Math.floor(limit*state.width/state.height*cols/rows)+'px';
+}
+function rebuild(){
+ let keys=rail()?state.keys:layout==='strength'?['raw','atb','C','strong']:['raw','atb','C','vda'];
+ if(layout==='pair')keys=[$('left').value,$('right').value];
+ $('compare').hidden=layout!=='pair';$('strength').hidden=rail();
+ for(const k of ['grid','strength','pair'])$(k).setAttribute('aria-pressed',String(layout===k));
+ $('stage').replaceChildren();
+ panes=keys.map(key=>{
+   const f=document.createElement('figure'), c=document.createElement('canvas'),l=document.createElement('figcaption');
+   l.textContent=labels[key];c.width=state.width;c.height=state.height;
+   c.setAttribute('aria-label',labels[key]); f.append(c,l);$('stage').append(f);
+   return {c,k:state.keys.indexOf(key)}
+ });
+ $('hint').textContent=rail()?'第 23 至 30 帧按栏杆位置取相同裁块，初始停在第 27 帧。留意青色杆左缘和狗后腿交界处，原片本身就有浅色斜纹。':
+ layout==='strength'?'下排只变动虚拟光圈半径，留意主体、地面和远处纹理是否一起变糊。':
+ layout==='pair'?'可以任选两种方法，点按同一位置放大两边。对照图来自同一个视频帧。':
+ ({goat:'看羊角、长毛和远处山坡。下排使用同一套高斯渲染器，右侧改用 ATB 的视频深度控制。',dog:'原片保留了跟拍晃动和运动拖影。比较眼睛、尾巴和后方的草地。',libby:'比较狗身、草地和前景栏杆。第 11 至 12 帧为窗口交界，第 27 帧可切到栏杆局部。',swan:'对比眼睛、喙尖和颈部边缘，也留意远处叶子与水面纹理。'})[state.code];
+ size();draw();
+}
+function mark(){ $('play').textContent=v.paused?'播放':'暂停' }
+function rate(){v.playbackRate=Number($('speed').value)*(rail()?4:1)}
+function seek(j){v.pause();step=(j+state.count)%state.count;v.currentTime=(step+.08)/state.fps}
+function reset(){zoom=1;cx=.5;cy=.5;$('zoom').textContent='局部放大';draw()}
+function pick(clip){
+ const ticket=++serial;
+ v.pause();state=clip;step=rail()?4:0;layout='grid';zoom=1;cx=.5;cy=.5;
+ $('error').textContent='';$('zoom').textContent='局部放大';
+ for(const b of $('clips').children)b.setAttribute('aria-pressed',String(b.dataset.clip===clip.code));
+ $('speed').value=rail()?'0.25':'1';$('step').max=state.count-1;
+ $('meta').textContent=rail()?'隔栏奔跑   /   第 23–30 帧   /   栏杆居中':'共 '+state.count+' 帧   /   24 帧每秒   /   同步播放';
+ $('download').href=clip.code+'/compare.mp4';$('download').download=clip.code+'-compare.mp4';
+ for(const k of ['left','right'])$(k).replaceChildren(...state.keys.map(x=>new Option(labels[x],x)));
+ $('left').value=rail()?'C':'atb';$('right').value=rail()?state.keys[3]:'vda';
+ v.onloadedmetadata=()=>{if(ticket!==serial)return; rate();if(rail())seek(4);else v.play().catch(mark)};
+ v.src=clip.code+'/views'+ext;
+ rebuild();mark();
+}
+for(const clip of clips){
+ const b=document.createElement('button');b.textContent=clip.name;b.dataset.clip=clip.code;b.onclick=()=>pick(clip);$('clips').append(b)
+}
+for(const k of ['grid','strength','pair'])$(k).onclick=()=>{layout=k;rebuild()};
+for(const k of ['left','right'])$(k).onchange=rebuild;
+$('play').onclick=()=>{if(v.paused)v.play().catch(mark);else v.pause()};
+$('speed').onchange=rate;$('step').oninput=()=>seek(Number($('step').value));
+$('prev').onclick=()=>seek(step-1);$('next').onclick=()=>seek(step+1);
+$('reset').onclick=reset;
+function magnify(x,y){if(zoom>1)return reset();zoom=2.5;cx=x;cy=y;$('zoom').textContent='恢复全图';draw()}
+$('zoom').onclick=()=>magnify(.50,rail() ? .55 : .50);
+$('stage').onpointerdown=e=>{
+ if(e.target.tagName!=='CANVAS')return;
+ e.target.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cy,box:e.target.getBoundingClientRect(),moved:false}
+};
+$('stage').onpointermove=e=>{
+ if(!drag||zoom===1)return;
+ const x=e.clientX-drag.x,y=e.clientY-drag.y;
+ if(Math.abs(x)+Math.abs(y)>3)drag.moved=true;
+ cx=bound(drag.cx-x/drag.box.width/zoom,.5/zoom,1-.5/zoom);cy=bound(drag.cy-y/drag.box.height/zoom,.5/zoom,1-.5/zoom);draw()
+};
+$('stage').onpointerup=e=>{if(drag&&!drag.moved)magnify((e.clientX-drag.box.left)/drag.box.width,(e.clientY-drag.box.top)/drag.box.height);drag=null};
+$('stage').onpointercancel=()=>{drag=null};
+for(const ev of ['play','pause'])v.addEventListener(ev,mark);
+for(const ev of ['seeked','loadeddata'])v.addEventListener(ev,()=>draw(index(v.currentTime)));
+v.onerror=()=>{$('error').textContent='当前浏览器未能解码。可下载同屏视频查看。'};
+function tick(_now,metadata){
+ if(state&&!v.seeking&&v.readyState>=2)draw(index(metadata.mediaTime));
+ v.requestVideoFrameCallback(tick)
+}
+if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick);
+else{function next(){if(state&&!v.paused)draw(index(v.currentTime));requestAnimationFrame(next)}requestAnimationFrame(next)}
+window.onresize=size;
+document.onkeydown=e=>{if(['SELECT','INPUT'].includes(e.target.tagName))return;
+const k=({' ':'play','ArrowLeft':'prev','ArrowRight':'next'})[e.key];if(k){e.preventDefault();$(k).click()}};
+function fromHash(){pick(clips.find(x=>x.code===location.hash.slice(1))||clips[0])}
+window.addEventListener('hashchange',fromHash);
+fromHash();
+</script></body></html>
