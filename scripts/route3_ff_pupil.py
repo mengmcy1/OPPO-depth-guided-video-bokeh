@@ -48,7 +48,20 @@ def inputs(code, selected=None):
 
 
 def render_frame(
-    rgb, fields, focus, mask, matte, *, samples=96, scale=1.35, backing="resolve", crop=None, stop=1.4
+    rgb,
+    fields,
+    focus,
+    mask,
+    matte,
+    *,
+    samples=96,
+    scale=1.35,
+    backing="resolve",
+    crop=None,
+    stop=1.4,
+    front_raster=None,
+    child_opacity=None,
+    refine_depth=None,
 ):
     k = fields["K"].copy()
     lens = float(k[0, 0]) * 0.025 / stop
@@ -68,14 +81,25 @@ def render_frame(
     c = prefilter(c, lens * (1 / z - 1 / focus), samples, scale)
     back = prefilter(back, lens * (1 / z2 - 1 / focus), samples, scale)
     gs = build_frame(
-        c, torch.as_tensor(k, device="cuda"), z, z2, back, fields["tears"][:, y : y + h, x : x + w]
+        c,
+        torch.as_tensor(k, device="cuda"),
+        z,
+        z2,
+        back,
+        fields["tears"][:, y : y + h, x : x + w],
+        refine_depth=refine_depth,
     )
+    if child_opacity is not None and samples > 1 and lens > 0:
+        op = torch.as_tensor(child_opacity[sl], device=c.device)
+        gs.front = replace(gs.front, opacities=op.repeat_interleave(5, 0).repeat_interleave(5, 1).flatten())
     # Keep the pinhole observation separate from the colour of a finite-aperture emitter.
     gs.rgb = torch.as_tensor(raw[sl], device="cuda")
     disk = aperture_disk(samples, 0.025 / stop, device="cuda", dtype=c.dtype)
     total = torch.zeros_like(c)
     for part in disk.split(16):
-        result = integrate(gs, focus, stop, len(part), silhouette=matte, pupil_offsets=part)
+        result = integrate(
+            gs, focus, stop, len(part), silhouette=matte, pupil_offsets=part, front_raster=front_raster
+        )
         total += result["layers"] * (len(part) / samples)
     if not torch.isfinite(total).all():
         raise ValueError("Nonfinite aperture output")
@@ -87,21 +111,28 @@ def encode(v):
 
 
 @torch.inference_mode()
-def run(code):
-    dest = DEST / code
+def run(code, *, fast=False):
+    root = DEST.with_name("route3-ff-pupil-fast-2026-12-17") if fast else DEST
+    dest = root / code
+    options = {}
+    if fast:
+        from src.ff_small_splat import SmallSplat
+
+        kernel = SmallSplat(root / "kernel")
+        options.update(front_raster=kernel, refine_depth=kernel.subdivide)
     dest.mkdir(parents=True)
     rows = []
     t = time.monotonic()
     torch.cuda.reset_peak_memory_stats()
     with writer(dest / "bokeh.mp4", 24) as film:
         for i, *args in inputs(code):
-            image, row = render_frame(*args)
+            image, row = render_frame(*args, **options)
             pixels = encode(image)
             film.append_data(pixels)
             if i in [0, 9, 15, SIZES[code] - 1]:
                 if not cv2.imwrite(str(dest / f"{i + 1:03d}.png"), pixels[:, :, ::-1]):
                     raise OSError("PNG export")
-                zero, _ = render_frame(*args, samples=1, stop=float("inf"))
+                zero, _ = render_frame(*args, samples=1, stop=float("inf"), **options)
                 source = torch.as_tensor(args[0], device=zero.device)
                 row["zero_psnr"] = -10 * np.log10(
                     max(1.0e-12, float((linear_to_srgb(source) - linear_to_srgb(zero)).square().mean()))
@@ -116,6 +147,7 @@ def run(code):
             "samples": 96,
             "scale": 1.35,
             "frames": rows,
+            **({"fast_calls": kernel.calls, "fallbacks": kernel.fallbacks} if fast else {}),
             "seconds": time.monotonic() - t,
             "peak_gib": torch.cuda.max_memory_reserved() / 2**30,
         },
@@ -127,4 +159,8 @@ if __name__ == "__main__":
     parser.add_argument("code", choices=SIZES)
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
-    run(parser.parse_args().code)
+    parser.add_argument(
+        "--fast", action="store_true", help="CUDA foreground and subdivision, in a new output directory"
+    )
+    args = parser.parse_args()
+    run(args.code, fast=args.fast)

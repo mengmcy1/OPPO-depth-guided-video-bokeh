@@ -25,14 +25,25 @@ def highpass(gray):
     return gray - cv2.blur(gray, (3, 3))
 
 
-def measure(d, code, j, previous):
+def measure(d, code, j, previous, *, extra_methods=()):
     y, x, h, w = d["box"]
     dist = d["distance"]
     band = np.abs(dist) <= 2
     fur = (dist > 4) & (dist <= 16)
     methods = [
         k
-        for k in [*METHODS, "both", "texture", "nomatte", "rim", "blur", "learned", "guard", "binary"]
+        for k in [
+            *METHODS,
+            "both",
+            "texture",
+            "nomatte",
+            "rim",
+            "blur",
+            "learned",
+            "guard",
+            "binary",
+            *extra_methods,
+        ]
         if k in d
     ]
     gray = {k: cv2.cvtColor(d[k].astype("f"), cv2.COLOR_RGB2GRAY) for k in methods}

@@ -22,12 +22,14 @@ class LayeredFrame:
     K: torch.Tensor
 
 
-def build_frame(rgb, k, z, z2, color, tear, subdivisions=5):
+def build_frame(rgb, k, z, z2, color, tear, subdivisions=5, *, refine_depth=None):
     """All quantities in target-camera coordinates, linear light and axial metres."""
     if not torch.isfinite(z).all() or not torch.isfinite(z2).all() or (z <= 0).any() or (z2 < z).any():
         raise ValueError("Both surfaces must be finite and ordered")
     eye = torch.eye(4, device=k.device, dtype=k.dtype)
-    if subdivisions == 5:
+    if subdivisions == 5 and refine_depth is not None:
+        fine = refine_depth(z, tear)
+    elif subdivisions == 5:
         r, _, _ = subdivide(z.reciprocal().cpu().numpy(), tear)
         sub = 1 / r
         sub[..., 2, 2] = z.cpu().numpy()
@@ -89,6 +91,7 @@ def integrate(
     focus_visibility=False,
     silhouette=None,
     pupil_offsets=None,
+    front_raster=None,
 ):
     """Integrate through one pupil. A closed aperture has exactly zero rear weight."""
     if focus <= 0 or stop <= 0 or focal_length <= 0 or samples < 1:
@@ -106,7 +109,8 @@ def integrate(
         lens_px = k[0, 0] * focal_length / (2 * stop)
         sharp = in_focus(front.means[:, 2], focus, lens_px)
         front = replace(front, colors=torch.cat((front.colors, sharp[:, None]), 1))
-    v, cover = raster(front, k, focus, offsets, h, w, return_alpha=True)
+    project_front = raster if front_raster is None else front_raster
+    v, cover = project_front(front, k, focus, offsets, h, w, return_alpha=True)
     if focus_visibility:
         # The fourth channel traverses precisely the same depth sort and alpha
         # weights as linear RGB. Disoccluded sub-rays do not endorse a sharp pixel.

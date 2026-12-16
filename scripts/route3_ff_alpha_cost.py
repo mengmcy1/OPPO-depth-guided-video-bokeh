@@ -138,7 +138,7 @@ def geometry():
     return {}
 
 
-def render_stage(arm):
+def render_stage(arm, *, front_raster=None, refine_depth=None, destination=WORK):
     from route3_ff_alpha_render import change, model, predict
     from route3_ff_controlled import RADIUS
     from route3_ff_pupil import encode, render_frame
@@ -188,15 +188,17 @@ def render_stage(arm):
             result = integrate(gs, focus, 1.4, k, silhouette=mat)["layers"]
             del gs
         else:
-            result, _ = render_frame(rgb, f, focus, m, mat, samples=k)
+            result, _ = render_frame(
+                rgb, f, focus, m, mat, samples=k, front_raster=front_raster, refine_depth=refine_depth
+            )
         output.append(encode(result))
         times.append([t1 - t, t2 - t1, start() - t2])
         if i % 5 == 0:
             print(arm, i + 1, round(start() - ready, 3), flush=True)
     wall = start() - ready
     assert len(output) == N and all(im.shape == (h, w, 3) for im in output)
-    np.save(WORK / (arm + "-times.npy"), np.asarray(times))
-    np.save(WORK / (arm + "-rgb.npy"), np.stack(output))
+    np.save(destination / (arm + "-times.npy"), np.asarray(times))
+    np.save(destination / (arm + "-rgb.npy"), np.stack(output))
     return {
         "ready_s": wall,
         "core_s": float(np.sum(times)),
