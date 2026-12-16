@@ -1,0 +1,151 @@
+{
+  "base": "d36c74c",
+  "date": "2026-12-16",
+  "device": "RTX 5090 32 GiB, GPU0",
+  "source": "Previous 3A four fixed videos (first of each strength, repro_004,006,003,000). 25 frames x 1024x576 per clip. Non-held-out MPIB-public sRGB synthetic proxy. No independent test scenes or retraining.",
+  "input": "Same PNG8 RGB, disparity, focal disparity and strength K=4,8,16,32. Use radius K*abs(q-zf) with q in [0,1]. No GT alpha, SAM, learned coverage or VDA front prediction. Rear from DA3 estimated 392, window 11, A and v3 step 2400. K96 front/rear filtering and non-subject step correction in linear light. Legacy ATB W8/D8 PNG outputs reused.",
+  "metric": "Per-clip TorchMetrics PSNR/SSIM. LPIPS SqueezeNet 0.1 on PNG. FD via RAFT-Large C_T_SKHT_V2. RM over all 24 adjacent pairs. Equal video weight. No FVD for 4 clips. Region check uses sums across all clips. Boundary is the 5x5 spatial range of supplied quantized disparity > 0, rest split by radius <=1px.",
+  "synthetic": {
+    "pred_any2bokeh": {
+      "clips": {
+        "repro_000": {
+          "PSNR_TorchMetrics": 38.999122619628906,
+          "SSIM_TorchMetrics": 0.9855497479438782,
+          "LPIPS": 0.017469859421253203,
+          "FD": 1.9872054010629654,
+          "RM": 0.008384299464523792
+        },
+        "repro_003": {
+          "PSNR_TorchMetrics": 41.39103698730469,
+          "SSIM_TorchMetrics": 0.9909454584121704,
+          "LPIPS": 0.01127127643674612,
+          "FD": 0.24309405963867903,
+          "RM": 0.004973974544554949
+        },
+        "repro_004": {
+          "PSNR_TorchMetrics": 39.49235534667969,
+          "SSIM_TorchMetrics": 0.9784870147705078,
+          "LPIPS": 0.009791733771562576,
+          "FD": 0.8737629298120737,
+          "RM": 0.006082426756620407
+        },
+        "repro_006": {
+          "PSNR_TorchMetrics": 41.588165283203125,
+          "SSIM_TorchMetrics": 0.9894464015960693,
+          "LPIPS": 0.010560499355196953,
+          "FD": 0.07748629377844433,
+          "RM": 0.0030320824589580297
+        }
+      },
+      "mean": {
+        "PSNR_TorchMetrics": 40.3676700592041,
+        "SSIM_TorchMetrics": 0.9861071556806564,
+        "LPIPS": 0.012273342246189714,
+        "FD": 0.7953871710730406,
+        "RM": 0.0056181958061642945
+      }
+    },
+    "pred_3dgs": {
+      "clips": {
+        "repro_000": {
+          "PSNR_TorchMetrics": 32.161476135253906,
+          "SSIM_TorchMetrics": 0.9800781011581421,
+          "LPIPS": 0.027600357457995415,
+          "FD": 1.9028953338662784,
+          "RM": 0.010073109529912472
+        },
+        "repro_003": {
+          "PSNR_TorchMetrics": 33.50790786743164,
+          "SSIM_TorchMetrics": 0.9890968203544617,
+          "LPIPS": 0.015812545344233514,
+          "FD": 0.24676714433978,
+          "RM": 0.005186061840504408
+        },
+        "repro_004": {
+          "PSNR_TorchMetrics": 37.72265625,
+          "SSIM_TorchMetrics": 0.9912832379341125,
+          "LPIPS": 0.006482772678136826,
+          "FD": 0.4178906966311236,
+          "RM": 0.003773145377635956
+        },
+        "repro_006": {
+          "PSNR_TorchMetrics": 30.87071990966797,
+          "SSIM_TorchMetrics": 0.9748417139053345,
+          "LPIPS": 0.030993692874908448,
+          "FD": 0.10043433013682564,
+          "RM": 0.004180689342319965
+        }
+      },
+      "mean": {
+        "PSNR_TorchMetrics": 33.56569004058838,
+        "SSIM_TorchMetrics": 0.9838249683380127,
+        "LPIPS": 0.020222342088818547,
+        "FD": 0.666996876243502,
+        "RM": 0.0058032515225932
+      }
+    }
+  },
+  "diagnostic": {
+    "edge": {
+      "pixel_fraction": 0.04016299777560764,
+      "atb_psnr": 32.37188300763886,
+      "ours_psnr": 26.273676923307047,
+      "added_sse_fraction": 0.1721164531501306
+    },
+    "inside": {
+      "pixel_fraction": 0.3227092658148871,
+      "atb_psnr": 39.89026062175697,
+      "ours_psnr": 40.95198278379611,
+      "added_sse_fraction": -0.01728833364190229
+    },
+    "defocus": {
+      "pixel_fraction": 0.6371277364095053,
+      "atb_psnr": 42.163768693081884,
+      "ours_psnr": 32.13579976565443,
+      "added_sse_fraction": 0.8451718804917717
+    }
+  },
+  "vepi": {
+    "blackswan": {
+      "ATB_W8": 0.9423735203446083,
+      "current": 0.953967273772503,
+      "C": 0.9713177821409684,
+      "ATB_W4": 0.9390753050221794
+    },
+    "goat": {
+      "ATB_W8": 0.8703072155507775,
+      "current": 0.90405850280649,
+      "C": 0.9685728659628785,
+      "ATB_W4": 0.8552615352003832
+    },
+    "libby": {
+      "ATB_W8": 0.9803174647253644,
+      "current": 0.9822344306009232,
+      "C": 0.9777464407485229,
+      "ATB_W4": 0.976568466754584
+    },
+    "dog": {
+      "ATB_W8": 0.9361581874993239,
+      "current": 0.9632154623836755,
+      "C": 0.9755430388518747,
+      "ATB_W4": 0.9357892387805216
+    },
+    "mean": {
+      "ATB_W8": 0.9322890970300185,
+      "current": 0.950868917390898,
+      "C": 0.9732950319260611,
+      "ATB_W4": 0.926673636439417
+    }
+  },
+  "davis": "First 25 frames, legacy MP4 scoring (libx264 q8, 20 fps). References checked against input. W8 historical scores vs four recent W4 ATB and C and current VDA demos. GS uses decoded 720p MP4 and downsample. Different tracking and input controls, no universal rank.",
+  "artifacts": {
+    "root": "outputs/route3-ff-ppt-metrics-2026-12-16",
+    "summary": "汇总.md",
+    "cases": [
+      "pred_any2bokeh.json",
+      "pred_3dgs.json",
+      "davis.json",
+      "regions.json"
+    ]
+  }
+}
