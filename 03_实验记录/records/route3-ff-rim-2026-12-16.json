@@ -1,0 +1,319 @@
+{
+  "base": "45c5b28",
+  "date": "2026-12-16",
+  "frames": 22,
+  "scope": "Post-hoc DAVIS review. Windows chosen from feedback. 720p pre-encode RGB crops with 32 px margin, original ATB output cubic upsampled from 1024x576. No bokeh ground truth, no training or change to defaults.",
+  "methods": "hq = existing K96 3DGS+VDA correction before video encoding. both = relax inner 6px track CoC clamp, disable matte. texture = relax both according to internal image texture. bounded adds a signed defocus and local pupil reach gate. No scene indices or labels in relaxation rule. Numerical settings chosen on these clips.",
+  "metrics": "Equal frame means, gray units 0-255. edge = +/-2 px from input track, hp = gray minus its 3x3 mean. excess = mean positive part of hp_out - max(hp_input,0) in edge, narrow bright-detail proxy only. edge_mae vs input. interior_hp_error = mean abs hp change at 4 to 16 px inside. vs_hq on edge. temporal = average pairwise DIS-warped absolute change of (result - input) on valid source edges, independent of persistent detail, includes blur and scene motion.",
+  "windows": {
+    "dog34": {
+      "frames": [
+        33,
+        35
+      ],
+      "averages": {
+        "raw": {
+          "excess": 0.0,
+          "edge_mae": 0.0,
+          "interior_hp_error": 0.0,
+          "vs_hq": 5.369309743245442,
+          "temporal": 0.0
+        },
+        "atb": {
+          "excess": 0.07151017338037491,
+          "edge_mae": 6.25573205947876,
+          "interior_hp_error": 0.709419846534729,
+          "vs_hq": 6.104450066884358,
+          "temporal": 6.93936824798584
+        },
+        "hq": {
+          "excess": 0.28932488958040875,
+          "edge_mae": 5.369309743245442,
+          "interior_hp_error": 0.1033119261264801,
+          "vs_hq": 0.0,
+          "temporal": 5.908947944641113
+        },
+        "bounded": {
+          "excess": 0.09068595618009567,
+          "edge_mae": 6.6804118156433105,
+          "interior_hp_error": 0.2000556836525599,
+          "vs_hq": 5.296643575032552,
+          "temporal": 7.139355421066284
+        },
+        "texture": {
+          "excess": 0.09449493139982224,
+          "edge_mae": 6.785446325937907,
+          "interior_hp_error": 0.2112423231204351,
+          "vs_hq": 5.54740031560262,
+          "temporal": 7.190144777297974
+        },
+        "both": {
+          "excess": 0.09019083033005397,
+          "edge_mae": 7.054951508839925,
+          "interior_hp_error": 0.22553875048955283,
+          "vs_hq": 5.927484353383382,
+          "temporal": 7.575603246688843
+        }
+      }
+    },
+    "dog14": {
+      "frames": [
+        13,
+        17
+      ],
+      "averages": {
+        "raw": {
+          "excess": 0.0,
+          "edge_mae": 0.0,
+          "interior_hp_error": 0.0,
+          "vs_hq": 3.429516553878784,
+          "temporal": 0.0
+        },
+        "atb": {
+          "excess": 0.05723536312580109,
+          "edge_mae": 3.165965509414673,
+          "interior_hp_error": 0.5358558654785156,
+          "vs_hq": 3.8014825344085694,
+          "temporal": 2.6352370381355286
+        },
+        "hq": {
+          "excess": 0.2226234495639801,
+          "edge_mae": 3.429516553878784,
+          "interior_hp_error": 0.09487943053245544,
+          "vs_hq": 0.0,
+          "temporal": 2.3903342485427856
+        },
+        "bounded": {
+          "excess": 0.04890565052628517,
+          "edge_mae": 3.4241100311279298,
+          "interior_hp_error": 0.1657191753387451,
+          "vs_hq": 3.561499547958374,
+          "temporal": 2.7269113659858704
+        },
+        "texture": {
+          "excess": 0.052066000550985335,
+          "edge_mae": 3.6454859256744383,
+          "interior_hp_error": 0.1749169945716858,
+          "vs_hq": 3.834574270248413,
+          "temporal": 2.854661762714386
+        },
+        "both": {
+          "excess": 0.05259551703929901,
+          "edge_mae": 3.6573929309844972,
+          "interior_hp_error": 0.17521442770957946,
+          "vs_hq": 3.8545331954956055,
+          "temporal": 2.8608874082565308
+        }
+      }
+    },
+    "dog24": {
+      "frames": [
+        23,
+        25
+      ],
+      "averages": {
+        "raw": {
+          "excess": 0.0,
+          "edge_mae": 0.0,
+          "interior_hp_error": 0.0,
+          "vs_hq": 2.9751779238382974,
+          "temporal": 0.0
+        },
+        "atb": {
+          "excess": 0.049776128182808556,
+          "edge_mae": 2.5398038228352866,
+          "interior_hp_error": 0.593305766582489,
+          "vs_hq": 3.1210447947184243,
+          "temporal": 2.6281375885009766
+        },
+        "hq": {
+          "excess": 0.23672153055667877,
+          "edge_mae": 2.9751779238382974,
+          "interior_hp_error": 0.03299307202299436,
+          "vs_hq": 0.0,
+          "temporal": 2.425238013267517
+        },
+        "bounded": {
+          "excess": 0.08817622562249501,
+          "edge_mae": 2.885554631551107,
+          "interior_hp_error": 0.056271048883597054,
+          "vs_hq": 2.674321095148722,
+          "temporal": 2.6627886295318604
+        },
+        "texture": {
+          "excess": 0.06486032903194427,
+          "edge_mae": 2.96884032090505,
+          "interior_hp_error": 0.06466379389166832,
+          "vs_hq": 2.9239002068837485,
+          "temporal": 2.6666462421417236
+        },
+        "both": {
+          "excess": 0.06522970149914424,
+          "edge_mae": 2.97189470132192,
+          "interior_hp_error": 0.0651354653139909,
+          "vs_hq": 2.930499712626139,
+          "temporal": 2.671128511428833
+        }
+      }
+    },
+    "goat18": {
+      "frames": [
+        17,
+        21
+      ],
+      "averages": {
+        "raw": {
+          "excess": 0.0,
+          "edge_mae": 0.0,
+          "interior_hp_error": 0.0,
+          "vs_hq": 10.371896553039551,
+          "temporal": 0.0
+        },
+        "atb": {
+          "excess": 0.1570352077484131,
+          "edge_mae": 12.087179183959961,
+          "interior_hp_error": 2.9560214042663575,
+          "vs_hq": 12.7455078125,
+          "temporal": 10.119616508483887
+        },
+        "hq": {
+          "excess": 0.8153392314910889,
+          "edge_mae": 10.371896553039551,
+          "interior_hp_error": 0.5209653854370118,
+          "vs_hq": 0.0,
+          "temporal": 9.264878869056702
+        },
+        "bounded": {
+          "excess": 0.8153392314910889,
+          "edge_mae": 10.371896553039551,
+          "interior_hp_error": 0.5210985600948334,
+          "vs_hq": 0.0,
+          "temporal": 9.264878869056702
+        },
+        "texture": {
+          "excess": 0.7390172481536865,
+          "edge_mae": 11.257330703735352,
+          "interior_hp_error": 0.5254004895687103,
+          "vs_hq": 1.8440695405006409,
+          "temporal": 9.936724185943604
+        },
+        "both": {
+          "excess": 0.5139137148857117,
+          "edge_mae": 18.009728050231935,
+          "interior_hp_error": 0.6970670342445373,
+          "vs_hq": 12.80213565826416,
+          "temporal": 12.791457891464233
+        }
+      }
+    },
+    "swan16": {
+      "frames": [
+        15,
+        17
+      ],
+      "averages": {
+        "raw": {
+          "excess": 0.0,
+          "edge_mae": 0.0,
+          "interior_hp_error": 0.0,
+          "vs_hq": 8.066744963328043,
+          "temporal": 0.0
+        },
+        "atb": {
+          "excess": 0.32511000831921893,
+          "edge_mae": 6.317577362060547,
+          "interior_hp_error": 1.4610746304194133,
+          "vs_hq": 8.569568634033203,
+          "temporal": 4.179320573806763
+        },
+        "hq": {
+          "excess": 0.4324389596780141,
+          "edge_mae": 8.066744963328043,
+          "interior_hp_error": 0.2598455746968587,
+          "vs_hq": 0.0,
+          "temporal": 3.762113332748413
+        },
+        "bounded": {
+          "excess": 0.4324389596780141,
+          "edge_mae": 8.066744963328043,
+          "interior_hp_error": 0.2598455746968587,
+          "vs_hq": 0.0,
+          "temporal": 3.762113332748413
+        },
+        "texture": {
+          "excess": 2.195956230163574,
+          "edge_mae": 15.693991978963217,
+          "interior_hp_error": 0.27595143516858417,
+          "vs_hq": 11.778826395670572,
+          "temporal": 10.17716360092163
+        },
+        "both": {
+          "excess": 3.042625109354655,
+          "edge_mae": 18.055463155110676,
+          "interior_hp_error": 0.29714375734329224,
+          "vs_hq": 15.662843386332193,
+          "temporal": 12.256438732147217
+        }
+      }
+    },
+    "libby27": {
+      "frames": [
+        26,
+        28
+      ],
+      "averages": {
+        "raw": {
+          "excess": 0.0,
+          "edge_mae": 0.0,
+          "interior_hp_error": 0.0,
+          "vs_hq": 2.3997445106506348,
+          "temporal": 0.0
+        },
+        "atb": {
+          "excess": 0.10710837443669637,
+          "edge_mae": 2.758860429128011,
+          "interior_hp_error": 1.1537601947784424,
+          "vs_hq": 3.0829927126566568,
+          "temporal": 3.082499146461487
+        },
+        "hq": {
+          "excess": 0.281265065073967,
+          "edge_mae": 2.3997445106506348,
+          "interior_hp_error": 0.14874802778164545,
+          "vs_hq": 0.0,
+          "temporal": 2.089226186275482
+        },
+        "bounded": {
+          "excess": 0.2350976417462031,
+          "edge_mae": 2.548633893330892,
+          "interior_hp_error": 0.1493435005346934,
+          "vs_hq": 0.6624840696652731,
+          "temporal": 2.2712788581848145
+        },
+        "texture": {
+          "excess": 0.21213380495707193,
+          "edge_mae": 2.653216520945231,
+          "interior_hp_error": 0.15854008495807648,
+          "vs_hq": 1.037570635477702,
+          "temporal": 2.2704461812973022
+        },
+        "both": {
+          "excess": 0.215203195810318,
+          "edge_mae": 2.8694070974985757,
+          "interior_hp_error": 0.1644153892993927,
+          "vs_hq": 1.5560235182444255,
+          "temporal": 2.6727962493896484
+        }
+      }
+    }
+  },
+  "decision": "Bounded variant for human review only. Texture alone damages swan. Can reduce narrow edges while softening toes. Cannot certify naturalness, temporal stability or segment accuracy from these selected clips.",
+  "artifacts": "outputs/route3-ff-pupil-2026-12-16/rim",
+  "review": "用户复核后仍认为同一段跑犬的身侧和小腿白边明显，其他部位不影响判断。按单视频局限单列，暂停柔边，不替换默认系统。",
+  "evidence": {
+    "flank": "dog f023–025, see rim/dog24.png",
+    "leg": "dog f033–035, see rim/dog34.png",
+    "control": "goat f017–021, see rim/goat18.png",
+    "page": "rim/review/index.html"
+  }
+}

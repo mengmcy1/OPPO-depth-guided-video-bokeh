@@ -1,0 +1,261 @@
+{
+  "base": "45c5b28",
+  "date": "2026-12-16",
+  "run": "Re-use route3-ff-atb-2026-12-16. Frozen v3, VDA disparity, focal target and point track, 50 mm f/1.4. DAVIS 720p, no training or bokeh targets. GPU 0, RTX 5090. Overlapping jobs, wall times are not throughput benchmarks.",
+  "old": "vda = 3DGS + VDA, K32. atb = existing Any-to-Bokeh K16, W4, decoding 2, overlap 2. No ATB outputs used to synthesize layers.",
+  "candidate": "hq = K96, 16 rays per batch. Source radiance prefilter sigma = 1.35 |r| / (2 sqrt(K)), signed radius range bandwidth 0.7 px. Untracked depth steps only, use far-side support for rear RGB and depth, resolve front ownership on ambiguous narrow strips with RGB and disparity, add disconnections. C unchanged.",
+  "diagnostics": {
+    "crop": "goat f010 (y330,x0,h390,w525), swan f016 (y0,x230,h305,w610). kN = earlier renderer before encoding. filtered = K96 plus prefilter, back adds rear donors, full adds front resolution, new = full-frame PNG cropped. vda and hq are decoded 720p. ATB bicubic to 720p.",
+    "outer_minus_far": "Goat x25:225 only. First y with original signed radius > -4 px in crop. Luma 4-8 rows above minus luma 12-16 rows above, mean, 8-bit units. Post-hoc halo proxy, scene colour also contributes.",
+    "hp": "Mean absolute residual of floating-point luma (0-255) against 3x3 box filter. Crop-relative y25:170 x30:382 (swan), y25:145 x30:420 (goat). mad1024 = mean absolute RGB difference from original K1024, not ground truth.",
+    "interior_exterior": "Common 1024x576. Frame means of |gray8 - 3x3 mean| averaged over sequence, normalized by raw. Track interior >4 px and exterior >20 px. High texture can be useful detail or noise.",
+    "temporal": "720p on input DIS flow with cycle error <=1 px. Mean absolute difference of luma changes versus raw. edge <=2px, distant >24px at both ends. Pole: re-use post-align.json template centers at frames 26-28. Not a pure measure of flicker.",
+    "zero": "Check frames 1, 10, 16 and last per clip at zero aperture with centre ray, displayed sRGB PSNR capped at 120 dB."
+  },
+  "scenes": {
+    "goat": {
+      "crop": {
+        "k32": {
+          "hp": 0.4167598485946655,
+          "mad1024": 1.0449999570846558,
+          "outer_minus_far": 23.565597534179688
+        },
+        "k96": {
+          "hp": 0.23927943408489227,
+          "mad1024": 0.3048860430717468,
+          "outer_minus_far": 23.317338943481445
+        },
+        "k256": {
+          "hp": 0.21134521067142487,
+          "mad1024": 0.16202279925346375,
+          "outer_minus_far": 23.395503997802734
+        },
+        "k1024": {
+          "hp": 0.20560027658939362,
+          "mad1024": 0.0,
+          "outer_minus_far": 23.392919540405273
+        },
+        "filtered": {
+          "hp": 0.20946618914604187,
+          "mad1024": 0.27309828996658325,
+          "outer_minus_far": 22.906965255737305
+        },
+        "back": {
+          "hp": 0.20946618914604187,
+          "mad1024": 0.27309828996658325,
+          "outer_minus_far": 7.638209342956543
+        },
+        "full": {
+          "hp": 0.20946618914604187,
+          "mad1024": 0.27309828996658325,
+          "outer_minus_far": -2.994079351425171
+        },
+        "new": {
+          "hp": 0.2094597965478897,
+          "mad1024": 0.27309828996658325,
+          "outer_minus_far": -2.994079351425171
+        },
+        "raw": {
+          "hp": 2.3169381618499756,
+          "mad1024": 15.934330940246582,
+          "outer_minus_far": -1.0113403797149658
+        },
+        "vda": {
+          "hp": 0.5473397970199585,
+          "mad1024": 1.6433974504470825,
+          "outer_minus_far": 23.5548038482666
+        },
+        "atb": {
+          "hp": 0.24052982032299042,
+          "mad1024": 3.8150854110717773,
+          "outer_minus_far": -0.07390625029802322
+        },
+        "hq": {
+          "hp": 0.44322189688682556,
+          "mad1024": 1.3627920150756836,
+          "outer_minus_far": -2.8729248046875
+        }
+      },
+      "interior": {
+        "vda": 0.9467342863182245,
+        "atb": 0.6732883618986993,
+        "hq": 0.9444218839238577
+      },
+      "exterior": {
+        "vda": 0.280275328188975,
+        "atb": 0.22816549180245824,
+        "hq": 0.24830316629233104
+      },
+      "edge": {
+        "vda": 8.139925706852296,
+        "hq": 8.080931674695362
+      },
+      "distant": {
+        "vda": 1.9001528022549294,
+        "hq": 1.8554157148579726
+      },
+      "n": 33,
+      "zero_min": 120.0,
+      "zero_n": 4,
+      "wall_s": 202.39642847329378,
+      "reserved_gib": 5.513671875
+    },
+    "libby": {
+      "pole": {
+        "centre": {
+          "vda": 2.716862678527832,
+          "hq": 2.6976470947265625,
+          "atb": 2.3090195655822754
+        },
+        "left": {
+          "vda": 3.4529411792755127,
+          "hq": 3.065610885620117,
+          "atb": 3.1122171878814697
+        },
+        "band": {
+          "vda": 3.4734575748443604,
+          "hq": 3.377331495285034,
+          "atb": 2.6516499519348145
+        }
+      },
+      "interior": {
+        "vda": 0.9986037154522409,
+        "atb": 0.8268212600792718,
+        "hq": 0.9997016102837205
+      },
+      "exterior": {
+        "vda": 0.6384115344074756,
+        "atb": 0.5438331847945707,
+        "hq": 0.6360935595833992
+      },
+      "edge": {
+        "vda": 2.7085709074682685,
+        "hq": 2.7075688204149437
+      },
+      "distant": {
+        "vda": 1.7039472446118331,
+        "hq": 1.6710144930174387
+      },
+      "n": 33,
+      "zero_min": 120.0,
+      "zero_n": 4,
+      "wall_s": 206.90208679810166,
+      "reserved_gib": 5.193359375
+    },
+    "dog": {
+      "interior": {
+        "vda": 1.049017284398447,
+        "atb": 0.6665956239488824,
+        "hq": 1.0499316944425376
+      },
+      "exterior": {
+        "vda": 0.43419564403836075,
+        "atb": 0.39768179535503423,
+        "hq": 0.4239947449958768
+      },
+      "edge": {
+        "vda": 3.5261909243414102,
+        "hq": 3.5138003734894756
+      },
+      "distant": {
+        "vda": 3.3407146704024955,
+        "hq": 3.316804699483441
+      },
+      "n": 60,
+      "zero_min": 120.0,
+      "zero_n": 4,
+      "wall_s": 296.3829472139478,
+      "reserved_gib": 5.19140625
+    },
+    "swan": {
+      "crop": {
+        "k32": {
+          "hp": 0.5165508985519409,
+          "mad1024": 1.4368207454681396
+        },
+        "k96": {
+          "hp": 0.29162776470184326,
+          "mad1024": 0.4356778860092163
+        },
+        "k256": {
+          "hp": 0.1994142085313797,
+          "mad1024": 0.18764367699623108
+        },
+        "k1024": {
+          "hp": 0.17382372915744781,
+          "mad1024": 0.0
+        },
+        "filtered": {
+          "hp": 0.20536476373672485,
+          "mad1024": 0.31551072001457214
+        },
+        "back": {
+          "hp": 0.21055682003498077,
+          "mad1024": 0.3449843227863312
+        },
+        "full": {
+          "hp": 0.2159978300333023,
+          "mad1024": 0.4709574282169342
+        },
+        "new": {
+          "hp": 0.2160080224275589,
+          "mad1024": 0.4709378182888031
+        },
+        "raw": {
+          "hp": 2.7311625480651855,
+          "mad1024": 18.868162155151367
+        },
+        "vda": {
+          "hp": 0.6447061896324158,
+          "mad1024": 1.8381726741790771
+        },
+        "atb": {
+          "hp": 0.21324175596237183,
+          "mad1024": 5.581080436706543
+        },
+        "hq": {
+          "hp": 0.4346902668476105,
+          "mad1024": 1.452364206314087
+        }
+      },
+      "interior": {
+        "vda": 0.9500376561676863,
+        "atb": 0.698926732140488,
+        "hq": 0.9516821173035648
+      },
+      "exterior": {
+        "vda": 0.25155068649798046,
+        "atb": 0.15403643315564367,
+        "hq": 0.1817732145998878
+      },
+      "edge": {
+        "vda": 3.7077301272170327,
+        "hq": 3.695276001952094
+      },
+      "distant": {
+        "vda": 2.3015708969217044,
+        "hq": 2.2611886740903455
+      },
+      "neck_edge": {
+        "vda": 3.484430913959883,
+        "hq": 3.475263713601836
+      },
+      "n": 50,
+      "zero_min": 120.0,
+      "zero_n": 4,
+      "wall_s": 281.94190111383796,
+      "reserved_gib": 5.19140625
+    }
+  },
+  "decision": "Comparison candidate only. Pupil undersampling contributes to swan texture. Rock exterior brightness depends on rear and front assignment. Risks include hard contours, darker rim and moving occluders. No promotion to C.",
+  "player": "First view per clip embedded, 512x288 tiles in a WebP atlas with JPEG fallback, independent high-resolution WebP on pause, 432x384 rail zoom. Video decoder needed only for optional downloads.",
+  "artifacts": {
+    "root": "outputs/route3-ff-pupil-2026-12-16",
+    "review": "publish/index.html",
+    "summary": "汇总.md",
+    "video": "{code}/bokeh.mp4",
+    "full": "{code}/measurements.json",
+    "crops": "{code}-review.png",
+    "ablations": "{code}-samples.png"
+  }
+}

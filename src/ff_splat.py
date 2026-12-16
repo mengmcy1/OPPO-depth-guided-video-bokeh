@@ -88,13 +88,19 @@ def integrate(
     relative=False,
     focus_visibility=False,
     silhouette=None,
+    pupil_offsets=None,
 ):
     """Integrate through one pupil. A closed aperture has exactly zero rear weight."""
     if focus <= 0 or stop <= 0 or focal_length <= 0 or samples < 1:
         raise ValueError("Expected positive focus, f-number, focal length and ray count")
     h, w = frame.back_depth.shape
     k = frame.K
-    offsets = aperture_disk(samples, focal_length / (2 * stop), device=k.device, dtype=k.dtype)
+    if pupil_offsets is None:
+        offsets = aperture_disk(samples, focal_length / (2 * stop), device=k.device, dtype=k.dtype)
+    else:
+        if pupil_offsets.shape != (samples, 2):
+            raise ValueError("Expected one pupil offset per sample")
+        offsets = pupil_offsets
     front = frame.front
     if focus_visibility:
         lens_px = k[0, 0] * focal_length / (2 * stop)

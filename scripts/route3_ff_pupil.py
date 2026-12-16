@@ -1,0 +1,130 @@
+"""Frozen VDA-control rerender with finite-aperture filtering and occlusion backing."""
+
+import argparse
+import time
+from dataclasses import replace
+
+import cv2
+import numpy as np
+import torch
+from route3_ff_atb import OUT, origin, put
+from route3_ff_atb_review import SIZES
+from route3_ff_controlled import RADIUS
+from route3_ff_track import extend_background
+from route3_ff_video import from_cache
+from route3_ff_visuals import writer
+
+from src.aperture_renderer import aperture_disk, linear_to_srgb
+from src.ff_detail import lift
+from src.ff_disparity import disparity_surfaces
+from src.ff_matte import estimate_silhouette
+from src.ff_pupil import prefilter, step_backing
+from src.ff_splat import build_frame, integrate
+
+DEST = OUT.with_name("route3-ff-pupil-2026-12-16")
+
+
+def inputs(code, selected=None):
+    root = origin(code)
+    data = OUT / code / "input"
+    with np.load(root / "track.npz") as f:
+        masks = f["masks"]
+    with np.load(data / "controls.npz") as f:
+        q, zf = f["q"], f["focus"]
+    assert len(q) == len(masks) == SIZES[code]
+    for i, small, f in from_cache(root, len(q)):
+        if selected is not None and i + 1 not in selected:
+            continue
+        source = cv2.imread(str(data / f"{i + 1:05d}.png"))
+        rgb, f = lift(source, small, f, (0, 112, 512, 288), (1280, 720))
+        mask = masks[i]
+        lens = float(f["K"][0, 0]) * 0.025 / 1.4
+        f, focus = disparity_surfaces(f, q[i].astype("f") / 255, float(zf[i]), RADIUS, lens, mask)
+        extra, _ = extend_background(f, mask, rgb, focus, radius_px=int(np.ceil(RADIUS * zf[i])))
+        f["z2"] = np.where(mask, extra["z2"], f["z2"])
+        f["rear"] = np.where(mask[:, :, None], extra["rear"], f["rear"])
+        matte = estimate_silhouette(rgb, mask, f["z"], focus, focus, lens, 0.5)
+        yield i, rgb, f, focus, mask, matte
+
+
+def render_frame(
+    rgb, fields, focus, mask, matte, *, samples=96, scale=1.35, backing="resolve", crop=None, stop=1.4
+):
+    k = fields["K"].copy()
+    lens = float(k[0, 0]) * 0.025 / stop
+    audit = {}
+    raw = rgb
+    if backing != "none" and lens > 0 and samples > 1:
+        rgb, fields, audit = step_backing(rgb, fields, mask, focus, lens, resolve=backing == "resolve")
+    h, w = rgb.shape[:2]
+    y, x, h, w = crop or (0, 0, h, w)
+    sl = np.s_[y : y + h, x : x + w]
+    k[:2, 2] -= [x, y]
+    if crop and matte is not None:
+        matte = replace(matte, **{key: getattr(matte, key)[sl] for key in matte.__dataclass_fields__})
+    c, z, back, z2 = [
+        torch.as_tensor(v[sl], device="cuda") for v in [rgb, fields["z"], fields["rear"], fields["z2"]]
+    ]
+    c = prefilter(c, lens * (1 / z - 1 / focus), samples, scale)
+    back = prefilter(back, lens * (1 / z2 - 1 / focus), samples, scale)
+    gs = build_frame(
+        c, torch.as_tensor(k, device="cuda"), z, z2, back, fields["tears"][:, y : y + h, x : x + w]
+    )
+    # Keep the pinhole observation separate from the colour of a finite-aperture emitter.
+    gs.rgb = torch.as_tensor(raw[sl], device="cuda")
+    disk = aperture_disk(samples, 0.025 / stop, device="cuda", dtype=c.dtype)
+    total = torch.zeros_like(c)
+    for part in disk.split(16):
+        result = integrate(gs, focus, stop, len(part), silhouette=matte, pupil_offsets=part)
+        total += result["layers"] * (len(part) / samples)
+    if not torch.isfinite(total).all():
+        raise ValueError("Nonfinite aperture output")
+    return total, audit
+
+
+def encode(v):
+    return (linear_to_srgb(v).clamp(0, 1) * 255 + 0.5).byte().cpu().numpy()
+
+
+@torch.inference_mode()
+def run(code):
+    dest = DEST / code
+    dest.mkdir(parents=True)
+    rows = []
+    t = time.monotonic()
+    torch.cuda.reset_peak_memory_stats()
+    with writer(dest / "bokeh.mp4", 24) as film:
+        for i, *args in inputs(code):
+            image, row = render_frame(*args)
+            pixels = encode(image)
+            film.append_data(pixels)
+            if i in [0, 9, 15, SIZES[code] - 1]:
+                if not cv2.imwrite(str(dest / f"{i + 1:03d}.png"), pixels[:, :, ::-1]):
+                    raise OSError("PNG export")
+                zero, _ = render_frame(*args, samples=1, stop=float("inf"))
+                source = torch.as_tensor(args[0], device=zero.device)
+                row["zero_psnr"] = -10 * np.log10(
+                    max(1.0e-12, float((linear_to_srgb(source) - linear_to_srgb(zero)).square().mean()))
+                )
+                assert row["zero_psnr"] > 60
+            rows.append(row)
+            if i % 5 == 0:
+                print(code, i + 1, row, round(time.monotonic() - t, 2), flush=True)
+    put(
+        dest / "render.json",
+        {
+            "samples": 96,
+            "scale": 1.35,
+            "frames": rows,
+            "seconds": time.monotonic() - t,
+            "peak_gib": torch.cuda.max_memory_reserved() / 2**30,
+        },
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("code", choices=SIZES)
+    cv2.setNumThreads(1)
+    torch.set_num_threads(2)
+    run(parser.parse_args().code)

@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-Hans">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轮廓复核 · 3DGS + VDA</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c141b;color:#eef4f7;margin:0 auto;max-width:1720px;font:16px/1.6 system-ui,sans-serif;padding:2.3vw}
+h1{font-size:24px;margin:0 0 12px}nav,section{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+button{background:#182733;color:inherit;padding:6px 12px;border-radius:6px;border:1px solid #42505b;font:inherit;cursor:pointer}
+button[aria-pressed=true],#play{background:#83eac8;color:#0c2522}
+button:hover{border-color:#83eac8}
+main{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:18px 0}
+canvas{display:block;width:100%}figure{margin:0;min-width:0}figcaption{padding:5px 10px;background:#192833}
+figure:last-child figcaption,output{color:#83eac8}
+p{padding:9px 15px;border-left:3px solid #83eac8;background:#14232d}
+small{color:#afc1c9}output{font-variant-numeric:tabular-nums;padding:0 7px}
+@media(max-width:980px){main{grid-template-columns:repeat(2,1fr)}body{font-size:14px}button,figcaption{padding:5px 7px}h1{font-size:20px}}
+@media(max-width:460px){body{font-size:12px}nav,section{gap:4px}main{margin:10px 0}}
+</style>
+<h1>轮廓复核　·　同一时刻的四种画面</h1>
+<nav aria-label="观察位置"></nav>
+<main>
+<figure><figcaption>输入原片</figcaption><canvas></canvas></figure>
+<figure><figcaption>ATB</figcaption><canvas></canvas></figure>
+<figure><figcaption>3DGS + VDA · 当前版</figcaption><canvas></canvas></figure>
+<figure><figcaption>3DGS + VDA · 柔边候选</figcaption><canvas></canvas></figure>
+</main>
+<section><button id="play">慢放</button><button id="prev">上一帧</button><button id="next">下一帧</button><button id="home">回到目标帧</button><output aria-live="polite"></output></section>
+<p></p>
+<small>左右键逐帧，空格以每秒 4 帧循环播放。原片与高斯渲染在 720p 取相同位置，ATB 从 1024 × 576 放大到 720p。两版高斯均取视频编码前的输出。柔边候选只在局部验证，原片有运动拖影。山羊和天鹅两版可能看起来相同。</small>
+<script>
+const clips=__META__, $=x=>document.querySelector(x), cache=new Map(), info=$('output');
+let current,j,seq=0,timer;
+function img(c,k){
+ const src=c.id+'-'+k+'.png';
+ if(!cache.has(src)){let m=new Image();m.src=src;cache.set(src,m)}
+ return cache.get(src)
+}
+async function paint(k){
+ const v=++seq,c=current;
+ j=k<c.first?c.last:k>c.last?c.first:k;
+ const pic=img(c,j);
+ try{await pic.decode()}catch{if(v===seq)info.textContent='未能载入局部图，请刷新重试';return}
+ if(v!==seq)return;
+ const w=pic.width/4,h=pic.height;
+ document.querySelectorAll('canvas').forEach((canvas,n)=>{
+    canvas.width=w;canvas.height=h;
+    canvas.getContext('2d').drawImage(pic,n*w,0,w,h,0,0,w,h);
+ });
+ info.textContent='第 '+j+' 帧　/　'+c.first+'–'+c.last;
+ for(let f=c.first;f<=c.last;f++)img(c,f);
+}
+function pause(){clearInterval(timer);timer=null;$('#play').textContent='慢放'}
+function select(c){
+ pause();current=c;$('p').textContent=c.note;
+ document.querySelectorAll('nav button').forEach((b,n)=>b.setAttribute('aria-pressed',clips[n]===c));
+ paint(c.initial)
+}
+for(const c of clips){
+ const b=document.createElement('button');b.textContent=c.name;
+ b.onclick=()=>{select(c);try{history.replaceState(null,'','#'+c.id)}catch{}};
+ $('nav').append(b)
+}
+$('#play').onclick=()=>{if(timer)return pause();timer=setInterval(()=>paint(j+1),250);$('#play').textContent='暂停'};
+$('#prev').onclick=()=>{pause();paint(j-1)};$('#next').onclick=()=>{pause();paint(j+1)};
+$('#home').onclick=()=>{pause();paint(current.initial)};
+document.onkeydown=e=>{const key=({'ArrowLeft':'#prev','ArrowRight':'#next',' ':'#play'})[e.key];if(key){e.preventDefault();$(key).click()}};
+onhashchange=()=>select(clips.find(c=>'#'+c.id===location.hash)||clips[0]);onhashchange()
+</script></html>
