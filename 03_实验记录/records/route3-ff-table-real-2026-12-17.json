@@ -1,0 +1,137 @@
+{
+  "run": "route3-ff-table-real-2026-12-17",
+  "base": "bab917e",
+  "date": "2026-12-17",
+  "previous": "route3-ff-control-expansion-2026-12-16",
+  "scope": "22 local frames, 6 previous windows. 720p, frozen cached v3, same VDA, scalar focus, aperture radius and 96 pupil samples. No real GT or real PSNR.",
+  "methods": {
+    "hq": "Previous A, linear with track protection",
+    "network": "Prior default B, linear narrow band using learned coverage, track protection",
+    "table": "Previous synthetic split algorithm with real VDA. sRGB colour separation, no mask processing after focus selection.",
+    "plain": "Table control without split/assign.",
+    "atb": "Stored real baseline enlarged from 576p."
+  },
+  "measure": "2px on each side of the tracked boundary. Count source edits and actual output differences >3/255 in any channel relative to plain separately. Mean abs RGB in byte levels. Interior 4-16 px absolute VDA radius above 1px. Temporal = input-flow aligned change error in gray levels, lower is closer to source change.",
+  "radius": 24.975592529316778,
+  "max_radius_error_px": 9.5367431640625e-06,
+  "frames": 22,
+  "calls": 264,
+  "fallbacks": 0,
+  "scores": {
+    "dog34": {
+      "range": [
+        33,
+        35
+      ],
+      "rim_pixels": 4856,
+      "edited_at_source": 374,
+      "over3_on_output": 25,
+      "mean_abs_split_difference_8bit": 0.18438711762428284,
+      "interior_over_one_px": 0.861905920371659,
+      "temporal": {
+        "atb": 6.93936824798584,
+        "hq": 5.908947944641113,
+        "network": 4.373217344284058,
+        "table": 7.877887487411499,
+        "plain": 7.851070880889893
+      }
+    },
+    "dog14": {
+      "range": [
+        13,
+        17
+      ],
+      "rim_pixels": 7174,
+      "edited_at_source": 362,
+      "over3_on_output": 77,
+      "mean_abs_split_difference_8bit": 0.20409719944000243,
+      "interior_over_one_px": 0.953014197489223,
+      "temporal": {
+        "atb": 2.6352370381355286,
+        "hq": 2.3903342485427856,
+        "network": 1.660203605890274,
+        "table": 3.069776475429535,
+        "plain": 3.1022599935531616
+      }
+    },
+    "dog24": {
+      "range": [
+        23,
+        25
+      ],
+      "rim_pixels": 2792,
+      "edited_at_source": 6,
+      "over3_on_output": 1,
+      "mean_abs_split_difference_8bit": 0.022927642334252596,
+      "interior_over_one_px": 0.3637116810909824,
+      "temporal": {
+        "atb": 2.6281375885009766,
+        "hq": 2.425238013267517,
+        "network": 2.554192900657654,
+        "table": 3.74514377117157,
+        "plain": 3.743071436882019
+      }
+    },
+    "goat18": {
+      "range": [
+        17,
+        21
+      ],
+      "rim_pixels": 5139,
+      "edited_at_source": 196,
+      "over3_on_output": 157,
+      "mean_abs_split_difference_8bit": 0.37103635966777804,
+      "interior_over_one_px": 0.4481722769848534,
+      "temporal": {
+        "atb": 10.119616508483887,
+        "hq": 9.264878869056702,
+        "network": 8.191724181175232,
+        "table": 9.78860354423523,
+        "plain": 9.720953464508057
+      }
+    },
+    "swan16": {
+      "range": [
+        15,
+        17
+      ],
+      "rim_pixels": 7810,
+      "edited_at_source": 859,
+      "over3_on_output": 321,
+      "mean_abs_split_difference_8bit": 0.41549645860989887,
+      "interior_over_one_px": 0.2559775844041761,
+      "temporal": {
+        "atb": 4.179320573806763,
+        "hq": 3.762113332748413,
+        "network": 3.631834864616394,
+        "table": 5.582961797714233,
+        "plain": 5.447389364242554
+      }
+    },
+    "libby27": {
+      "range": [
+        26,
+        28
+      ],
+      "rim_pixels": 10209,
+      "edited_at_source": 2437,
+      "over3_on_output": 1618,
+      "mean_abs_split_difference_8bit": 1.4570658604303997,
+      "interior_over_one_px": 0.005879176603382869,
+      "temporal": {
+        "atb": 3.082499146461487,
+        "hq": 2.089226186275482,
+        "network": 2.459861397743225,
+        "table": 3.3592374324798584,
+        "plain": 2.705630660057068
+      }
+    }
+  },
+  "review": "User still observes a conspicuous translucent rim in previous B. Retain A. Do not attribute synthetic scores to B or to these real crops.",
+  "outputs": "outputs/route3-ff-table-real-2026-12-17",
+  "index": [
+    "index.html",
+    "panels/",
+    "render.json"
+  ]
+}

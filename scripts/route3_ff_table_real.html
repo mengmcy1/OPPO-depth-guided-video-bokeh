@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实拍轮廓复核 · 3DGS 与 ATB</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1680px;padding:clamp(12px,2.3vw,34px);background:#0c141b;color:#eaf2f9;font:16px/1.55 system-ui,sans-serif}
+h1{font-size:clamp(21px,2vw,29px);margin:0 0 8px}strong,output{color:#8ce8ce}p,footer{color:#b2c3ce;margin:8px 0 18px}
+button{font:inherit;background:#192733;border:1px solid #415564;color:inherit;border-radius:7px;padding:6px 13px;cursor:pointer}
+button[aria-pressed=true],#play{background:#8ce8ce;border-color:#8ce8ce;color:#11262b}
+button:hover{border-color:#8ce8ce}nav,section{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:12px 0}
+section button{font-size:.92em}
+main{display:grid;gap:9px;grid-template-columns:repeat(var(--num),minmax(0,1fr));margin:16px auto;max-width:var(--limit)}
+figure{margin:0;min-width:0;background:#13212c;overflow:hidden;border-radius:7px}figcaption{padding:7px 11px;font-size:15px}figure[data-arm="4"] figcaption{color:#88f4cf;background:#143632}figure[data-arm="3"] figcaption{color:#ffd39a}
+canvas{display:block;width:100%;max-height:55vh;object-fit:contain}aside{margin:17px 0;padding:10px 14px;border-left:3px solid #8ce8ce;background:#13212c}output{font-variant-numeric:tabular-nums;margin-left:6px}
+footer{font-size:.9em}
+@media(max-width:930px){body,button{font-size:14px}figcaption{font-size:13px}button{padding:5px 8px}main.wide{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:580px){body,button{font-size:13px}main{gap:5px}figcaption{font-size:12px;padding:5px}main.trio{grid-template-columns:1fr}main.trio canvas{max-height:32vh}}
+</style>
+<h1>同一处轮廓，三种高斯处理</h1>
+<p><strong>表格方法</strong> 在合成视频上取得 41.64 dB。这里使用实拍预测视差，没有可计算 PSNR 的虚化真值。</p>
+<nav id="clips" aria-label="片段"></nav>
+<section id="groups" aria-label="对照组"></section>
+<main></main>
+<nav><button id="play">慢放</button><button id="prev">上一帧</button><button id="next">下一帧</button><button id="home">目标帧</button><output aria-live="polite"></output></nav>
+<aside></aside>
+<footer>A 是原版，B 固定为旧页默认的“网络窄边”。两者使用线性光与主体保护。表格方法使用 sRGB 和颜色估计，不做主体边缘保护。切到“只看分色影响”时，两列使用相同的 sRGB 与视差控制。<br>
+原片和高斯取自 720p 同位置，ATB 自 576p 放大。全部图片内嵌。← / → 逐帧，空格 4 帧每秒循环，A、B、T 三键原位切换。</footer>
+<script>
+const clips=__DATA__;
+const titles=['输入原片','ATB','A · 实拍原版','B · 网络窄边','表格方法 · 实拍','sRGB · 未分色'];
+const modes=[['原片与所有方法',[0,1,2,3,4]],['三版高斯',[2,3,4]],['B 与表格方法',[3,4]],['只看分色影响',[5,4]],['A',[2]],['B',[3]],['T · 表格方法',[4]]];
+const $=id=>document.querySelector(id), cache=new Map();
+let scene=0,mode=0,j,timer,id=0;
+function source(data){
+ if(!cache.has(data)){const img=new Image();img.src=data;cache.set(data,img)}
+ return cache.get(data)
+}
+function pause(){clearInterval(timer);timer=null;$('#play').textContent='慢放'}
+function choose(parent,labels,fn){
+ labels.forEach((text,index)=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>{pause();fn(index);paint()};$(parent).append(b)})
+}
+function mark(group,which){[...$(group).children].forEach((x,i)=>x.setAttribute('aria-pressed',i===which))}
+async function paint(){
+ const token=++id,c=clips[scene],pic=source(c.images[j-c.first]),arms=modes[mode][1];
+ try{await pic.decode()}catch{if(token===id)$('output').textContent='图片加载失败';return}
+ if(token!==id)return;
+ const grid=$('main'),w=pic.width/titles.length,h=pic.height;
+ const figs=arms.map(n=>{
+   const f=document.createElement('figure'),cap=document.createElement('figcaption'),can=document.createElement('canvas');
+   f.dataset.arm=n;cap.textContent=titles[n];can.width=w;can.height=h;
+   can.getContext('2d').drawImage(pic,w*n,0,w,h,0,0,w,h);f.append(cap,can);return f
+ });
+ grid.className=arms.length>3?'wide':arms.length===3?'trio':'';
+ grid.style.setProperty('--num',arms.length);grid.style.setProperty('--limit',arms.length*530+'px');
+ grid.replaceChildren(...figs);mark('#clips',scene);mark('#groups',mode);
+ $('aside').textContent=c.note;$('output').textContent='第 '+j+' 帧　/　'+c.first+'–'+c.last;
+ c.images.forEach(source)
+}
+function step(n){let c=clips[scene];j+=n;if(j>c.last)j=c.first;if(j<c.first)j=c.last;paint()}
+choose('#clips',clips.map(c=>c.title),i=>{scene=i;j=clips[i].target});
+choose('#groups',modes.map(c=>c[0]),i=>mode=i);
+$('#play').onclick=()=>{if(timer)return pause();timer=setInterval(()=>step(1),250);$('#play').textContent='暂停'};
+$('#prev').onclick=()=>{pause();step(-1)};$('#next').onclick=()=>{pause();step(1)};
+$('#home').onclick=()=>{pause();j=clips[scene].target;paint()};
+document.onkeydown=e=>{const code=e.key.toLowerCase(),m={a:4,b:5,t:6}[code],key={arrowleft:'#prev',arrowright:'#next',' ':'#play'}[code];
+ if(m!==undefined){pause();mode=m;paint()}if(key){e.preventDefault();$(key).click()}};
+j=clips[0].target;paint()
+</script></html>
