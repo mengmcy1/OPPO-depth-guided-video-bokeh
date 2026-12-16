@@ -19,7 +19,8 @@ CANDIDATES = {
 }
 
 
-def measurements():
+def measurements(candidates=None):
+    candidates = CANDIDATES if candidates is None else candidates
     areas = {}
     example = {}
     for code, number, center, label, _ in SCENES:
@@ -29,10 +30,10 @@ def measurements():
         for j in range(begin, end + 1):
             d = region(code, j)
             y, x, h, w = d["box"]
-            for name, (source, key) in CANDIDATES.items():
+            for name, (source, key) in candidates.items():
                 with np.load(RUN / source / code / f"{j:03d}.npz") as item:
                     d[name] = item[key][y : y + h, x : x + w]
-            scores, prev = measure(d, code, j, prev, extra_methods=["previous", *CANDIDATES])
+            scores, prev = measure(d, code, j, prev, extra_methods=["previous", *candidates])
             for name in scores:
                 scores[name].update(extra(d[name], d["raw"], d["distance"]))
                 if code == "dog" and j == 34:

@@ -9,7 +9,9 @@ Example from the project root, using the route3 environment:
 Consecutive input files are sorted by name. A positive normalized (x,y)
 click in the first frame defines the subject. A is the original rendering,
 R1 learns local defocus changes, R2 separates shutter layers, R2J uses
-R1 for occluders and R3 permits supported local defocus in motion. The saved cache contains
+R1 for occluders and R3 permits supported local defocus in motion. Use
+--neighbor-background with R3 to test additional background observations.
+The saved cache contains
 predicted geometry, track and normalized disparity. Re-rendering stays
 offline and needs none of the original source files or ground truth.
 """
@@ -19,6 +21,9 @@ import json
 import os
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -92,6 +97,32 @@ def geometry(args):
         raise RuntimeError("Incomplete geometry")
 
 
+def neighbors(root, masks, pool):
+    """Prepare at most three observations ahead on CPU while CUDA renders."""
+    from src.ff_alpha import distance
+    from src.ff_reveal import best_view
+
+    n = len(masks)
+
+    @lru_cache(11)
+    def rgb(i):
+        im = cv2.imread(str(root / f"input/{i + 1:05d}.png"))
+        if im is None or im.shape[:2] != masks.shape[1:]:
+            raise ValueError("Invalid source during background transfer")
+        return cv2.cvtColor(im, cv2.COLOR_BGR2RGB)
+
+    @lru_cache(11)
+    def dist(i):
+        return distance(masks[i]).clip(-120, 120)
+
+    jobs = {}
+    for i in range(n):
+        for j in range(i, min(n, i + 3)):
+            if j not in jobs:
+                jobs[j] = pool.submit(best_view, j, n, rgb, dist)
+        yield jobs.pop(i).result()
+
+
 def render(args):
     import torch
     from route3_ff_controlled import RADIUS
@@ -122,6 +153,9 @@ def render(args):
     arm = VERSIONS[args.version]
     stop = args.f_number
     weights = {"weights": args.r1, "shutter": args.r2, "alpha": args.alpha}
+    transfer = args.neighbor_background and np.isfinite(stop)
+    if transfer:
+        weights["reveal"] = args.neighbor_weights
     net = Render(
         args.output / "kernel",
         weights,
@@ -134,7 +168,9 @@ def render(args):
     if args.png:
         (args.output / "frames").mkdir()
     start = time.monotonic()
-    with writer(args.output / "bokeh.mp4", fps) as film:
+    with writer(args.output / "bokeh.mp4", fps) as film, ExitStack() as resources:
+        if transfer:
+            sequence = neighbors(root, masks, resources.enter_context(ThreadPoolExecutor(max_workers=3)))
         for i, small, f in from_cache(root, n):
             bgr = cv2.imread(str(root / f"input/{i + 1:05d}.png"))
             if bgr is None or bgr.shape[:2] != (h, w):
@@ -150,6 +186,7 @@ def render(args):
                 strength=RADIUS * max(w, h) / 1280,
                 stop=stop,
                 adjacent=pair(masks, i, distances) if arm == "adaptive" else None,
+                observation=next(sequence) if transfer else None,
             )[arm]
             if np.isinf(stop):
                 np.testing.assert_array_equal(y, bgr[:, :, ::-1])
@@ -170,6 +207,7 @@ def render(args):
         "cached": bool(args.reuse),
         "gpu_controls": args.gpu_controls,
         "prune": args.prune,
+        "neighbor_background": bool(transfer),
     }
 
 
@@ -211,6 +249,14 @@ def main():
     p.add_argument("--alpha", type=Path, default=ROOT / "outputs/route3-ff-alpha-2026-12-16/fit/alpha.pt")
     p.add_argument("--r1", type=Path, default=RUN / "shutter/weights/net.pt")
     p.add_argument("--r2", type=Path, default=RUN / "shutter/plates/fit/net.pt")
+    p.add_argument(
+        "--neighbor-background",
+        action="store_true",
+        help="Optional R3 experiment: estimate exposed background from up to six neighboring frames, protected by motion and detail",
+    )
+    p.add_argument(
+        "--neighbor-weights", type=Path, default=RUN.parent / "route3-ff-reveal-2026-12-17/fit/net.pt"
+    )
     p.add_argument("--vda-worker", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(bridge=False, window=11, resolution=392)
     args = p.parse_args()
@@ -223,6 +269,8 @@ def main():
         p.error("Pass --source with a normalized --point, or --reuse")
     if args.reuse and (args.point or args.limit is not None or args.whole_subject):
         p.error("Reused clips keep the full original track")
+    if args.neighbor_background and args.version != "R3":
+        p.error("--neighbor-background requires --version R3")
     if not 512 <= args.long_side <= 1280 or args.long_side % 2:
         p.error("Unsupported output size")
     if not args.f_number >= 1 or (args.fps is not None and (not np.isfinite(args.fps) or args.fps <= 0)):

@@ -74,6 +74,13 @@ class Render:
             raise ValueError(variants)
         self.fast = SmallSplat(cache) if use_fast else None
         self.heads = {}
+        self.observer = None
+        if "reveal" in weights:
+            from src.ff_reveal import RevealHead
+
+            if self.variants != {"adaptive"}:
+                raise ValueError("Background transfer requires R3 alone")
+            self.observer = restore(RevealHead(), weights["reveal"])
         if "shutter" in self.variants or self.hybrid:
             self.plate = restore(ShutterPlate(), weights["shutter"])
         if self.hybrid or self.variants & {"weights", "rgb", "gated", "low"}:
@@ -98,6 +105,7 @@ class Render:
         stop=1.4,
         keep_input=False,
         adjacent=None,
+        observation=None,
     ):
         rgb, f, focus, sil, lens = dense_controls(
             source, small, fields, mask, q, fd, roi, strength, self.device_controls
@@ -182,12 +190,33 @@ class Render:
         if self.hybrid:
             fallback = outputs["low"]
             first = second = fallback
+            pair = None
+            if "adaptive" in self.variants and adjacent is not None:
+                before, after, step = adjacent
+                pair = (tensor(before)[None, None], tensor(after)[None, None], step)
             if not np.isinf(stop):
                 signed = tensor(strength * (q - fd) * 1.4 / stop)[None, None]
                 camera = (tensor(f["K"]), focus, 0.025 / stop)
                 if self.variants & {"offset", "adaptive"}:
+                    plate = self.plate
+                    if self.observer is not None:
+                        from src.ff_reveal import motion_support
+
+                        if (
+                            observation is None
+                            or observation.shape != (*mask.shape, 4)
+                            or observation.dtype != np.uint8
+                        ):
+                            raise ValueError("Expected 8-bit RGB and observation confidence")
+                        obs = tensor(observation).permute(2, 0, 1)[None] / 255.0
+                        wide = (obs[:, :3], obs[:, 3:])
+
+                        def measured_plate(x, d):
+                            return motion_support(self.observer, x, d, self.plate(x, d), wide, pair)
+
+                        plate = measured_plate
                     first, second = joint_lens(
-                        self.plate,
+                        plate,
                         raw,
                         dist,
                         signed,
@@ -209,10 +238,6 @@ class Render:
                     )
             outputs.update(joint=first, offset=second)
             if "adaptive" in self.variants:
-                pair = None
-                if adjacent is not None:
-                    before, after, step = adjacent
-                    pair = (tensor(before)[None, None], tensor(after)[None, None], step)
                 outputs["adaptive"] = motion_blend(first, second, raw, dist, pair)
         result = {}
         for key in self.variants:
