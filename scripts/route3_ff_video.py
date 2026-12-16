@@ -4,8 +4,9 @@ Run from the project root with the route3 environment and CUDA_VISIBLE_DEVICES s
 Example:
   python scripts/route3_ff_video.py clip.mp4 outputs/my-render --focus .5 .5 --f-number 1.4
 A clip can be refocused with --reuse pointing to a previous output folder.
-Subject tracking defaults to protected focus (B). Use --natural-subject for A.
-The optional --soft-silhouette --smooth 1 estimates partial coverage at tracked edges.
+Tracked autofocus defaults to C (current-frame focus and partial edge coverage).
+Use --no-soft-silhouette for B or --natural-subject for A. Manual focus,
+untracked clips and alternative compositing experiments retain their defaults.
 """
 
 import argparse
@@ -436,6 +437,11 @@ def track_options(parser, args):
         args.extend_background = auto
     if args.extend_background and not tracking:
         parser.error("Background extension uses a subject track")
+    if args.soft_silhouette is None:
+        alternative = args.gate or args.relative_focus or args.center_blend or args.rear_gate
+        args.soft_silhouette = bool(auto and args.subject_coc and args.extend_background and not alternative)
+    if args.smooth is None:
+        args.smooth = 1 if args.soft_silhouette else 3
     if args.soft_silhouette and not (auto and args.subject_coc and args.extend_background):
         parser.error("--soft-silhouette requires protected subject autofocus and exterior background extension")
 
@@ -477,8 +483,9 @@ def main():
     )
     blending.add_argument(
         "--soft-silhouette",
-        action="store_true",
-        help="Estimate partial coverage in a narrow band at tracked in-focus edges",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Estimate partial coverage at tracked in-focus edges (default C). Use --no-soft-silhouette for B",
     )
     parser.add_argument(
         "--bridge",
@@ -507,13 +514,17 @@ def main():
     style.add_argument(
         "--subject-coc",
         type=float,
-        help="Maximum spread in px at 50mm f/1.4 around median subject depth (autofocus default 0.5, B)",
+        help="Maximum spread in px at 50mm f/1.4 around median subject depth (autofocus default 0.5)",
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--track-file", type=Path, help="Reuse the track.npz for this exact input clip")
     group.add_argument("--track-sam", type=Path, help="SAM2.1 Hiera Large weights for optional point tracking")
     parser.add_argument("--focus-m", type=float, help="Fixed focus in predicted depth units")
-    parser.add_argument("--smooth", type=int, default=3, help="Length of the inverse-focus median filter")
+    parser.add_argument(
+        "--smooth",
+        type=int,
+        help="Inverse-focus median length (default 1 with tracked partial coverage, 3 otherwise)",
+    )
     parser.add_argument("--f-number", type=float, default=1.4)
     parser.add_argument("--samples", type=int, default=64)
     parser.add_argument("--prior-worker", action="store_true", help=argparse.SUPPRESS)

@@ -38,7 +38,7 @@ let id=0,i=0,split=innerWidth<740,div=.5,zoom=1,center=[.5,.5],playing=false,t0=
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function getImage(version,idx){
  const k=version+"-"+idx;
- if(!cache[k]){const pic=new Image();pic.src="data:image/webp;base64,"+clips[id].images[version][idx];cache[k]=pic}
+ if(!cache[k]){const pic=new Image();pic.src=(clips[id].external?"":"data:image/webp;base64,")+clips[id].images[version][idx];cache[k]=pic}
  return cache[k]
 }
 async function draw(){
@@ -59,7 +59,8 @@ async function draw(){
   brush.fillStyle="#adffe1";brush.beginPath();brush.arc(j,h*.5,w*.011,0,2*Math.PI);brush.fill()
  }else{paint(b,w+g)}
  const font=Math.ceil(w*.024);brush.font="bold "+font+"px sans-serif";
- for(const [x,s] of [[10,left<2?"AB"[left]:"左"],[ww-font*1.8-10,right<2?"AB"[right]:"右"]]){
+ const badges=item.badges||"AB";
+ for(const [x,s] of [[10,badges[left]||"左"],[ww-font*1.8-10,badges[right]||"右"]]){
   brush.fillStyle="rgba(10,19,23,.76)";brush.fillRect(x,10,font*1.8,font*1.6);
   brush.fillStyle="#fff";brush.fillText(s,x+font*.53,10+font*1.17)
  }
@@ -93,7 +94,12 @@ canvas.onpointermove=e=>{if(!drag)return;let r=canvas.getBoundingClientRect();
 canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
 document.onkeydown=e=>{if(["SELECT","INPUT"].includes(e.target.tagName))return;
  const button=({"ArrowLeft":"prev","ArrowRight":"next"," ":"play"})[e.key];if(button){e.preventDefault();$(button).click()}};
-choose(0);requestAnimationFrame(tick);
+const params=new URLSearchParams(location.search);
+const chosen=clips.findIndex(c=>c.code && c.code===params.get("scene"));
+choose(Math.max(0,chosen));
+const start=Number(params.get("frame"));
+if(start>=1){i=clamp(Math.round(start)-clips[id].origin,0,clips[id].images[0].length-1);draw()}
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>

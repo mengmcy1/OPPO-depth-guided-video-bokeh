@@ -17,7 +17,12 @@ class TrackedFocusTest(unittest.TestCase):
             "natural_subject": False,
             "subject_coc": None,
             "extend_background": None,
-            "soft_silhouette": False,
+            "soft_silhouette": None,
+            "smooth": None,
+            "center_blend": None,
+            "gate": False,
+            "relative_focus": False,
+            "rear_gate": None,
         }
         settings.update(kwargs)
         args = argparse.Namespace(**settings)
@@ -26,15 +31,38 @@ class TrackedFocusTest(unittest.TestCase):
 
     def test_autofocus_defaults_and_opt_out(self):
         for opts in ({"track_file": "track.npz"}, {"track_sam": "tracker.pt"}):
-            b = self.args(**opts)
+            c = self.args(**opts)
+            self.assertEqual((c.subject_coc, c.smooth), (0.5, 1))
+            self.assertTrue(c.soft_silhouette and c.extend_background)
+            b = self.args(**opts, soft_silhouette=False)
+            self.assertEqual(b.smooth, 3)
             self.assertEqual(b.subject_coc, 0.5)
             self.assertTrue(b.extend_background)
             self.assertFalse(b.soft_silhouette)
-            self.assertIsNone(self.args(**opts, natural_subject=True).subject_coc)
+            a = self.args(**opts, natural_subject=True)
+            self.assertIsNone(a.subject_coc)
+            self.assertFalse(a.soft_silhouette)
+            self.assertEqual(a.smooth, 3)
             self.assertEqual(self.args(**opts, subject_coc=0.3).subject_coc, 0.3)
         for a in (self.args(), self.args(track_file="track.npz", focus_m=5.0)):
             self.assertIsNone(a.subject_coc)
             self.assertFalse(a.extend_background)
+            self.assertFalse(a.soft_silhouette)
+            self.assertEqual(a.smooth, 3)
+
+    def test_custom_compositors_and_explicit_filter(self):
+        for option in (
+            {"center_blend": "head.pt"},
+            {"rear_gate": "gate.pt"},
+            {"gate": True},
+            {"relative_focus": True},
+            {"extend_background": False},
+        ):
+            args = self.args(track_file="track.npz", **option)
+            self.assertFalse(args.soft_silhouette)
+            self.assertEqual(args.smooth, 3)
+        self.assertEqual(self.args(track_file="track.npz", smooth=5).smooth, 5)
+        self.assertEqual(self.args(track_file="track.npz", soft_silhouette=False, smooth=1).smooth, 1)
 
     @staticmethod
     def planes():

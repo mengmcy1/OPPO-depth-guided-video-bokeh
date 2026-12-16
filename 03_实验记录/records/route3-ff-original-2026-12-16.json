@@ -1,0 +1,92 @@
+{
+  "base": "0e9f652",
+  "date": "2026-12-16",
+  "input": "DAVIS RGB at 1280x720, review playback at 24 fps, no stabilization. Precomputed DIS forward/backward flow on unprocessed images, cycle error <=1 px. Use only correspondences >24 px outside the tracked subject at both endpoints.",
+  "method": "For each adjacent pair, take componentwise median background displacement. Report magnitude and norm of vector change between consecutive pairs. Camera tracking, parallax, moving backgrounds and estimation errors can all contribute.",
+  "luma": "Reused previous complete clips. Same raw correspondences. Delta is absolute difference of signed output vs input changes. Edge is within 2 px. Distant means distant from tracked mask in the image.",
+  "metrics": {
+    "dog": {
+      "pairs": 59,
+      "length_px": {
+        "50": 17.222662379800603,
+        "90": 34.072865764313946,
+        "95": 38.6407869062876
+      },
+      "step_change_px": {
+        "50": 9.484012203945205,
+        "90": 19.981539425935967,
+        "95": 21.319739075535733
+      },
+      "min_support": 462284,
+      "luma_p95": {
+        "B": {
+          "edge": {
+            "temporal": 18.47265625,
+            "source": 19.490234375,
+            "delta": 11.3984375
+          },
+          "distant": {
+            "temporal": 11.625,
+            "source": 14.634765625,
+            "delta": 8.5625
+          }
+        },
+        "guard": {
+          "edge": {
+            "temporal": 18.265625,
+            "source": 19.490234375,
+            "delta": 9.8505859375
+          },
+          "distant": {
+            "temporal": 11.7490234375,
+            "source": 14.634765625,
+            "delta": 8.34375
+          }
+        }
+      }
+    },
+    "swan": {
+      "pairs": 49,
+      "length_px": {
+        "50": 13.296047301241526,
+        "90": 17.35793838485627,
+        "95": 17.751271149038676
+      },
+      "step_change_px": {
+        "50": 0.728163897366929,
+        "90": 1.6500929811559317,
+        "95": 2.0946990092864017
+      },
+      "min_support": 640059,
+      "luma_p95": {
+        "B": {
+          "edge": {
+            "temporal": 19.489990234375,
+            "source": 18.0,
+            "delta": 14.71875
+          },
+          "distant": {
+            "temporal": 6.609375,
+            "source": 7.673828125,
+            "delta": 6.56640625
+          }
+        },
+        "guard": {
+          "edge": {
+            "temporal": 17.484375,
+            "source": 18.0,
+            "delta": 10.6953125
+          },
+          "distant": {
+            "temporal": 6.6015625,
+            "source": 7.673828125,
+            "delta": 6.5
+          }
+        }
+      }
+    }
+  },
+  "tracking": "C default for protected autofocus. B --no-soft-silhouette, A --natural-subject. Explicit --smooth takes priority. Manual, untracked and alternative compositors unchanged.",
+  "review": "outputs/route3-ff-original-2026-12-16/web/index.html",
+  "detail": "input-motion-{dog,swan}.json"
+}

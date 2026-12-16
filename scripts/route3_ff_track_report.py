@@ -203,7 +203,7 @@ def run():
             "",
             "## 复现",
             "",
-            "使用 route3_ff_video.py，输入 DAVIS 原分辨率 blackswan 和 dog，单点分别为 (0.4, 0.66) 和 (0.43, 0.4)。共同选项为 `--window 11 --resolution 392 --render-long-side 1280 --samples 32 --keep-layers`，使用 SAM 2.1 Hiera Large 跟踪。B 保留默认，C 增加 `--soft-silhouette --smooth 1`。A 使用 `--natural-subject`。",
+            "使用 route3_ff_video.py，输入 DAVIS 原分辨率 blackswan 和 dog，单点分别为 (0.4, 0.66) 和 (0.43, 0.4)。共同选项为 `--window 11 --resolution 392 --render-long-side 1280 --samples 32 --keep-layers`，使用 SAM 2.1 Hiera Large 跟踪。复现 B 使用 `--no-soft-silhouette --smooth 3`，C 使用 `--soft-silhouette --smooth 1`。A 使用 `--natural-subject`。",
             "",
             "两组共用缓存的消融由 route3_ff_track_pairs.py 生成。route3_ff_flicker.py 用 --full 和 --flow 评价，route3_ff_track_review.py 生成对照，route3_ff_track_report.py 汇总。逐对数据保留在本目录的 full-*.json。",
         ]
