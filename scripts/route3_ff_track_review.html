@@ -23,11 +23,7 @@ footer,small{font-size:14px;color:var(--muted)}#guide{margin:12px 0;padding:12px
 <main>
 <header><h1>视频跟焦 · 原片与虚化对照</h1><a id="inspect" href="frames.html">逐帧放大当前画面 ↗</a></header>
 <div class="clipbar">
-<nav aria-label="播放片段">
-<button data-clip="dog/compare" aria-pressed="true">跑犬整段</button>
-<button data-clip="swan/compare" aria-pressed="false">黑天鹅整段</button>
-<button data-clip="swan/neck" aria-pressed="false">颈部慢放</button>
-</nav>
+<nav aria-label="播放片段" id="playlist"></nav>
 <nav aria-label="对照方式">
 <button data-view="compare" aria-pressed="true">原片 / B / C 同屏</button>
 <button data-view="original" aria-pressed="false">只看原片</button>
@@ -38,22 +34,29 @@ footer,small{font-size:14px;color:var(--muted)}#guide{margin:12px 0;padding:12px
 <div class="controls"><div class="group"><small>播放速度</small><button data-rate="0.3333333333333333" aria-pressed="false">⅓×</button><button data-rate="0.5" aria-pressed="false">½×</button><button data-rate="1" aria-pressed="true">1×</button></div>
 <div class="group"><span id="position"></span><a id="original" href="dog/original.mp4" download>下载原片</a><a id="single" href="dog/clean.mp4" download>下载 C</a></div></div>
 <div id="guide"></div>
-<footer><span>输入为 DAVIS 原始帧，适配至 720p，以每秒 24 帧播放。B 平滑对焦，C 按当帧跟焦并处理轮廓中的前后景混合。</span><a href="detail.png">天鹅颈部局部放大 ↗</a></footer>
+<footer><span>输入为 DAVIS 原始帧，适配至 720p，以每秒 24 帧播放。B 平滑对焦，C 按当帧跟焦并处理轮廓中的前后景混合。</span><!--DETAIL--></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id),v=$('v');
 const ext=v.canPlayType('video/mp4; codecs="avc1.640028"')?'.mp4':'.webm';
-const scenes=['dog/compare','swan/compare','swan/neck'];
+const items=__PLAYLIST__;
+const scenes=items.map(item=>item.file);
+for(const item of items){
+ const button=document.createElement("button");
+ button.dataset.clip=item.file;button.textContent=item.label;
+ $("playlist").append(button);
+}
 let clip=scenes.find(k=>k===location.hash.slice(1))||scenes[0],view='compare';
 let speed=clip==='swan/neck'?1/3:1,serial=0;
 const code=()=>clip.split('/')[0];
 const frameRate=()=>clip==='swan/neck'&&view==='compare'?8:24;
-const total=()=>code()==='dog'?60:50;
+const item=()=>items[scenes.indexOf(clip)];
+const total=()=>item().frames;
 const frameNumber=(seconds=v.currentTime)=>Math.min(total(),Math.floor(seconds*frameRate()+.0001)+1);
 function indicator(seconds=v.currentTime){
  const frame=frameNumber(seconds);
- $('position').textContent='第 '+String(frame).padStart(2,'0')+' / '+(code()==='dog'?60:50)+' 帧';
- $('inspect').href='frames.html?scene='+code()+'&frame='+frame;
+ $('position').textContent='第 '+String(frame).padStart(2,'0')+' / '+total()+' 帧';
+ $('inspect').href='frames.html?scene='+code()+'&frame='+frame+(clip==='libby/bridge'&&view==='compare'?'&right=bridge':'');
 }
 function refresh(){
   v.playbackRate=speed*24/frameRate();
@@ -62,7 +65,12 @@ function refresh(){
   for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
   $('original').href=code()+'/original'+ext;$('single').href=code()+'/clean'+ext;
   $('original').download=code()+'-original'+ext;$('single').download=code()+'-C'+ext;
-  $('guide').textContent=view==='compare'?(clip==='swan/neck'?'左侧为原片，中间为 B，右侧为 C。留意羽毛和水面交界处的亮点。':'左侧为原片，中间为 B，右侧为 C。上排整图，下排放大。'+(code()==='dog'?'先看原片草地的移动，再对比转身时尾巴、耳朵和爪子的边缘。':'留意颈部左侧暗纹与右侧高光。')):(view==='original'?'正在播放原片，保留原始镜头运动和拍摄时的拖影。':'正在播放 C，使用当帧主体对焦与轮廓分层。');
+  const seam=clip==='libby/bridge';
+  document.querySelector('[data-view="compare"]').textContent=seam?'原片 / C / 跨窗同屏':'原片 / B / C 同屏';
+  const caption=seam?'左侧为原片，中间为 C，右侧为 C 加跨窗融合。':'左侧为原片，中间为 B，右侧为 C。';
+  v.setAttribute('aria-label',caption);
+  $('guide').textContent=view==='compare'?caption+item().note:
+    (view==='original'?'正在播放原片，保留原始镜头运动和拍摄时的拖影。':'正在播放 C，使用当帧主体对焦与轮廓分层。');
   indicator();
 }
 function select(nextClip,nextView,reset=false){

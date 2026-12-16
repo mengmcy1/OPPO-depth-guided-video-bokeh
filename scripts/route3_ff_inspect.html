@@ -97,6 +97,8 @@ document.onkeydown=e=>{if(["SELECT","INPUT"].includes(e.target.tagName))return;
 const params=new URLSearchParams(location.search);
 const chosen=clips.findIndex(c=>c.code && c.code===params.get("scene"));
 choose(Math.max(0,chosen));
+const rightChoice=clips[id].keys?.indexOf(params.get("right"));
+if(rightChoice>=0){$("right").selectedIndex=rightChoice;draw()}
 const start=Number(params.get("frame"));
 if(start>=1){i=clamp(Math.round(start)-clips[id].origin,0,clips[id].images[0].length-1);draw()}
 requestAnimationFrame(tick);

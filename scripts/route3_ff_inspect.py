@@ -31,7 +31,7 @@ def raw(code, count=22):
     folder = (
         ROOT
         / "data/raw/DAVIS-2017/DAVIS/JPEGImages/Full-Resolution"
-        / ("blackswan" if code == "swan" else "dog")
+        / ("blackswan" if code == "swan" else code)
     )
     return [
         cv2.resize(cv2.imread(str(p)), (1280, 720), interpolation=cv2.INTER_AREA)[:, :, ::-1]

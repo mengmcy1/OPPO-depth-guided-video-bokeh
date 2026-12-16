@@ -49,10 +49,10 @@ def zones(mask, code):
     return area
 
 
-def motion(code, full=False):
-    folder = OUT / ("flow-" + code)
+def motion(code, full=False, *, root=OUT, count=22):
+    folder = root / ("flow-" + code)
     folder.mkdir(exist_ok=full)
-    sequence = [luma(x) for x in raw(code, None if full else 22)]
+    sequence = [luma(x) for x in raw(code, None if full else count)]
     for j, (a, b) in enumerate(itertools.pairwise(sequence), 1):
         if full and (folder / f"{j:02d}.npz").is_file():
             continue
@@ -69,15 +69,18 @@ def stats(v):
     }
 
 
-def score(code, folder, output, full=False):
+def score(code, folder, output, full=False, *, root=OUT, count=22, manual=None):
     """Compare both frame differences and changes in the added blur in 8-bit luma."""
-    source = [luma(x).astype("f") for x in raw(code, None if full else 22)]
+    source = [luma(x).astype("f") for x in raw(code, None if full else count)]
     video = video_frames(folder / "bokeh.mp4", len(source))
     target = [luma(x).astype("f") for x in video]
     reference = OUT / ("full-B-" + code) if full else OLD / ("extend-" + code)
-    with np.load(reference / "track.npz") as f:
-        masks = f["masks"]
-    if not full:
+    if manual is None:
+        with np.load(reference / "track.npz") as f:
+            masks = f["masks"]
+    else:
+        masks = manual
+    if not full and manual is None:
         with np.load(folder / "track.npz") as f:
             np.testing.assert_array_equal(masks, f["masks"])
     assert len(masks) == len(source)
@@ -87,7 +90,7 @@ def score(code, folder, output, full=False):
     prev = zones(masks[0], code)
     for j in range(1, len(source)):
         after = zones(masks[j], code)
-        with np.load(OUT / ("flow-" + code) / f"{j:02d}.npz") as f:
+        with np.load(root / ("flow-" + code) / f"{j:02d}.npz") as f:
             p, valid = f["p"], f["valid"]
 
         def warp(x, coords=p):

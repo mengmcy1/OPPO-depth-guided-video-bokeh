@@ -14,32 +14,67 @@ from route3_ff_visuals import grid, video_frames, writer
 
 WEB = OUT.with_name("route3-ff-original-2026-12-16") / "web"
 NAMES = {"dog": "跑犬", "swan": "黑天鹅"}
+TRANSFER = OUT.with_name("route3-ff-transfer-2026-12-16")
+NEW_CLIPS = {"goat": "长毛山羊", "libby": "隔栏奔跑"}
+NOTES = {
+    "goat": "留意山羊背部与下颌长毛、犄角以及后面的碎石。",
+    "libby": "先看原片栏杆和树干遮住狗的时刻。检查狗身是否被遮挡，前景是否被抹掉。",
+    "swan": "留意第 11、14、21 帧颈部左缘。第 23 帧起是补充检查的画面。",
+    "dog": "留意狗爪着地和转身时的尾巴边缘。第 23 帧起是补充检查的画面。",
+}
+VERSIONS = {
+    "input": "输入原片",
+    "guard": "C · 当帧跟焦与轮廓分层",
+    "B": "B · 原主体保护",
+    "direct": "只改对焦时机",
+    "matte": "轮廓分层未加回退",
+    "bridge": "C · 跨窗融合",
+}
+
+
+def directory(code, method):
+    if code in NEW_CLIPS:
+        return TRANSFER / f"{code}-{'C' if method == 'guard' else method}"
+    return OUT / f"full-{method}-{code}"
+
+
+def versions(code):
+    return list(VERSIONS)[:3] if code in NEW_CLIPS else list(VERSIONS)[:5]
+
+
+def web_folder(code):
+    return TRANSFER / "web" if code in NEW_CLIPS else WEB
 
 
 def frames_for(code, method, count):
     if method == "input":
         return raw(code, count)
-    return video_frames(OUT / f"full-{method}-{code}" / "bokeh.mp4", count)
+    return video_frames(directory(code, method) / "bokeh.mp4", count)
 
 
 def crop_box(code, m):
     if code == "swan":
         return 520, 66
     y, x = np.where(m)
-    return int(np.clip((x.max() + x.min()) // 2 - 240, 0, 800)), int(np.clip(y.max() - 303, 0, 400))
+    if len(x) == 0:
+        return 400, 225
+    center_x = (x.max() + x.min()) // 2
+    center_y = y.max() - 168 if code == "dog" else (y.min() + y.max()) // 2
+    return int(np.clip(center_x - 240, 0, 800)), int(np.clip(center_y - 135, 0, 450))
 
 
 def render(code):
-    label = NAMES[code]
-    with np.load(OUT / f"full-B-{code}/track.npz") as data:
+    label = (NEW_CLIPS if code in NEW_CLIPS else NAMES)[code]
+    with np.load(directory(code, "B") / "track.npz") as data:
         masks = data["masks"]
     count = len(masks)
-    root = WEB / code
+    root = web_folder(code) / code
     root.mkdir(parents=True)
-    settings = json.loads((OUT / f"full-B-{code}/render.json").read_text())
+    settings = json.loads((directory(code, "B") / "render.json").read_text())
     fps = settings["fps"]
-    views = [frames_for(code, method, count) for method in ("input", "B", "guard")]
-    for method in ("B", "guard", "direct", "matte", "input"):
+    triplet_views = {m: frames_for(code, m, count) for m in ("input", "B", "guard")}
+    views = list(triplet_views.values())
+    for method in versions(code):
         # The original review's synchronized WebP frames are unchanged.
         cached = OUT / "web" / code
         if all((cached / f"{method}-{i + 1}.webp").is_file() for i in range(count)):
@@ -47,11 +82,11 @@ def render(code):
                 fname = f"{method}-{i + 1}.webp"
                 shutil.copyfile(cached / fname, root / fname)
             continue
-        for i, image in enumerate(frames_for(code, method, count)):
+        for i, image in enumerate(triplet_views.get(method) or frames_for(code, method, count)):
             path = root / f"{method}-{i + 1}.webp"
             if not cv2.imwrite(str(path), image[:, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, 93]):
                 raise OSError(path)
-    shutil.copyfile(OUT / f"full-guard-{code}/bokeh.mp4", root / "clean.mp4")
+    shutil.copyfile(directory(code, "guard") / "bokeh.mp4", root / "clean.mp4")
     labels = ["输入原片", "B    主体清晰保护", "C    当帧跟焦与轮廓分层"]
     # The unprocessed view and each triptych read the same sensor frame.
     with writer(root / "original.mp4", fps) as source, writer(root / "compare.mp4", fps) as movie:
@@ -96,10 +131,10 @@ def render(code):
                 movie.append_data(np.array(frame))
 
 
-def webm(code):
+def webm(code, pattern="*.mp4"):
     # Chromium installations without an H.264 decoder use VP9.
-    folder = WEB / code
-    for video in sorted(folder.glob("*.mp4")):
+    folder = web_folder(code) / code
+    for video in sorted(folder.glob(pattern)):
         subprocess.run(
             [
                 imageio_ffmpeg.get_ffmpeg_exe(),
@@ -130,38 +165,30 @@ def webm(code):
         )
 
 
-def page():
+def page(transfer=False):
     clips = []
-    for code, label in NAMES.items():
-        with np.load(OUT / f"full-B-{code}/track.npz") as data:
+    base = TRANSFER / "web" if transfer else WEB
+    for code, label in (NEW_CLIPS if transfer else NAMES).items():
+        with np.load(directory(code, "B") / "track.npz") as data:
             count = len(data["masks"])
-        note = (
-            "留意第 11、14、21 帧颈部左缘。第 23 帧起是补充检查的画面。"
-            if code == "swan"
-            else "留意狗爪着地和转身时的尾巴边缘。第 23 帧起是补充检查的画面。"
-        )
+        note = NOTES[code]
+        modes = versions(code)
+        if code == "libby" and (base / code / "bridge.mp4").exists():
+            modes.append("bridge")
         clips.append(
             {
                 "title": label,
                 "code": code,
                 "external": True,
-                "badges": "原CB",
+                "keys": modes,
+                "badges": "原CB跨" if "bridge" in modes else "原CB",
                 "origin": 1,
                 "zoom": [0.56, 0.35] if code == "swan" else [0.48, 0.52],
-                "labels": [
-                    "输入原片",
-                    "C · 当帧跟焦与轮廓分层",
-                    "B · 原主体保护",
-                    "只改对焦时机",
-                    "轮廓分层未加回退",
-                ],
+                "labels": [VERSIONS[m] for m in modes],
                 "note": note
                 + "  B、C 共用主体跟踪和几何预测。C 在前后景间距或颜色不足以区分两层时，回退到当帧跟焦。",
                 "meta": f"DAVIS   /   1280 × 720   /   {count} 帧   /   f/1.4",
-                "images": [
-                    [f"{code}/{method}-{i + 1}.webp" for i in range(count)]
-                    for method in ["input", "guard", "B", "direct", "matte"]
-                ],
+                "images": [[f"{code}/{method}-{i + 1}.webp" for i in range(count)] for method in modes],
             }
         )
     html = Path(__file__).with_name("route3_ff_inspect.html").read_text()
@@ -170,17 +197,59 @@ def page():
     )
     html = html.replace("</header>", '</header><a style="color:var(--mint)" href="index.html">返回同步视频</a>')
     html = html.replace("__CLIPS__", json.dumps(clips, ensure_ascii=False))
-    WEB.mkdir(parents=True, exist_ok=True)
-    (WEB / "frames.html").write_text(html)
-    (WEB / "index.html").write_text(Path(__file__).with_name("route3_ff_track_review.html").read_text())
+    base.mkdir(parents=True, exist_ok=True)
+    index = Path(__file__).with_name("route3_ff_track_review.html").read_text()
+    menus = [
+        {
+            "file": c["code"] + "/compare",
+            "label": c["title"],
+            "frames": len(c["images"][0]),
+            "note": NOTES[c["code"]],
+        }
+        for c in clips
+    ]
+    if transfer and (base / "libby/bridge.mp4").exists():
+        menus.append(
+            {
+                "file": "libby/bridge",
+                "label": "隔栏 · 跨窗对照",
+                "frames": len(clips[1]["images"][0]),
+                "note": "留意第 11 到 12 帧的草地，以及前后几帧的变化。",
+            }
+        )
+    if not transfer:
+        menus.append(
+            {
+                "file": "swan/neck",
+                "label": "颈部慢放",
+                "frames": menus[1]["frames"],
+                "note": "留意羽毛和水面交界处的亮点。",
+            }
+        )
+    index = index.replace("__PLAYLIST__", json.dumps(menus, ensure_ascii=False))
+    detail = '<a href="detail.png">天鹅颈部局部放大 ↗</a>' if not transfer else ""
+    index = index.replace("<!--DETAIL-->", detail)
+    with (base / "frames.html").open("x") as f:
+        f.write(html)
+    with (base / "index.html").open("x") as f:
+        f.write(index)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["swan", "dog", "page", "webm", "all"])
+    parser.add_argument("mode", choices=[*NAMES, *NEW_CLIPS, "page", "webm", "all", "transfer"])
     cv2.setNumThreads(1)
     mode = parser.parse_args().mode
-    if mode == "all":
+    if mode == "transfer":
+        for code in NEW_CLIPS:
+            render(code)
+            webm(code)
+        if (TRANSFER / "libby-bridge/render.json").is_file():
+            from route3_ff_transfer_bridge import film
+
+            film()
+        page(True)
+    elif mode == "all":
         for code in NAMES:
             render(code)
             webm(code)
