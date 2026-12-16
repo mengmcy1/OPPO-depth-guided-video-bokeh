@@ -13,7 +13,7 @@ from src.mask_layers import harmonic
 
 
 @torch.inference_mode()
-def subject_track(folder, clip, point, weights, tmp, source=None, shape=None):
+def subject_track(folder, clip, point, weights, tmp, source=None, shape=None, *, selection=None):
     # Prefer an installed package. This project also keeps optional SAM
     # dependencies outside the main rendering environment.
     bundle = Path(__file__).resolve().parents[2] / "ext-sam2-20261216"
@@ -45,7 +45,12 @@ def subject_track(folder, clip, point, weights, tmp, source=None, shape=None):
             ):
                 raise OSError(f"Cannot create tracking source frame {i}")
         state = net.init_state(str(tmp), offload_video_to_cpu=True)
-        net.add_new_points_or_box(state, frame_idx=0, obj_id=1, points=xy, labels=np.ones(1, np.int32))
+        hook = net.sam_mask_decoder.register_forward_hook(selection) if selection is not None else None
+        try:
+            net.add_new_points_or_box(state, frame_idx=0, obj_id=1, points=xy, labels=np.ones(1, np.int32))
+        finally:
+            if hook is not None:
+                hook.remove()
         for i, _, logits in net.propagate_in_video(state):
             mask = np.zeros(im.shape[:2], bool)
             mask[b : b + h, a : a + w] = (logits[0, 0] > 0).cpu().numpy()

@@ -30,14 +30,21 @@ def put(path, payload):
         json.dump(payload, f, ensure_ascii=False, indent=2, allow_nan=False)
 
 
-def prepare(code, net, revision):
+def quantize(disp):
+    lo, hi = disp.min(), disp.max()
+    if hi <= lo or not np.isfinite(disp).all():
+        raise ValueError("Invalid disparity range")
+    return ((disp - lo) / (hi - lo) * 255).astype(np.uint8)
+
+
+def prepare(code, net, revision, *, workspace=None):
     from route3_ff_inspect import raw
     from route3_ff_video import letters
 
-    root = origin(code)
+    root = origin(code) if workspace is None else workspace / code
     with np.load(root / "track.npz") as data:
         masks = data["masks"]
-    folder = OUT / code / "input"
+    folder = (OUT if workspace is None else workspace) / code / "input"
     folder.mkdir(parents=True)
     rgb = np.stack(raw(code, len(masks)))
     assert masks.shape == rgb.shape[:-1] and masks.dtype == bool
@@ -64,7 +71,7 @@ def prepare(code, net, revision):
     lo, hi = disp.min(), disp.max()
     if not np.isfinite(disp).all() or hi <= lo or not masks.any(axis=(1, 2)).all():
         raise ValueError("Invalid VDA or subject track")
-    q = ((disp - lo) / (hi - lo) * 255).astype(np.uint8)
+    q = quantize(disp)
     focus = np.array([round(float(row[m].mean() / 255), 5) for row, m in zip(q, masks, strict=True)])
     np.savez(folder / "controls.npz", q=q, focus=focus)
     put(
@@ -80,11 +87,11 @@ def prepare(code, net, revision):
     print(code, "VDA", len(q), seconds, torch.cuda.max_memory_reserved() / 2**30, flush=True)
 
 
-def render(code, pipe, video, revision):
-    folder = OUT / code / "input"
-    dest = OUT / code / "atb"
+def render(code, pipe, video, revision, *, workspace=OUT, controls="controls.npz", destination="atb"):
+    folder = workspace / code / "input"
+    dest = workspace / code / destination
     dest.mkdir()
-    with np.load(folder / "controls.npz") as f:
+    with np.load(folder / controls) as f:
         q, focus = f["q"], f["focus"]
     ids = range(1, len(q) + 1)
     rgb = [folder / f"{j:05d}.png" for j in ids]

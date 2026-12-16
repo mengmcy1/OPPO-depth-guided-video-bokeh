@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运动轮廓复核 · __VERSION__</title>
+<style>
+:root{color-scheme:dark;background:#0e1517;color:#e7eeee;font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;--green:#a8efd8;--line:#304043}
+*{box-sizing:border-box}body{margin:0}main{max-width:1660px;margin:0 auto;padding:20px 3vw}
+header,.row,.bar,.guide{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header{justify-content:space-between;margin-bottom:15px}h1,h2,p,figure{margin:0}h1{font-size:22px;letter-spacing:.03em}h2{font-size:18px}small,.muted,footer{color:#a0b3b7;font-size:13px}
+a{color:var(--green)}button,select{background:#1a272b;border-radius:7px;border:1px solid var(--line);font:inherit;color:#dee8e8;cursor:pointer;padding:6px 13px}
+button:hover,select:hover{border-color:#a8efd89c}button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+button[aria-pressed=true],#play{color:#0b2923;background:var(--green);border-color:var(--green);font-weight:600}
+.row{margin:7px 0;gap:6px}.row small{width:72px}.row button{padding:4px 11px;font-size:14px}.guide{border-top:1px solid var(--line);margin-top:15px;padding:13px 0;gap:16px}
+#context{position:relative; flex:0 0 142px}#context img{width:100%;display:block;border-radius:5px}#context span{position:absolute;display:block;box-shadow:0 0 0 1px #153934; border:2px solid #97ffdb}
+#help{flex:1;min-width:190px}#help p{margin-top:5px;color:#bfd1d3}
+#status{display:block;min-height:1.3em;color:var(--green)}
+#stage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;align-items:start}
+figure{background:#151f22;min-width:0;border-radius:6px;overflow:hidden}figcaption{padding:7px 12px;font-weight:600}figcaption small{margin-left:9px;font-weight:400}#new figcaption{color:var(--green)}canvas{display:block;margin:auto;max-width:100%;width:100%;object-fit:contain;max-height:51vh;aspect-ratio:var(--ratio)}
+#stage[data-mode=two]{grid-template-columns:repeat(2,minmax(0,1fr))}#stage[data-mode=one]{grid-template-columns:1fr}
+#stage:not([data-mode=all]) figure:nth-child(-n+2),#stage[data-mode=one][data-alt="false"] #old,#stage[data-mode=one][data-alt="true"] #new{display:none}
+#stage:not([data-mode=all]) canvas{max-height:58vh}.bar{margin:12px 0}input[type=range]{flex:1;min-width:100px;accent-color:var(--green)}output{width:115px;font-variant-numeric:tabular-nums;text-align:center}
+#hold{touch-action:none;user-select:none}#scale{font-variant-numeric:tabular-nums}footer{margin-top:13px;line-height:1.7}
+@media(max-width:850px){main{padding:12px}.row small{width:100%}#stage{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.guide{gap:8px}#context{flex-basis:95px}figcaption{padding:5px 8px;font-size:14px}.bar{gap:6px}.bar button,.bar select{font-size:14px;padding:6px 9px}output{width:95px;font-size:13px}input[type=range]{flex-basis:100%;order:2}#modes{width:100%}figcaption small{display:none}#help p{font-size:13px}h1{font-size:18px}}
+</style>
+<main>
+<header><h1>运动轮廓复核 <span style="color:var(--green)">/ __VERSION__</span></h1><small>同帧 · 同一裁块 · 编码前画面</small></header>
+<nav><div class="row" id="known"><small>原有片段</small></div><div class="row" id="extra"><small>扩展观察</small></div></nav>
+<section class="guide">
+<div id="context"><img alt="输入画面的位置示意"><span></span></div>
+<div id="help"><h2 id="title"></h2><p id="note"></p><small id="status" role="status"></small></div>
+<div class="row" id="modes" aria-label="显示模式"><button data-view="all">四列</button><button data-view="two">A 和 __VERSION__</button><button data-view="one">原位切换</button></div>
+</section>
+<section id="stage" data-mode="all" data-alt="false">
+<figure><figcaption>原片<small>运动参考</small></figcaption><canvas></canvas></figure>
+<figure><figcaption>ATB<small>外部对照</small></figcaption><canvas></canvas></figure>
+<figure id="old"><figcaption>A<small>当前默认</small></figcaption><canvas></canvas></figure>
+<figure id="new"><figcaption>__VERSION__<small>新候选</small></figcaption><canvas></canvas></figure>
+</section>
+<div class="bar">
+<button id="play">播放</button><button id="back" aria-label="上一帧">←</button><output id="frame"></output><button id="next" aria-label="下一帧">→</button>
+<input type="range" id="scrub" step="1" aria-label="帧号">
+<select id="rate" aria-label="回放速度"><option value="2">2 帧/秒</option><option value="4" selected>4 帧/秒</option><option value="8">8 帧/秒</option></select>
+<button id="switch" hidden aria-pressed="false">右栏切到 R2J</button>
+<button id="hold" hidden>按住看 A</button>
+</div>
+<small>空格播放或暂停，方向键逐帧查看。按住数字 1 原位看 A，松开恢复。<span id="scale"></span></small>
+<footer>A 为 3DGS + VDA 修正版。__VERSION__ __DESCRIPTION__此前的 B 未参与这次对比。<br>
+原片、A 与 __VERSION__ 按 1280 × 720 取样。ATB 按 1024 × 576 生成，放大对齐后取样。扩展片段固定第 13 帧 A 与 __VERSION__ 差异最大的局部，方便查找副作用。所有帧以 PNG 显示。</footer>
+</main>
+<script>
+const clips=__CLIPS__,packs=__PACKS__;
+const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
+const stages=all('canvas'), stage=$('#stage'), timeline=$('#scrub'),plays=$('#play');
+const fixed=__FIXED__;let alternate=false,pressed=false;
+let index=-1,frame=0,clock=0,token=0,previous=null;
+const requests=new Map(), decoded=new Map();
+function get(c){
+  if(decoded.has(c.key))return Promise.resolve(decoded.get(c.key));
+  if(!requests.has(c.key)){
+    const task=(async()=>{
+      let data=packs[c.key];
+      if(!data){const r=await fetch(c.key+'.json');if(!r.ok)throw Error(r.status); data=await r.json()}
+      if(data.length!==c.last-c.first+1)throw Error('Frame count');
+      const out=await Promise.all(data.map(async src=>{const im=new Image();im.src=src;await im.decode();return im}));
+      decoded.set(c.key,out);
+      return out;
+    })().finally(()=>requests.delete(c.key));
+    requests.set(c.key,task);
+  }
+  return requests.get(c.key);
+}
+function mode(m){
+  previous=null;stage.dataset.mode=m;stage.dataset.alt='false';
+  all('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===m));
+  $('#hold').hidden=m!=='one';
+}
+function toggle(pressed){
+  if(pressed){
+    if(previous!==null)return;
+    previous=stage.dataset.mode;stage.dataset.mode='one';stage.dataset.alt='true';
+  }else if(previous!==null)mode(previous);
+}
+function draw(j){
+  if(index<0)return;
+  const c=clips[index];frame=j<c.first?c.last:j>c.last?c.first:j;
+  const im=decoded.get(c.key)[frame-c.first],w=im.width/(fixed?5:4),h=im.height;
+  const swap=fixed&&(pressed||alternate);
+  if(fixed){
+    const label=swap?'R2J':'R3';
+    $('#new figcaption').innerHTML=label+'<small>'+(swap?'主体轮廓合焦':'允许局部离焦')+'</small>';
+    $('[data-view="two"]').textContent='A 和 '+label;
+    $('#switch').setAttribute('aria-pressed',swap);
+    $('#switch').textContent=swap?'右栏切到 R3':'右栏切到 R2J';
+  }
+  stage.style.setProperty('--ratio',w+'/'+h);
+  stages.forEach((canvas,i)=>{canvas.width=w;canvas.height=h;canvas.getContext('2d',{alpha:false}).drawImage(im,(i===3&&swap?4:i)*w,0,w,h,0,0,w,h)});
+  timeline.value=frame;$('#frame').textContent='第 '+frame+' 帧';
+  $('#scale').textContent=' 取样范围 '+w+' × '+h+' px。';
+}
+function stop(){clearInterval(clock);clock=0;plays.textContent='播放'}
+function play(){
+  if(clock){stop();return}
+  if(index<0)return;clock=setInterval(()=>draw(frame+1),1000/Number($('#rate').value));plays.textContent='暂停';
+}
+async function select(i){
+  stop();
+  const c=clips[i],id=++token;
+  $('#status').textContent='正在读取 '+c.title+' …';
+  try{await get(c)}catch(e){if(id===token)$('#status').textContent='读取失败，请重新点击片段或打开离线文件。';return}
+  if(id!==token)return;
+  index=i;stop();$('#status').textContent='第 '+c.first+'–'+c.last+' 帧 · '+(c.extra?'新增片段':'原有观察位置');
+  $('#title').textContent=c.title;$('#note').textContent=c.note;
+  $('#context img').src=c.context;
+  const [x,y,w,h]=c.crop;
+  $('#context span').style.cssText='left:'+x/12.8+'%;top:'+y/7.2+'%;width:'+w/12.8+'%;height:'+h/7.2+'%';
+  timeline.min=c.first;timeline.max=c.last;
+  all('[data-clip]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.clip===i));
+  draw(c.focus);
+  if(location.hash!=='#'+c.key)history.replaceState(null,'','#'+c.key);
+  setTimeout(()=>{if(token===id&&i+1<clips.length)get(clips[i+1]).catch(()=>{})},350);
+}
+function locate(){const i=clips.findIndex(c=>c.key===location.hash.slice(1));select(i<0?0:i)}
+clips.forEach((c,i)=>{const b=document.createElement('button');b.dataset.clip=i;b.textContent=c.title;b.onclick=()=>select(i);$(c.extra?'#extra':'#known').append(b)});
+all('[data-view]').forEach(b=>b.onclick=()=>mode(b.dataset.view));
+timeline.oninput=()=>{stop();draw(+timeline.value)};plays.onclick=play;
+$('#next').onclick=()=>{stop();draw(frame+1)};$('#back').onclick=()=>{stop();draw(frame-1)};
+$('#rate').onchange=()=>{if(clock){stop();play()}};
+$('#switch').hidden=!fixed;
+$('#switch').onclick=()=>{alternate=!alternate;draw(frame)};
+$('#hold').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);toggle(true)};
+for(const event of ['pointerup','pointercancel','lostpointercapture'])$('#hold').addEventListener(event,()=>toggle(false));
+window.onkeydown=e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return;
+ if(e.key==='1')toggle(true);
+ if(e.key==='2' && fixed && !e.repeat){pressed=true;draw(frame)}
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)play()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();stop();draw(frame+(e.key==='ArrowRight'?1:-1))}
+};
+window.onkeyup=e=>{if(e.key==='1')toggle(false);if(e.key==='2'&&fixed){pressed=false;draw(frame)}};
+window.onblur=()=>{toggle(false);stop();if(pressed){pressed=false;draw(frame)}};
+window.onhashchange=locate;mode('all');locate();
+</script>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3DGS 景深 · 实拍动作对照</title>
+<style>
+:root{color-scheme:dark;background:#0c1518;color:#edf4f4;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;--mint:#a8efd8}
+main{max-width:1380px;margin:auto;padding:8px 2vw}
+h1,nav,section,footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}h1{font-size:20px}h1 span{margin-right:auto}a{color:var(--mint);font-size:14px;text-decoration:none}
+button,select{font:inherit;border:1px solid #304448;background:#18282d;color:#e1eeee;border-radius:6px;cursor:pointer;padding:5px 11px}
+button:hover{border-color:var(--mint)}button[aria-pressed=true],#play{color:#0c2925;background:var(--mint);font-weight:600}
+canvas{width:100%;max-height:70vh;aspect-ratio:16/9;object-fit:contain;display:block}
+input{flex:1;min-width:120px;accent-color:var(--mint)}#status{min-height:20px;color:var(--mint);margin:8px 0;font-size:14px}
+output{font-variant-numeric:tabular-nums}footer{color:#b6c6c6;font-size:13px;justify-content:space-between}
+@media(max-width:680px){body{margin:4px}input{flex-basis:100%;order:3}button,select{font-size:13px}h1{font-size:17px}nav{gap:5px}}
+</style>
+<main>
+<h1><span>实拍动作对照 · R3</span><a href="../">看局部细节 ↗</a></h1>
+<nav></nav><div id="status" role="status"></div>
+<canvas width="1280" height="720" aria-label="左上原片，右上 ATB，左下 A，右下 R3"></canvas>
+<section><button id="play">播放</button><button id="prev" aria-label="上一帧">←</button><output></output><button id="next" aria-label="下一帧">→</button><input id="scrub" type="range" min="1" step="1" aria-label="选择帧">
+<select aria-label="速度"><option value="24">原速 24 帧/秒</option><option value="12" selected>半速 12 帧/秒</option><option value="4">慢看 4 帧/秒</option></select></section>
+<footer><div>按空格播放或暂停，← → 逐帧看。网页用同步压缩帧，判断一两像素的亮边请打开局部细节。</div><a download href="__VIDEO__">下载 1080p 合集 · 原速和半速</a></footer>
+</main>
+<script>
+const clips=__CLIPS__, $=s=>document.querySelector(s),ctx=$('canvas').getContext('2d',{alpha:false});
+let id=-1,at=0,queue=0,clock=0,shots=[],last=null;
+function pause(){clearInterval(clock);clock=0;$('#play').textContent='播放'}
+function draw(i){
+ if(id<0)return;
+ let n=clips[id].n;i=(i+n)%n;
+ if(!shots[i])return;
+ at=i;ctx.drawImage(shots[at],0,0);$('output').textContent=(i+1)+' / '+n;$('#scrub').value=i+1;
+}
+function play(){if(clock){pause();return}if(id<0)return;
+ $('#play').textContent='暂停';clock=setInterval(()=>draw(at+1),1000/Number($('select').value))}
+async function load(i){
+ pause();const token=++queue,c=clips[i];let count=0;
+ const pack=new Array(c.n);
+ function show(){if(token!==queue)return;
+   id=i;shots=pack;$('#scrub').max=c.n;draw(0);
+   document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+   if(location.hash!=='#'+c.key)history.replaceState(null,'','#'+c.key)}
+ if(last&&last.key===i){last.shots.forEach((s,j)=>pack[j]=s);show();$('#status').textContent=c.title+' · 已加载';return}
+ $('#status').textContent='正在读取 '+c.title+'，之前的画面会暂时保留。';
+ let j=0;async function next(){
+    while(j<c.n&&token===queue){
+      let k=j++,im=new Image();
+      im.src=c.key+'/'+String(k+1).padStart(3,'0')+'.jpg';await im.decode();
+      if(token!==queue)return;
+      pack[k]=im;count++;if(k===0)show();
+      $('#status').textContent=c.title+' · 已加载 '+count+' / '+c.n;
+    }
+ }
+ try{
+   await Promise.all(Array.from({length:4},()=>next()));
+   if(token===queue){last={key:i,shots:pack};$('#status').textContent=c.title+' · 全部 '+c.n+' 帧已加载'}
+ }catch(e){if(token===queue){pause();++queue;$('#status').textContent='读取失败，请重新选择片段。'}}
+}
+clips.forEach((c,i)=>{let b=document.createElement('button');b.textContent=c.title;b.onclick=()=>load(i);$('nav').append(b)});
+$('#play').onclick=play;$('#prev').onclick=()=>{pause();draw(at-1)};$('#next').onclick=()=>{pause();draw(at+1)};
+$('#scrub').oninput=e=>{pause();draw(+e.target.value-1)};$('select').onchange=()=>{if(clock){pause();play()}};
+window.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)play()}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();pause();draw(at+(e.key==='ArrowRight'?1:-1))}};
+function locate(){const i=clips.findIndex(c=>c.key===location.hash.slice(1));load(i<0?0:i)}
+window.onblur=pause;window.onhashchange=locate;locate();
+</script></html>

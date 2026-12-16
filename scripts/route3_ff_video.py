@@ -90,6 +90,10 @@ def prior(args):
         windows.extend(bridge_ranges(ranges, args.window))
     for start, end, seam in sorted(windows):
         rgb = [np.load(args.output / "inputs" / f"{i:06}.npy") for i in range(start, end)]
+        if getattr(args, "prior_seed", None) is not None:
+            # DA3 samples confidence values before metric alignment.
+            # A window-local seed also allows independent resumption.
+            torch.manual_seed((args.prior_seed + start) % (2**32))
         data, audit = run_mode(model, "estimated", list(range(end - start)), rgb, None, None, args.resolution)
         np.savez(args.output / "inputs" / f"prior-{start:06}.npz", **data)
         row = dict(start=start, end=end, **audit)
@@ -132,6 +136,7 @@ def extract(args):
             str(args.video),
             str(args.output),
             "--prior-worker",
+            *(["--prior-seed", str(args.prior_seed)] if getattr(args, "prior_seed", None) is not None else []),
             *(["--bridge"] if args.bridge else []),
             "--window",
             str(args.window),
@@ -536,6 +541,7 @@ def main():
         help="Scale the virtual aperture radius at fixed focus and camera intrinsics. Default 1.",
     )
     parser.add_argument("--samples", type=int, default=64)
+    parser.add_argument("--prior-seed", type=int, help="Optional DA3 sampling seed plus frame offset")
     parser.add_argument("--prior-worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--prior-only", action="store_true")
     args = parser.parse_args()

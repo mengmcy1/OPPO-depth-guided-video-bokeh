@@ -24,14 +24,14 @@ from src.ff_splat import build_frame, integrate
 DEST = OUT.with_name("route3-ff-pupil-2026-12-16")
 
 
-def inputs(code, selected=None):
-    root = origin(code)
-    data = OUT / code / "input"
+def inputs(code, selected=None, *, workspace=None):
+    root = origin(code) if workspace is None else workspace / code
+    data = (OUT if workspace is None else workspace) / code / "input"
     with np.load(root / "track.npz") as f:
         masks = f["masks"]
     with np.load(data / "controls.npz") as f:
         q, zf = f["q"], f["focus"]
-    assert len(q) == len(masks) == SIZES[code]
+    assert len(q) == len(masks) == (SIZES[code] if workspace is None else len(zf))
     for i, small, f in from_cache(root, len(q)):
         if selected is not None and i + 1 not in selected:
             continue
@@ -62,13 +62,15 @@ def render_frame(
     front_raster=None,
     child_opacity=None,
     refine_depth=None,
+    exported=None,
+    backing_fn=step_backing,
 ):
     k = fields["K"].copy()
     lens = float(k[0, 0]) * 0.025 / stop
     audit = {}
     raw = rgb
     if backing != "none" and lens > 0 and samples > 1:
-        rgb, fields, audit = step_backing(rgb, fields, mask, focus, lens, resolve=backing == "resolve")
+        rgb, fields, audit = backing_fn(rgb, fields, mask, focus, lens, resolve=backing == "resolve")
     h, w = rgb.shape[:2]
     y, x, h, w = crop or (0, 0, h, w)
     sl = np.s_[y : y + h, x : x + w]
@@ -98,8 +100,20 @@ def render_frame(
     total = torch.zeros_like(c)
     for part in disk.split(16):
         result = integrate(
-            gs, focus, stop, len(part), silhouette=matte, pupil_offsets=part, front_raster=front_raster
+            gs,
+            focus,
+            stop,
+            len(part),
+            silhouette=matte,
+            pupil_offsets=part,
+            front_raster=front_raster,
+            export_layers=exported is not None,
         )
+        if exported is not None:
+            for key in ("before_silhouette", "rear_image"):
+                if key not in exported:
+                    exported[key] = torch.zeros_like(total)
+                exported[key] += result[key] * (len(part) / samples)
         total += result["layers"] * (len(part) / samples)
     if not torch.isfinite(total).all():
         raise ValueError("Nonfinite aperture output")
