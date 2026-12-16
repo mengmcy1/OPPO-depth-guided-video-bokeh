@@ -27,7 +27,7 @@ def frames(key):
     return data
 
 
-def raw(code):
+def raw(code, count=22):
     folder = (
         ROOT
         / "data/raw/DAVIS-2017/DAVIS/JPEGImages/Full-Resolution"
@@ -35,7 +35,7 @@ def raw(code):
     )
     return [
         cv2.resize(cv2.imread(str(p)), (1280, 720), interpolation=cv2.INTER_AREA)[:, :, ::-1]
-        for p in sorted(folder.glob("*.jpg"))[:22]
+        for p in sorted(folder.glob("*.jpg"))[:count]
     ]
 
 

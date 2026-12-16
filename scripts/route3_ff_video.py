@@ -4,6 +4,8 @@ Run from the project root with the route3 environment and CUDA_VISIBLE_DEVICES s
 Example:
   python scripts/route3_ff_video.py clip.mp4 outputs/my-render --focus .5 .5 --f-number 1.4
 A clip can be refocused with --reuse pointing to a previous output folder.
+Subject tracking defaults to protected focus (B). Use --natural-subject for A.
+The optional --soft-silhouette --smooth 1 estimates partial coverage at tracked edges.
 """
 
 import argparse
@@ -296,6 +298,7 @@ def render_video(args):
                 corrected = 0
                 extension = 0
                 subject = None
+                native_fx = float(fields["K"][0, 0])
                 if i in tracks and not track_high:
                     fields, subject, corrected = stabilize(fields, tracks[i], args.subject_coc)
                     if args.extend_background:
@@ -313,6 +316,7 @@ def render_video(args):
                         raise ValueError("The cached prediction does not match this source frame")
                     rgb, fields = lift(raw, rgb, fields, clip["roi"], (w, h))
                 if i in tracks and track_high:
+                    native_fx = float(fields["K"][0, 0])
                     fields, subject, corrected = stabilize(fields, tracks[i], args.subject_coc)
                     if args.extend_background:
                         fields, extension = extend_background(fields, tracks[i], rgb, subject)
@@ -320,6 +324,28 @@ def render_video(args):
                         value = subject
                 focus_values.append(value)
                 focus = float(1 / np.median(1 / np.array(focus_values[-args.smooth :])))
+                matte = None
+                if args.soft_silhouette and subject is not None:
+                    from src.ff_matte import estimate_silhouette
+
+                    m = tracks[i]
+                    if args.render_long_side and not track_high:
+                        x, y, rw, rh = clip["roi"]
+                        m = cv2.resize(
+                            m[y : y + rh, x : x + rw].astype("uint8"),
+                            (w, h),
+                            interpolation=cv2.INTER_NEAREST_EXACT,
+                        ).astype(bool)
+                    lens_px = float(fields["K"][0, 0]) * args.focal_mm / (2000 * args.f_number)
+                    matte = estimate_silhouette(
+                        rgb,
+                        m,
+                        fields["z"],
+                        subject,
+                        focus,
+                        lens_px,
+                        args.subject_coc * lens_px / (native_fx * 0.025 / 1.4),
+                    )
                 tensors = [
                     torch.as_tensor(v, device="cuda")
                     for v in (rgb, fields["K"], fields["z"], fields["z2"], fields["rear"])
@@ -335,6 +361,7 @@ def render_video(args):
                     focus_visibility=args.center_policy in ("center", "common"),
                     gate_focus=args.gate,
                     relative=args.relative_focus,
+                    silhouette=matte,
                 )
                 if args.center_blend:
                     probability = torch.as_tensor(fields["prob"], device="cuda")
@@ -360,6 +387,9 @@ def render_video(args):
                         "corrected": corrected,
                         "extension": extension,
                         "fx": float(fields["K"][0, 0]),
+                        "partial_coverage_pixels": int((matte.confidence > 0).sum())
+                        if matte is not None
+                        else 0,
                     }
                 )
                 del gs, result
@@ -378,6 +408,8 @@ def render_video(args):
         "focus_m": args.focus_m,
         "smooth": args.smooth,
         "subject_coc": args.subject_coc,
+        "extend_background": args.extend_background,
+        "soft_silhouette": args.soft_silhouette,
         "gate": args.gate,
         "relative_focus": args.relative_focus,
         "surface": args.surface.parent.name if args.surface else None,
@@ -387,6 +419,25 @@ def render_video(args):
         "bridge": clip.get("bridge", False),
     }
     (args.output / "render.json").write_text(json.dumps(info, indent=2) + "\n")
+
+
+def track_options(parser, args):
+    tracking = bool(args.track_sam or args.track_file)
+    auto = tracking and args.focus_m is None
+    if args.subject_coc is not None and (
+        not tracking or not np.isfinite(args.subject_coc) or args.subject_coc <= 0
+    ):
+        parser.error("--subject-coc needs a finite positive spread and a subject track")
+    if args.natural_subject and not tracking:
+        parser.error("--natural-subject requires a subject track")
+    if auto and not args.natural_subject and args.subject_coc is None:
+        args.subject_coc = 0.5
+    if args.extend_background is None:
+        args.extend_background = auto
+    if args.extend_background and not tracking:
+        parser.error("Background extension uses a subject track")
+    if args.soft_silhouette and not (auto and args.subject_coc and args.extend_background):
+        parser.error("--soft-silhouette requires protected subject autofocus and exterior background extension")
 
 
 def main():
@@ -424,6 +475,11 @@ def main():
         default="soft",
         help="How to constrain the learned mixture with pinhole RGB",
     )
+    blending.add_argument(
+        "--soft-silhouette",
+        action="store_true",
+        help="Estimate partial coverage in a narrow band at tracked in-focus edges",
+    )
     parser.add_argument(
         "--bridge",
         action="store_true",
@@ -431,8 +487,9 @@ def main():
     )
     parser.add_argument(
         "--extend-background",
-        action="store_true",
-        help="Use reliable exterior depth and colour near the tracked silhouette",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Use reliable exterior depth and colour near the tracked silhouette (default on for subject autofocus)",
     )
     parser.add_argument("--keep-layers", action="store_true")
     parser.add_argument("--reuse", type=Path, help="Read the saved representation instead of running inference")
@@ -441,10 +498,16 @@ def main():
     parser.add_argument(
         "--focus", type=float, nargs=2, default=[0.5, 0.5], metavar=("X", "Y"), help="Normalized image point"
     )
-    parser.add_argument(
+    style = parser.add_mutually_exclusive_group()
+    style.add_argument(
+        "--natural-subject",
+        action="store_true",
+        help="Preserve tracked subject depth variation after outlier rejection (A)",
+    )
+    style.add_argument(
         "--subject-coc",
         type=float,
-        help="Optional maximum subject spread in px at 50mm f/1.4 around its median depth",
+        help="Maximum spread in px at 50mm f/1.4 around median subject depth (autofocus default 0.5, B)",
     )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--track-file", type=Path, help="Reuse the track.npz for this exact input clip")
@@ -471,8 +534,7 @@ def main():
         )
     ):
         parser.error("Check positive camera, sampling and duration settings and image coordinates")
-    if args.extend_background and not (args.track_sam or args.track_file):
-        parser.error("Background extension uses a subject track")
+    track_options(parser, args)
     if args.center_policy != "soft" and not args.center_blend:
         parser.error("Select a trained --center-blend for this policy")
     if args.bridge and (args.reuse or args.reuse_prior):
@@ -483,8 +545,6 @@ def main():
         parser.error("Choose either prior extraction or reuse")
     if args.window < 3 or (args.prior_only and args.reuse):
         parser.error("Use a window of at least 3 and one inference mode")
-    if args.subject_coc is not None and (not (args.track_sam or args.track_file) or not 0 < args.subject_coc):
-        parser.error("--subject-coc needs a positive spread and a subject track")
     cv2.setNumThreads(1)
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         parser.error("Select the allocated GPU explicitly with CUDA_VISIBLE_DEVICES")

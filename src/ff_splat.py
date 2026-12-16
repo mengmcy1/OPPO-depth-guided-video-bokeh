@@ -87,6 +87,7 @@ def integrate(
     gate_focus=False,
     relative=False,
     focus_visibility=False,
+    silhouette=None,
 ):
     """Integrate through one pupil. A closed aperture has exactly zero rear weight."""
     if focus <= 0 or stop <= 0 or focal_length <= 0 or samples < 1:
@@ -118,7 +119,16 @@ def integrate(
     def average(y):
         return sum(part.clamp(0, 1).sum(0) for part in y.split(4)) / samples
 
-    result = {"layers": average(composite)}
+    result = {}
+    if silhouette is not None:
+        from .ff_matte import apply_silhouette
+
+        if diagnostics:
+            result["unmodified"] = average(composite)
+            ungated = replace(silhouette, confidence=silhouette.support)
+            result["ungated"] = average(apply_silhouette(composite, back, gate, ungated))
+        composite = apply_silhouette(composite, back, gate, silhouette)
+    result["layers"] = average(composite)
     if focus_visibility:
         # Do not inject any new light at a closed pupil, even at K=1.
         result["center_support"] = in_focus(frame.front_depth, focus, lens_px) * gate.amax()
