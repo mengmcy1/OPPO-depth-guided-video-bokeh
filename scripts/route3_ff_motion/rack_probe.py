@@ -52,7 +52,7 @@ def colors(x):
     return (display(x) * 255 + 0.5).byte().cpu().numpy()
 
 
-def ground_truth(row, assets, j, amount, *, samples=256, behind=False):
+def ground_truth(row, assets, j, amount, *, samples=256, behind=False, back_strip=None):
     """Independent reference on the high-resolution, original exposure.
 
     A static occluder is closer than the subject. In the tilt cases, the
@@ -74,6 +74,11 @@ def ground_truth(row, assets, j, amount, *, samples=256, behind=False):
     sharp, _, mean = expose(subject, bg, df * row["fraction"], (0, 0), 0.0)
     a = mean[..., 3]
     rear_strip = row.get("rear_strip", False)
+    if back_strip is not None:
+        if rear_strip or pole is None:
+            raise ValueError("Two ordered strips require one foreground occluder")
+        back_pm = back_strip[..., :3] + (1 - back_strip[..., 3:]) * bg
+        sharp = mean[..., :3] + (1 - mean[..., 3:]) * back_pm
     if pole is not None:
         if rear_strip:
             # The backing and strip are static throughout the shutter interval.
@@ -100,6 +105,7 @@ def ground_truth(row, assets, j, amount, *, samples=256, behind=False):
 
     rgba, background = chw(mean), chw(bg)
     occluder = chw(pole) if pole is not None else None
+    middle = chw(back_strip) if back_strip is not None else None
     total = torch.zeros_like(background[0])
     for u in corners.split(16):
 
@@ -111,6 +117,9 @@ def ground_truth(row, assets, j, amount, *, samples=256, behind=False):
 
         f = warp(rgba, radius[..., None] / (1 - u[..., 1:] * slope))
         b = background if delta == row["k"] else warp(background, delta - row["k"])
+        if middle is not None:
+            mid = warp(middle, delta - 0.5 * row["k"])
+            b = mid[:, :3] + (1 - mid[:, 3:]) * b
         scene = f[:, :3] + (1 - f[:, 3:]) * b
         if occluder is not None:
             v = warp(occluder, delta + row["ro"])

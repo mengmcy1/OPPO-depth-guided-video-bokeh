@@ -101,9 +101,18 @@ def crossing_size(q, mask, focus):
     size = tuple(max(1, round(value * 320 / max(h, w))) for value in (w, h))
     depth = cv2.resize(q.astype("f"), size, interpolation=cv2.INTER_AREA) * (RADIUS / 255)
     fill = cv2.resize(mask.astype("f"), size, interpolation=cv2.INTER_AREA)
-    near = (fill <= 0.25) & (depth > focus * RADIUS + 1)
+    mask = supported_cells(fill, depth, focus * RADIUS).astype("uint8")
+    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    return int(stats[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
+
+
+def supported_cells(fill, depth, reference):
+    """320-grid depth and focus are expressed in 720p reference blur pixels."""
+    import numpy as np
+
+    near = (fill <= 0.25) & (depth > reference + 1)
     if not near.any():
-        return 0
+        return near
     # Infinite disparity excludes unsupported, off-sensor or mixed endpoints.
     side = np.pad(np.where(fill >= 0.75, depth, np.inf), 16, constant_values=np.inf)
     h, w = near.shape
@@ -116,9 +125,7 @@ def crossing_size(q, mask, focus):
             a = side[16 + dy : 16 + dy + h, 16 + dx : 16 + dx + w]
             b = side[16 - dy : 16 - dy + h, 16 - dx : 16 - dx + w]
             witness |= depth > np.maximum(a, b) + 1
-    mask = (witness & near).astype("uint8")
-    n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    return int(stats[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
+    return witness & near
 
 
 def use_blocker(q, masks, anchors):
@@ -134,7 +141,7 @@ def use_blocker(q, masks, anchors):
     return score >= math.pi * 4, counts
 
 
-def adaptation_maps(mask, candidate, baseline):
+def adaptation_maps(mask, candidate, baseline=None, *, signed=None, radius=None, components=False):
     """Evaluate local support for an intervention without changing the clip-wide gate.
 
     The two sides here only need RGB-derived track support. Require a
@@ -146,22 +153,33 @@ def adaptation_maps(mask, candidate, baseline):
     import cv2
     import numpy as np
 
-    if mask.ndim != 2 or mask.dtype != bool or baseline.shape != mask.shape or candidate.shape != mask.shape:
+    if (
+        mask.ndim != 2
+        or mask.dtype != bool
+        or (signed is None and (baseline is None or baseline.shape != mask.shape))
+        or candidate.shape != mask.shape
+    ):
         raise ValueError("Mismatched layer grids")
     h, w = mask.shape
     scale = max(h, w) / 320.0
     size = max(1, round(w / scale)), max(1, round(h / scale))
     values = cv2.resize(mask.astype("f"), size, interpolation=cv2.INTER_AREA)
-    interior = np.pad(values >= 0.75, 16)
-    seed = np.zeros_like(values, bool)
-    rows, cols = seed.shape
-    for span in (2, 4, 8, 16):
-        for j in range(8):
-            y, x = np.rint(span * np.array([np.sin(j * np.pi / 8), np.cos(j * np.pi / 8)])).astype(int)
-            seed |= (
-                interior[16 + y : 16 + y + rows, 16 + x : 16 + x + cols]
-                & interior[16 - y : 16 - y + rows, 16 - x : 16 - x + cols]
-            )
+    if signed is None:
+        interior = np.pad(values >= 0.75, 16)
+        seed = np.zeros_like(values, bool)
+        rows, cols = seed.shape
+        for span in (2, 4, 8, 16):
+            for j in range(8):
+                y, x = np.rint(span * np.array([np.sin(j * np.pi / 8), np.cos(j * np.pi / 8)])).astype(int)
+                seed |= (
+                    interior[16 + y : 16 + y + rows, 16 + x : 16 + x + cols]
+                    & interior[16 - y : 16 - y + rows, 16 - x : 16 - x + cols]
+                )
+    else:
+        if radius is None or radius.shape != mask.shape or signed.shape != mask.shape:
+            raise ValueError("Missing lens support or shape mismatch")
+        delta = cv2.resize(signed.astype("f"), size, interpolation=cv2.INTER_AREA) * (1280 / max(h, w))
+        seed = supported_cells(values, delta, 0.0)
     gaps = (
         cv2.resize((seed & (values <= 0.25)).astype("uint8"), (w, h), interpolation=cv2.INTER_NEAREST_EXACT) > 0
     )
@@ -170,31 +188,60 @@ def adaptation_maps(mask, candidate, baseline):
     n = np.bincount(labels[gaps], minlength=count)
     kept = n >= math.pi * (scale * 2) ** 2
     kept[0] = False
-    overlap = np.bincount(labels.ravel(), weights=baseline.ravel(), minlength=count) / stats[
-        :, cv2.CC_STAT_AREA
-    ].clip(min=1)
-    fraction = (1 - overlap).clip(0, 1).astype("f")
 
     def band(y):
         spread = cv2.dilate(y.astype("f"), np.ones((3, 3), "uint8"))
         return cv2.GaussianBlur(spread, (5, 5), 0.8)
 
+    if signed is not None:
+        # Erode by the circle at the original subject focus. An intact
+        # inner core argues for preserving the original layer. Only a
+        # one-pixel transition is needed at the sampling boundary.
+        depth = cv2.distanceTransform(active.astype("uint8"), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+        thick = np.zeros(count, dtype=np.float32)
+        ids = labels[active]
+        np.maximum.at(thick, ids, depth[active])
+        mean_radius = np.bincount(ids, weights=radius[active], minlength=count) / stats[
+            :, cv2.CC_STAT_AREA
+        ].clip(min=1)
+        u = np.clip(mean_radius + 1 - thick, 0.0, 1.0)
+        risk = u * u * (3 - 2 * u)
+        if components:
+            return labels, kept, risk, stats[:, cv2.CC_STAT_AREA]
+        return {"witness": band(kept[labels]), "thin": band((kept * risk)[labels])}
+
+    overlap = np.bincount(labels.ravel(), weights=baseline.ravel(), minlength=count) / stats[
+        :, cv2.CC_STAT_AREA
+    ].clip(min=1)
+    fraction = (1 - overlap).clip(0, 1).astype("f")
+
     return {"gap": band(gaps), "component": band(kept[labels]), "uncertain": band((kept * fraction)[labels])}
 
 
-def local_variants(track, raw, old, candidate):
+def local_variants(track, raw, old, candidate, *, signed=None, scheduled=None):
     """Blend estimates before shifting the layers, not once they have been rendered."""
 
     def array(x):
         return x[0, 0].detach().cpu().numpy()
 
-    weights = adaptation_maps(array(track) > 0.5, array(candidate.opacity), array(old.opacity))
+    extras = {} if signed is None else dict(signed=array(signed), radius=array(candidate.radius))
+    weights = adaptation_maps(array(track) > 0.5, array(candidate.opacity), array(old.opacity), **extras)
+    if scheduled is not None:
+        weights["tracked"] = scheduled
     for key, values in weights.items():
-        fraction = track.new_tensor(values)[None, None].clamp(0, 1)
-        a = torch.lerp(old.opacity, candidate.opacity, fraction)
-        r = torch.lerp(old.radius, candidate.radius, fraction)
-        base = torch.lerp(old.sharp, candidate.sharp, fraction)
-        from .aperture_renderer import srgb_to_linear
+        if signed is not None and not values.any():
+            yield key, old
+            continue
+        yield key, blend_estimates(raw, old, candidate, values)
 
-        sharp, pm = feasible(srgb_to_linear(raw), base, a)
-        yield key, old._replace(opacity=a, radius=r, premultiplied=pm, sharp=sharp)
+
+def blend_estimates(raw, old, candidate, values):
+    """Interpolate opacity, depth and estimated backing; preserve the original exposure."""
+    fraction = raw.new_tensor(values)[None, None].clamp(0, 1)
+    a = torch.lerp(old.opacity, candidate.opacity, fraction)
+    r = torch.lerp(old.radius, candidate.radius, fraction)
+    base = torch.lerp(old.sharp, candidate.sharp, fraction)
+    from .aperture_renderer import srgb_to_linear
+
+    sharp, pm = feasible(srgb_to_linear(raw), base, a)
+    return old._replace(opacity=a, radius=r, premultiplied=pm, sharp=sharp)

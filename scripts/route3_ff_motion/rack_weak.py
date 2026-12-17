@@ -112,7 +112,7 @@ def profile(code):
     return originals, row, layers, q, m, f, focus, t
 
 
-def evaluate(code, net, models, *, local=False):
+def evaluate(code, net, models, *, local=False, decoder=None, directory=None):
     from route3_ff_motion.rack_occlusion import put_panel
     from route3_ff_motion.rack_probe import (
         SIZE,
@@ -124,7 +124,9 @@ def evaluate(code, net, models, *, local=False):
         stats,
     )
 
-    output = OUT / "local-study" if local else FOLDER
+    if (directory is None) != (decoder is None) or (local and decoder is not None):
+        raise ValueError("New estimates require a separate output directory")
+    output = directory or (OUT / "local-study" if local else FOLDER)
     output.mkdir(exist_ok=True)
     target = output / (code + ".json")
     if target.exists():
@@ -147,7 +149,7 @@ def evaluate(code, net, models, *, local=False):
         scene = predict(net, image[:, :, ::-1], mask, disparity, float(f[j]), 0.8 * RADIUS)
         radius = torch.as_tensor((disparity - scene.anchor) * scene.strength, device="cuda")[None, None]
         track = torch.as_tensor(mask, device="cuda").float()[None, None]
-        estimates = parts(models, raw, track, radius)
+        estimates = (decoder or parts)(models, raw, track, radius)
         if local:
             from src.ff_rack_near import local_variants
 
@@ -161,12 +163,12 @@ def evaluate(code, net, models, *, local=False):
             info[k] = [
                 float((a[valid] > 0.5).mean()),
                 float((a[gt < 0.01] > 0.5).mean()),
-                float(abs(r[valid] - row["ro"] * 0.8).mean()),
+                None if row.get("rear_strip") else float(abs(r[valid] - row["ro"] * 0.8).mean()),
                 float(r[valid].mean()),
             ]
         # All three reference interventions leave the underlying image estimate unchanged.
         old = estimates["old"]
-        if code.startswith("thin") and not local:
+        if code.startswith("thin") and not local and decoder is None:
             estimates.update(
                 gt_opacity=old._replace(opacity=active),
                 gt_radius=old._replace(radius=gt_radius),
@@ -189,13 +191,31 @@ def evaluate(code, net, models, *, local=False):
         )
         record, prev = measure(views, gold, regions, prev)
         agg.append(record)
-        details.append(dict(frame=j + 1, error=record, coverage=info, zero=maximum))
+        values = dict(frame=j + 1, error=record, coverage=info, zero=maximum)
+        if decoder is not None:
+            # Reference masks are used only after all views have been formed.
+            # Count strip pixels which are actually exposed in rear-order tests.
+            subject = resize(behind)
+            parts_ground_truth = {
+                "exposed": valid & (subject < 0.02),
+                "occluded": valid & (subject > 0.98),
+                "mixed": valid & (subject >= 0.02) & (subject <= 0.98),
+            }
+            counts = {}
+            for band, area in parts_ground_truth.items():
+                counts[band] = {"n": int(area.sum())}
+                for name, pred in estimates.items():
+                    occ = pred.opacity[0, 0].cpu().numpy()
+                    counts[band][name] = int(((occ > 0.5) & area).sum())
+            assert sum(row["n"] for row in counts.values()) == valid.sum()
+            values["location"] = counts
+        details.append(values)
         if j == 5:
             bounds = (round(row["pole_x"] * 0.8) - 140, 124, 280, 328)
             put_panel(
                 output / f"{code}.png",
                 [image, gold, *views.values()]
-                if local
+                if local or decoder is not None
                 else [image, gold, views["old"], views["weak"], views["free"], views["missing"]],
                 [],
                 bounds,

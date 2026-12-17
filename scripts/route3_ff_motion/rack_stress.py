@@ -73,23 +73,24 @@ def inputs(code):
         yield byte(srgb(raw))
 
 
-def stage(code, base):
+def stage(code, base, *, generator=inputs):
     p = base / code
     folder = p / "input"
     folder.mkdir(parents=True)
-    for j, raw in enumerate(inputs(code), 1):
+    for j, raw in enumerate(generator(code), 1):
         path = folder / f"{j:05d}.png"
         if not cv2.imwrite(str(path), raw[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1]):
             raise OSError(path)
     return p
 
 
-def track(code, directory):
+def track(code, directory, *, row=None):
     from route3_ff_track import subject_track
 
     from route3_ff_motion.movies import H, N, W
 
-    row, _ = assets(code)
+    if row is None:
+        row, _ = assets(code)
     point = tuple(np.asarray(row["click"]) / [W - 1, H - 1])
     clip = {"roi": [0, 112, 512, 288], "count": N}
     frames = ((cv2.imread(str(directory / f"input/{i + 1:05d}.png")), 24.0) for i in range(N))
@@ -121,8 +122,8 @@ def depth(codes, base):
         print("depth", code, flush=True)
 
 
-def specs(code):
-    with np.load(FOLDER / f"{code}.npz") as data:
+def specs(code, *, folder=FOLDER):
+    with np.load(folder / f"{code}.npz") as data:
         q, anchor, mask = data["q"], data["focus"], data["masks"]
     far, n = background_plane(q, anchor, mask)
     z, f, d = reframe(q, anchor, mask, far, CONTROL_RADIUS, RADIUS)
@@ -131,10 +132,10 @@ def specs(code):
     return z, mask, f, focus, t, {"far": far, "support": n, "auto": use, "crossing": counts}
 
 
-def worker(module, mode, codes, base):
+def worker(module, mode, codes, base, *, entry="route3_ff_motion.rack_stress"):
     exe = ROOT.parent / f"envs/conda-{module}/bin/python"
     subprocess.run(
-        [str(exe), "-u", "-m", "route3_ff_motion.rack_stress", mode, "--folder", str(base), "--cases", *codes],
+        [str(exe), "-u", "-m", entry, mode, "--folder", str(base), "--cases", *codes],
         check=True,
     )
 
@@ -156,7 +157,7 @@ def prepare(codes, base):
 
 
 @torch.inference_mode()
-def atb(codes, base):
+def atb(codes, base, *, controls=FOLDER):
     import route3_v2data_baseline_dev3_video as video
     from route3_v2data_bokeh_dev15 import configure_gpu
 
@@ -166,7 +167,7 @@ def atb(codes, base):
     torch.manual_seed(0)
     pipe = video.get_pipeline()
     for code in codes:
-        q, _, _, focus, _, _ = specs(code)
+        q, _, _, focus, _, _ = specs(code, folder=controls)
         ids = range(1, len(q) + 1)
         rgb = [base / code / f"input/{j:05d}.png" for j in ids]
         torch.manual_seed(0)

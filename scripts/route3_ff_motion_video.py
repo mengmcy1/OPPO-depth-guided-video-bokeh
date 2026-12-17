@@ -53,6 +53,10 @@ this also skips video depth inference. The rack path uses the preset's
 sampling pattern and count, with source prefiltering on both surfaces.
 Use --rack-occluder auto for a clip-wide check for intervening objects.
 Use learned to force a third layer or depth to test thresholding alone.
+The experimental tracked option also applies a clip-wide support decision.
+It can refine persistent thin occluders selected by the auto gate, using a
+second, independent pass over the same unmodified RGB input. Fast-moving
+or interrupted components can fail to associate; ordinary auto is unchanged.
 These options require a depth profile. The default remains two surfaces.
 """
 
@@ -541,10 +545,15 @@ def main():
     )
     p.add_argument(
         "--rack-occluder",
-        choices=("depth", "learned", "auto"),
+        choices=("depth", "learned", "auto", "tracked"),
         help="Separate a nearer surface before the lens integral",
     )
-    p.add_argument("--rack-weights", type=Path, help="Optional checkpoint for --rack-occluder learned")
+    p.add_argument(
+        "--rack-weights", type=Path, help="Optional primary near checkpoint for learned, auto and tracked modes"
+    )
+    p.add_argument(
+        "--rack-thin-weights", type=Path, help="Weak-evidence checkpoint for --rack-occluder tracked"
+    )
     p.add_argument(
         "--background-radius", type=float, help="Median requested far-side radius in px at f/1.4 (optional)"
     )
@@ -595,6 +604,7 @@ def main():
         or args.rack_flat
         or args.rack_occluder
         or args.rack_weights
+        or args.rack_thin_weights
     ):
         from route3_ff_motion.rack_video import check_focus_request
 

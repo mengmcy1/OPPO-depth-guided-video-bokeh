@@ -1,7 +1,7 @@
 """Apply a continuous focus change to a single feed-forward shutter decomposition."""
 
 import time
-from contextlib import ExitStack
+from contextlib import closing
 from pathlib import Path
 
 import cv2
@@ -25,8 +25,13 @@ from src.ff_shutter import ShutterPlate
 NEAR_WEIGHTS = Path(__file__).resolve().parents[2] / "outputs/route3-ff-stability-2026-12-17/near/net.pt"
 
 
+THIN_WEIGHTS = NEAR_WEIGHTS.parents[2] / "route3-ff-balance-2026-12-17/balanced/net.pt"
+
+
 def check_focus_request(args):
     """Validate the dedicated path before constructing a model or replacing files."""
+    if getattr(args, "rack_thin_weights", None) and args.rack_occluder != "tracked":
+        raise ValueError("--rack-thin-weights requires --rack-occluder tracked")
     if args.rack_focus is None:
         if (
             args.rack_flat
@@ -62,12 +67,16 @@ def check_focus_request(args):
         raise ValueError("--rack-radius must be a finite, positive radius in output pixels")
     if args.rack_flat and args.rack_occluder:
         raise ValueError("--rack-occluder needs a depth profile. Omit --rack-flat.")
-    if args.rack_weights and args.rack_occluder not in ("learned", "auto"):
-        raise ValueError("--rack-weights requires --rack-occluder auto or learned")
-    if args.rack_occluder in ("learned", "auto"):
+    if args.rack_weights and args.rack_occluder not in ("learned", "auto", "tracked"):
+        raise ValueError("--rack-weights requires --rack-occluder auto, learned or tracked")
+    if args.rack_occluder in ("learned", "auto", "tracked"):
         args.rack_weights = args.rack_weights or NEAR_WEIGHTS
         if not args.rack_weights.is_file():
             raise ValueError("Missing near layer checkpoint. Supply --rack-weights.")
+    if args.rack_occluder == "tracked":
+        args.rack_thin_weights = getattr(args, "rack_thin_weights", None) or THIN_WEIGHTS
+        if not args.rack_thin_weights.is_file():
+            raise ValueError("Missing thin-layer checkpoint. Supply --rack-thin-weights.")
     args.preset = args.preset or "local32"
 
 
@@ -170,7 +179,7 @@ def render(args, root, clip, video_images):
     q, anchors, path, info = plan(args, root, masks, strength)
     net = restore(ShutterPlate(), args.r2)
     active = args.rack_occluder
-    if active == "auto":
+    if active in ("auto", "tracked"):
         from src.ff_rack_near import use_blocker
 
         detected, sizes = use_blocker(q, masks, anchors)
@@ -181,21 +190,52 @@ def render(args, root, clip, video_images):
         from src.ff_near import NearLayer
 
         blocker = restore(NearLayer(), args.rack_weights)
+
+    def frames():
+        if clip.get("reopen_video"):
+            with closing(video_images(args.video, n, (w, h))) as frames_in:
+                yield from frames_in
+        else:
+            for j in range(n):
+                img = cv2.imread(str(root / "input" / f"{j + 1:05d}.png"))
+                if img is None or img.shape[:2] != (h, w):
+                    raise ValueError("Invalid input during rack focus")
+                yield img
+
+    history = alternate = None
     rate = args.fps or clip.get("fps", 24.0)
     torch.cuda.reset_peak_memory_stats()
     if args.png:
         (args.output / "frames").mkdir()
     t0 = time.monotonic()
-    with writer(args.output / "bokeh.mp4", rate) as movie, ExitStack() as resources:
-        stream = None
-        if clip.get("reopen_video"):
-            stream = video_images(args.video, n, (w, h))
-            resources.callback(stream.close)
-        for i, mask in enumerate(masks):
+    if active == "learned" and args.rack_occluder == "tracked":
+        from src.ff_near_track import LayerTracks
+
+        history = LayerTracks()
+        alternate = restore(NearLayer(infer_missing=True), args.rack_thin_weights)
+        with closing(frames()) as items:
+            for j, img in enumerate(items):
+                field = (q[j].astype("f") / 255.0 - float(anchors[j])) * strength
+                rgb = (
+                    torch.as_tensor(np.ascontiguousarray(img[:, :, ::-1]), device="cuda")
+                    .float()
+                    .permute(2, 0, 1)[None]
+                    / 255
+                )
+                track = torch.as_tensor(masks[j], device="cuda").float()[None, None]
+                signed = torch.as_tensor(field, device="cuda")[None, None]
+                pred = alternate(rgb, track, signed)
+                history.observe(
+                    masks[j], pred.opacity[0, 0].cpu().numpy(), field, pred.radius[0, 0].cpu().numpy()
+                )
+            del rgb, track, signed, pred
+        info["layer_tracks"] = history.summary()
+        info["association_s"] = time.monotonic() - t0
+        if info["layer_tracks"]["used"]:
+            active = "tracked"
+    with writer(args.output / "bokeh.mp4", rate) as movie, closing(frames()) as items:
+        for i, (mask, bgr) in enumerate(zip(masks, items, strict=True)):
             name = f"{i + 1:05d}.png"
-            bgr = next(stream) if stream is not None else cv2.imread(str(root / "input" / name))
-            if bgr is None or bgr.shape[:2] != (h, w):
-                raise ValueError("Invalid input during rack focus")
             field = None if q is None else q[i].astype("f") / 255.0
             scene = predict(
                 net,
@@ -205,7 +245,7 @@ def render(args, root, clip, video_images):
                 float(anchors[i]),
                 strength,
                 flat_radius=args.rack_radius if q is None else None,
-                blocker=blocker,
+                blocker=blocker if history is None else history.predictor(i, blocker, alternate),
             )
             out = pixels(scene, float(path[i]), samples=args.samples, scheme=args.pupil, stop=args.f_number)
             if np.isinf(args.f_number):
@@ -234,7 +274,8 @@ def render(args, root, clip, video_images):
         "shutter_weights": str(args.r2),
         "occluder_request": args.rack_occluder,
         "occluder": active,
-        "near_weights": str(args.rack_weights) if active == "learned" else None,
+        "near_weights": str(args.rack_weights) if active in ("learned", "tracked") else None,
+        "thin_weights": str(args.rack_thin_weights) if history is not None else None,
         "cached": bool(args.reuse),
         "disparity_used": q is not None,
         "estimated_vda": not (skip or args.reuse),

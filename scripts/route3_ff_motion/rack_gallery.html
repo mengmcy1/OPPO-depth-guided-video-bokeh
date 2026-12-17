@@ -52,6 +52,9 @@ three:"先放置更近的遮挡物，每条光线依次经过近物、主体和�
 pull:"从输出位置反查各层颜色。高斯版从输入表面向传感器投影。",free:"允许从颜色与主体缺口推断漏掉的近物。普通背景可能被误判。",
 gap:"只有两侧都有跟踪主体的狭窄缺口附近才使用新预测。",component:"沿同一块近物预测扩展。检查有没有把相邻背景误连进来。",
 uncertain:"扩展时按原模型在同一区域漏掉的比例降低改动强度。"};
+for (const [key,[title,caption,note]] of Object.entries(__ADDITIONS__)){
+ names[key]=[title,caption];text[key]=note
+}
 let selected=-1,i=0,frames=[],timer=0,serial=0;
 let buttons=[];
 function stop(){clearInterval(timer);timer=0;$("play").textContent="慢放"}

@@ -163,6 +163,10 @@ def main():
             "behind-07", "杆在后方", "同色杆改到主体和背景之间。自动版保留两层，右栏展示强制使用近层的实验。"
         ),
     ]
+    write_review(FILE, entries)
+
+
+def write_review(file, entries, *, extra=None, caption=None):
     template = Path(__file__).with_suffix(".html").read_text()
     style = (
         Path(__file__).with_name("near_review.html").read_text().split("<style>", 1)[1].split("</style>", 1)[0]
@@ -170,9 +174,14 @@ def main():
     html = template.replace("__BASE_STYLE__", style).replace(
         "__DATA__", json.dumps(entries, ensure_ascii=False, separators=(",", ":"))
     )
-    with FILE.open("x", encoding="utf-8") as out:
+    html = html.replace("__ADDITIONS__", json.dumps(extra or {}, ensure_ascii=False))
+    if caption is not None:
+        start = html.index("实拍没有真值。固定跟焦")
+        end = html.index("</footer>", start)
+        html = html[:start] + caption + html[end:]
+    with file.open("x", encoding="utf-8") as out:
         out.write(html)
-    print(FILE.stat().st_size, len(entries), sum(len(r["frames"]) for r in entries))
+    print(file.stat().st_size, len(entries), sum(len(r["frames"]) for r in entries))
 
 
 if __name__ == "__main__":

@@ -59,7 +59,7 @@ def load(split, device):
     return x
 
 
-def synth(x, rng, stepsize=BATCH, *, weak=False):
+def synth(x, rng, stepsize=BATCH, *, weak=False, negative=None, negative_rng=None, return_region=False):
     device = x.device
     n = stepsize
 
@@ -71,7 +71,8 @@ def synth(x, rng, stepsize=BATCH, *, weak=False):
 
     u = choose()
     top, left = 16, 16
-    raw, ref, mask, free = u[:, :, top : top + 112, left : left + 112].split((3, 3, 1, 1), 1)
+    crop = u[:, :, top : top + 112, left : left + 112]
+    raw, ref, mask, free = crop[:, :8].split((3, 3, 1, 1), 1)
     texture = choose()[:, :3, top : top + 112, left : left + 112].flip(2)
     y, x0 = torch.meshgrid(torch.arange(112, device=device), torch.arange(112, device=device), indexing="ij")
     x0, y = x0 - 55.5, y - 55.5
@@ -115,19 +116,38 @@ def synth(x, rng, stepsize=BATCH, *, weak=False):
         guidance *= torch.where(mode < 0.6, attenuate, torch.where(mode < 0.8, local, 1.0))
     apparent = radius * torch.exp((draw() - 0.5) * 0.84)
     signed = torch.lerp(free, apparent, guidance)
-    signed = ((signed + (draw() - 0.5) * 0.9) * 8).round() / 8
-    return observed, tracked, signed, a, pm, raw, ref, radius
+    noise = (draw() - 0.5) * 0.9
+    signed = ((signed + noise) * 8).round() / 8
+    group = observed, tracked, signed, a, pm, raw, ref, radius
+    if negative is None:
+        return group
+    if negative == "empty":
+        clean, field = raw, free
+    elif negative == "rear" and negative_rng is not None:
+        from route3_ff_motion.near_pairs import rear_example
+
+        clean, field = rear_example(raw, crop[:, 8:], a, pm, free, guidance, negative_rng)
+    else:
+        raise ValueError("Unknown negative or missing random generator")
+    opposite = (clean, mask, ((field + noise) * 8).round() / 8)
+    if return_region:
+        # For scoring only. Fully exposed portions of the rear strip,
+        # excluding panning backgrounds and foreground-mixed edges.
+        if negative != "rear":
+            raise ValueError("An exposed strip requires swapped order")
+        return group, opposite, (a > 0.75) & (crop[:, 11:12] < 0.02) & (crop[:, 12:13] > 0)
+    return group, opposite
 
 
 def weighted(e, w):
     return (e * w).sum() / (e.shape[1] * w.sum() + 0.005)
 
 
-def loss(pred, group, points):
+def loss(pred, group, points, *, base_weight=0.08):
     observed, _, _, a, pm, raw, ref, radius = group
     outer = maximum(a, 21)
     strip = (outer + maximum(-a, 21)).clamp(0, 1)
-    weights = 0.08 + outer + 0.9 * strip
+    weights = base_weight + outer + 0.9 * strip
     estimate = integrate_local(torch.cat((pred.premultiplied, pred.opacity), 1), pred.radius, points)
     truth = integrate_local(torch.cat((pm, a), 1), radius, points)
     base = merge(truth[:, :3], truth[:, 3:], srgb_to_linear(ref))
@@ -155,9 +175,15 @@ def loss(pred, group, points):
 
 def train(steps, trial=False, *, variant="original"):
     start = time.monotonic()
-    if variant not in ("original", "weak", "free"):
+    if variant not in ("original", "weak", "free", "balanced", "empty", "rear"):
         raise ValueError(variant)
-    folder = DEST if variant == "original" else HOME.parent / "route3-ff-rack-2026-12-17" / variant
+    paired = variant in ("empty", "rear")
+    weighted_bg = variant == "balanced" or paired
+    if weighted_bg:
+        folder = HOME.parent / "route3-ff-balance-2026-12-17" / variant
+    else:
+        folder = DEST if variant == "original" else HOME.parent / "route3-ff-rack-2026-12-17" / variant
+    base_weight = 1.0 if weighted_bg else 0.08
     folder.mkdir(exist_ok=True, parents=True)
     target = folder / "net.pt"
     if not trial and (target.exists() or (folder / "fit.json").exists()):
@@ -165,7 +191,14 @@ def train(steps, trial=False, *, variant="original"):
     torch.manual_seed(SEED)
     generator = torch.Generator("cuda").manual_seed(SEED + 1)
     data = load("train", "cuda")
-    net = NearLayer(infer_missing=variant == "free").to("cuda", memory_format=torch.channels_last)
+    if paired:
+        from route3_ff_motion.near_pairs import paired_data
+
+        data = paired_data(data, DATA, "train")
+        generator_neg = torch.Generator("cuda").manual_seed(SEED + 2)
+    net = NearLayer(infer_missing=variant == "free" or weighted_bg).to(
+        "cuda", memory_format=torch.channels_last
+    )
     ema = copy.deepcopy(net).eval().requires_grad_(False)
     opt = torch.optim.AdamW(net.parameters(), lr=4.0e-4, weight_decay=1.0e-4, fused=True)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.0e-5)
@@ -173,13 +206,26 @@ def train(steps, trial=False, *, variant="original"):
     print("Loaded", list(data.shape), "seconds", round(time.monotonic() - start, 2), flush=True)
     history = []
     for i in range(1, steps + 1):
-        group = synth(data, generator, weak=variant != "original")
+        if paired:
+            group, negative = synth(data, generator, weak=True, negative=variant, negative_rng=generator_neg)
+        else:
+            group = synth(data, generator, weak=variant != "original")
         with torch.autocast("cuda", dtype=torch.bfloat16):
             pred = net(*group[:3])
         if i == 1:
             identity = merge(pred.premultiplied, pred.opacity, pred.sharp)
             torch.testing.assert_close(identity, srgb_to_linear(group[0]), atol=2e-6, rtol=0)
-        l, parts = loss(pred, group, points)
+        l, parts = loss(pred, group, points, base_weight=base_weight)
+        if paired:
+            # The exact same classification coefficient as on the positive
+            # exposure. Classify the paired pixels as not in front of the subject.
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                absent = net(*negative)
+            a = group[3]
+            outer = maximum(a, 21)
+            strip = (outer + maximum(-a, 21)).clamp(0, 1)
+            penalty = weighted(F.softplus(absent.logits), base_weight + outer + 0.9 * strip)
+            l = l + 0.10 * penalty
         opt.zero_grad(set_to_none=True)
         l.backward()
         norm = torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0, error_if_nonfinite=True)
@@ -199,6 +245,8 @@ def train(steps, trial=False, *, variant="original"):
             dict(
                 seed=SEED,
                 variant=variant,
+                base_weight=base_weight,
+                paired_negative=variant if paired else None,
                 steps=steps,
                 clips=len(data),
                 batch=BATCH,
@@ -223,7 +271,9 @@ def train(steps, trial=False, *, variant="original"):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--trial", action="store_true")
-    p.add_argument("--variant", choices=("original", "weak", "free"), default="original")
+    p.add_argument(
+        "--variant", choices=("original", "weak", "free", "balanced", "empty", "rear"), default="original"
+    )
     args = p.parse_args()
     torch.set_num_threads(2)
     train(3 if args.trial else STEPS, trial=args.trial, variant=args.variant)
