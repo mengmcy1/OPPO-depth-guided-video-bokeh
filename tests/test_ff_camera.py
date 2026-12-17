@@ -193,6 +193,97 @@ class SensorFilter(unittest.TestCase):
             )
 
 
+class SharedFocus(unittest.TestCase):
+    def test_union_independent_ids_and_overlaps(self):
+        from scripts.route3_ff_track import _track_union
+
+        logits = torch.tensor([[[[-1.0, 1, 2, 0]]], [[[1.0, -1, 2, -2]]]])
+        actual = _track_union(logits, [2, 1], 2)
+        np.testing.assert_array_equal(actual, [[True, True, True, False]])
+        self.assertEqual(actual.dtype, np.dtype(bool))
+        np.testing.assert_array_equal(_track_union(logits[:1], [1], 1), (logits[0, 0] > 0).numpy())
+        for ids, count in [([], 0), ([1], 2), ([1, 1], 2), ([1, 2, 1], 2), ([1, 2], 1)]:
+            with self.assertRaises(ValueError):
+                _track_union(logits, ids, count)
+
+    def test_reject_new_prompts_on_cache_and_out_of_range(self):
+        import io
+        import os
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "scripts"), *sys.path]):
+            from scripts.route3_ff_motion_video import main
+        cases = [
+            (
+                ["--source", "missing", "--point", "0", "1", "--focus-first"],
+                "requires at least one --also-point",
+            ),
+            (["--reuse", "missing", "--also-point", ".5", ".5"], "original track"),
+            (
+                ["--source", "missing", "--point", "0", "1", "--also-point", "1.1", "1"],
+                "normalized coordinates",
+            ),
+            (
+                [
+                    "--source",
+                    "missing",
+                    "--point",
+                    "0",
+                    "1",
+                    "--also-point",
+                    ".4",
+                    ".5",
+                    "--also-point",
+                    "nan",
+                    "0",
+                ],
+                "normalized coordinates",
+            ),
+        ]
+        for args, msg in cases:
+            with (
+                patch.dict(os.environ, CUDA_VISIBLE_DEVICES="0"),
+                patch.object(sys, "argv", ["test", "unused", *args]),
+                patch.object(sys, "stderr", new_callable=io.StringIO) as err,
+            ):
+                with self.assertRaises(SystemExit) as raised:
+                    main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn(msg, err.getvalue())
+
+    def test_only_primary_sets_focus_through_absence(self):
+        import io
+        import sys
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        class Depth:
+            @staticmethod
+            def infer_video_depth(video, rate, **kwargs):
+                return np.array([[[0, 255]], [[255, 255]], [[255, 255]]], dtype="f"), 1
+
+        scripts = str(Path(__file__).resolve().parents[1] / "scripts")
+        with patch.object(sys, "path", [scripts, *sys.path]), tempfile.TemporaryDirectory() as home:
+            from scripts.route3_ff_motion.movie_inputs import estimate_depth
+
+            root = Path(home)
+            (root / "input").mkdir()
+            masks = np.ones((3, 1, 2), bool)
+            focus = np.zeros_like(masks)
+            focus[[0, 2], 0, 0] = True
+            np.savez(root / "track.npz", masks=masks, focus_masks=focus)
+            estimate_depth(root, Depth(), "stub", 3, rgb_stream=io.BytesIO(bytes(18)))
+            with np.load(root / "input/controls.npz") as z:
+                np.testing.assert_array_equal(z["focus"], [0.0, 0.5, 1.0])
+            masks[2, 0, 0] = False
+            np.savez(root / "track.npz", masks=masks, focus_masks=focus)
+            with self.assertRaisesRegex(ValueError, "subset"):
+                estimate_depth(root, Depth(), "stub", 3, rgb_stream=io.BytesIO(bytes(18)))
+
+
 class WorkingStorage(unittest.TestCase):
     def test_video_pipe_matches_stored_frames_and_rejects_truncation(self):
         import io
@@ -329,12 +420,13 @@ class WorkingStorage(unittest.TestCase):
 
         a = args(None)
         self.assertEqual((a.version, a.samples, a.pupil, a.geometry), ("A", 96, "legacy", None))
-        self.assertFalse(a.gpu_controls or a.prune or a.defer_vda)
+        self.assertFalse(a.gpu_controls or a.prune or a.defer_vda or a.active_windows or a.compact_splat)
         s = args("local32")
         self.assertEqual((s.version, s.samples, s.pupil, s.geometry), ("R3", 32, "split", "local"))
-        self.assertTrue(s.gpu_controls and s.prune and s.defer_vda)
+        self.assertTrue(s.gpu_controls and s.prune and s.defer_vda and s.active_windows and s.compact_splat)
         self.assertNotEqual(s.r1, a.r1)
         q = args("local96", True)
         self.assertEqual((q.version, q.samples, q.pupil, q.geometry), ("R3", 96, "legacy", "local"))
         self.assertEqual(s.r1, q.r1)
-        self.assertFalse(q.defer_vda)
+        self.assertFalse(q.defer_vda or q.active_windows)
+        self.assertTrue(q.compact_splat)

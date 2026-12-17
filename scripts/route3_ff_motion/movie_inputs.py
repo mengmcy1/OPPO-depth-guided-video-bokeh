@@ -43,10 +43,18 @@ def track(root, weights):
     put(root / "clip.json", dict(clip, point=point, counts=masks.sum((1, 2)).tolist()))
 
 
-def estimate_depth(root, model, rev, count=N, *, archived_plane=False, compressed=False, rgb_stream=None):
+def estimate_depth(
+    root, model, rev, count=N, *, archived_plane=False, compressed=False, rgb_stream=None, active_windows=False
+):
     folder = root / "input"
     with np.load(root / "track.npz") as file:
         masks = file["masks"]
+        primary = "focus_masks" in file
+        if primary:
+            focus_masks = file["focus_masks"]
+            if focus_masks.dtype != bool or focus_masks.shape != masks.shape or np.any(focus_masks & ~masks):
+                raise ValueError("Primary focus masks must be a subset of the protected track")
+            masks = focus_masks
     if masks.ndim != 3 or masks.shape[0] != count:
         raise ValueError("Incompatible track for depth inference")
     # VDA consumes an RGB array. Avoid holding both a list of decoded
@@ -62,7 +70,12 @@ def estimate_depth(root, model, rev, count=N, *, archived_plane=False, compresse
                 raise ValueError(f"Invalid input frame {i + 1}")
             video[i] = bgr[..., ::-1]
     t = time.monotonic()
-    d, _ = model.infer_video_depth(video, 1, input_size=518, device="cuda", fp32=False)
+    if active_windows:
+        from src.ff_video_windows import video_depth
+
+        d = video_depth(model, video)
+    else:
+        d, _ = model.infer_video_depth(video, 1, input_size=518, device="cuda", fp32=False)
     assert d.shape == masks.shape and np.isfinite(d).all() and d.max() > d.min()
     # The first synthetic plane study multiplied before dividing. Preserve
     # those offline controls for all its arms. The public entry point uses
@@ -83,6 +96,8 @@ def estimate_depth(root, model, rev, count=N, *, archived_plane=False, compresse
         folder / "vda.json",
         {
             "revision": rev,
+            "active_windows": active_windows,
+            "focus_first": primary,
             "archived_plane": archived_plane,
             "missing": np.where(~valid)[0].tolist(),
             "seconds": time.monotonic() - t,

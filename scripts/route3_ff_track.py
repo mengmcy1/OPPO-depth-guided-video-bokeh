@@ -12,8 +12,24 @@ from scipy import ndimage
 from src.mask_layers import harmonic
 
 
+def _track_union(logits, ids, count):
+    """One visible support for one shared focus, even when masks overlap."""
+    if (
+        count < 1
+        or logits.ndim != 4
+        or logits.shape[:2] != (count, 1)
+        or len(ids) != count
+        or set(ids) != set(range(1, count + 1))
+    ):
+        raise ValueError("Unexpected object ids or SAM2 mask dimensions")
+    return (logits[:, 0] > 0).any(dim=0).cpu().numpy()
+
+
 @torch.inference_mode()
-def subject_track(folder, clip, point, weights, tmp, source=None, shape=None, *, selection=None):
+def subject_track(
+    folder, clip, point, weights, tmp, source=None, shape=None, *, selection=None, additional=(), primary=None
+):
+    """Return the union track. Optionally collect the first object's visible mask for focusing."""
     # Prefer an installed package. This project also keeps optional SAM
     # dependencies outside the main rendering environment.
     bundle = Path(__file__).resolve().parents[2] / "ext-sam2-20261216"
@@ -25,7 +41,7 @@ def subject_track(folder, clip, point, weights, tmp, source=None, shape=None, *,
     if source is not None:
         a, b = 0, 0
         w, h = shape
-    xy = np.array([[point[0] * (w - 1), point[1] * (h - 1)]], np.float32)
+    targets = [(point, selection), *additional]
     net = build_sam2_video_predictor(
         "configs/sam2.1/sam2.1_hiera_l.yaml", str(weights), device="cuda", apply_postprocessing=False
     )
@@ -45,16 +61,24 @@ def subject_track(folder, clip, point, weights, tmp, source=None, shape=None, *,
             ):
                 raise OSError(f"Cannot create tracking source frame {i}")
         state = net.init_state(str(tmp), offload_video_to_cpu=True)
-        hook = net.sam_mask_decoder.register_forward_hook(selection) if selection is not None else None
-        try:
-            net.add_new_points_or_box(state, frame_idx=0, obj_id=1, points=xy, labels=np.ones(1, np.int32))
-        finally:
-            if hook is not None:
-                hook.remove()
-        for i, _, logits in net.propagate_in_video(state):
+        for obj_id, (target, selector) in enumerate(targets, start=1):
+            xy = np.array([[target[0] * (w - 1), target[1] * (h - 1)]], np.float32)
+            hook = net.sam_mask_decoder.register_forward_hook(selector) if selector is not None else None
+            try:
+                net.add_new_points_or_box(
+                    state, frame_idx=0, obj_id=obj_id, points=xy, labels=np.ones(1, np.int32)
+                )
+            finally:
+                if hook is not None:
+                    hook.remove()
+        for i, ids, logits in net.propagate_in_video(state):
             mask = np.zeros(im.shape[:2], bool)
-            mask[b : b + h, a : a + w] = (logits[0, 0] > 0).cpu().numpy()
+            mask[b : b + h, a : a + w] = _track_union(logits, ids, len(targets))
             masks[i] = mask
+            if primary is not None:
+                first = np.zeros_like(mask)
+                first[b : b + h, a : a + w] = (logits[list(ids).index(1), 0] > 0).cpu().numpy()
+                primary[i] = first
         del state, net
     return masks
 

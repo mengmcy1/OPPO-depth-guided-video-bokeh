@@ -119,7 +119,9 @@ class DefocusHead(nn.Module):
         u = self.up1(cat(b, self.c(b)))
         return self.out(self.up0(cat(a, u))).float()
 
-    def forward(self, x):
+    def forward(self, x, *, probabilities=None):
+        if probabilities is not None and self.kind != "weights":
+            raise ValueError("Only the mixture head accepts explicit probabilities")
         raw, base, _, _, d, free, r, far, _ = fields(x)
         support = smooth((14 - abs(d)) / 6)
         observed = F.max_pool2d(abs(raw - base).amax(1, keepdim=True), 9, 1, 4)
@@ -128,11 +130,12 @@ class DefocusHead(nn.Module):
             * smooth(observed / 0.035)
             * smooth(F.max_pool2d(torch.maximum(abs(free), torch.maximum(abs(far), abs(r))), 9, 1, 4))
         )
-        z = self.coefficients(x)
         if self.kind == "rgb":
-            update = 0.35 * torch.tanh(z)
+            update = 0.35 * torch.tanh(self.coefficients(x))
         else:
-            mix = z.softmax(1)
+            mix = self.coefficients(x).softmax(1) if probabilities is None else probabilities
+            if mix.shape != (x.shape[0], 12, *x.shape[2:]):
+                raise ValueError("Expected a mixture for the current image grid")
             update = sum(w * (v - base) for v, w in zip(basis(x), mix.split(1, dim=1), strict=True))
         return (base + gain * update).clamp(0, 1)
 

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>视频虚化 · 遮挡复核</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1116;color:#f3f6f9;font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1220px;margin:auto;padding:22px clamp(14px,3vw,44px) 40px}
+header,.controls,.toolbar,.buttons,.film{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:18px}
+h1{font-size:clamp(21px,3vw,29px);letter-spacing:.025em;margin:0;font-weight:600}
+p,figure{margin:0}button,select{appearance:auto;font:inherit;border-radius:8px;color:inherit;background:#17212a;border:1px solid #354653;padding:8px 12px;cursor:pointer;min-height:42px}
+button:hover,select:hover{border-color:#87c8bf}
+button:focus-visible,select:focus-visible{outline:2px solid #b1ffea;outline-offset:2px}
+button[aria-pressed="true"]{color:#d7fff7;border-color:#78dac9;background:#133834}
+button[disabled]{opacity:.42;cursor:default}button,select{touch-action:manipulation}
+#kind,.soft,footer,#note{color:#b5c5d1;font-size:14px}
+#kind{color:#81dfd3}
+.info{display:flex;align-items:center;gap:18px;margin:16px 0}
+#locator{display:block;position:relative;flex:0 0 min(19vw,184px)}
+#locator img{display:block;width:100%;border-radius:4px}
+#locator i{position:absolute;display:block;box-shadow:0 0 0 1px #102a2c;outline:1.5px solid #adffe4}
+#scene{font-size:19px;font-weight:550;margin:0 0 4px}
+.toolbar{justify-content:space-between;gap:12px;padding:12px 0}
+#pos{font-size:15px;min-width:78px;text-align:center;font-variant-numeric:tabular-nums}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#grid.ref{grid-template-columns:repeat(5,minmax(0,1fr))}
+figure{min-width:0}
+figcaption{padding:8px 9px;background:#18232d;font-size:14px;border-radius:6px 6px 0 0}
+figcaption small{color:#b5c5d1;font-size:12px;display:block}
+figure:last-child figcaption{background:#153936;color:#b2ffef}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:0 0 6px 6px}
+footer{margin-top:18px;padding-top:14px;border-top:1px solid #354653}
+#why{color:#c0f3ea;display:block;margin:0 0 7px;font-size:15px}
+#alert{color:#ffcda9}nav{gap:6px;display:flex;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:850px){
+#grid,#grid.ref{grid-template-columns:repeat(2,minmax(0,1fr))}
+#grid.ref figure:nth-child(3){order:2} #grid.ref figure:nth-child(4),#grid.ref figure:last-child{order:1}
+.info{gap:12px}#locator{flex-basis:27vw}
+button, select{font-size:14px;padding:8px 10px;min-height:44px}
+#kind,.soft,#note,footer{font-size:13px}nav{gap:5px}
+figcaption{padding:6px;font-size:13px}figcaption small{font-size:11px}
+}
+@media(min-width:851px){#grid.ref{max-width:1010px;margin:auto}}
+</style></head>
+<body><main>
+<header><h1>视频虚化 · 遮挡复核</h1><span id="kind"></span></header>
+<nav id="pick" aria-label="切换片段"></nav>
+<section class="info">
+<div id="locator"><img alt="原片及裁块位置" id="overview"><i></i></div>
+<div><h2 id="scene"></h2><p id="note"></p></div>
+</section>
+<section class="toolbar">
+<div class="buttons" aria-label="同步播放">
+<button id="prev" aria-label="上一帧">‹</button><button id="play">慢放</button><button id="next" aria-label="下一帧">›</button>
+<span id="pos" aria-live="polite"></span>
+</div>
+<label class="controls">实验栏
+<select id="method" aria-label="实验方法">
+<option value="cross_gs">检查两侧主体 · 高斯</option>
+<option value="visible">仅检查可见背景</option>
+<option value="cross_pull">检查两侧主体 · 反查</option>
+<option value="S32">原位核对轻量版</option>
+</select></label>
+</section>
+<div id="alert" role="alert"></div>
+<section id="grid" aria-label="等位置局部对照"></section>
+<footer>
+<span id="why"></span>
+原片和 ATB 始终在场。实拍按 720p 取同一裁块，ATB 从 576p 双三次放大。合成对照统一为 576p，参考图由光圈和曝光积分得到。整组图以无损格式保存，显示时按原像素放大。左右键逐帧检查，空格键慢放。实验方法未在两个轻量预设中启用。
+</footer>
+</main>
+<script>
+const entries=__FRAMES__;
+const get=id=>document.getElementById(id);
+let group=-1, frame=0, playback=null, token=0, active=[],controls=[];
+const names={raw:['原片','输入'],ATB:['ATB','外部对照'],ref:['合成参考','已知光学分层'],S32:['轻量 32 点','保留版本'],visible:['可见背景','实验'],cross_gs:['两侧检查 · 高斯','实验'],cross_pull:['两侧检查 · 反查','实验']};
+const notes={S32:'右栏与轻量 32 点显示同一幅图，用于原位核对。',visible:'用近层后的可见背景修正颜色。普通轮廓也可能被误改。',cross_gs:'只有疑似遮挡物两侧都有跟踪主体时，才提高近层修正的权重。',cross_pull:'同一分层和证据规则，仅将新增的近层改为局部反查。原有高斯底图保持不变。'};
+function stop(){clearInterval(playback);playback=null;get('play').textContent='慢放'}
+function show(i){
+ if(group<0)return;
+ const s=entries[group];frame=(i+active.length)%active.length;
+ const data=active[frame],method=get('method').value;
+ const order=s.ref?['raw','ATB','ref','S32',method]:['raw','ATB','S32',method];
+ const grid=get('grid');
+ if(grid.childElementCount!==order.length){
+  grid.replaceChildren();
+  for(const k of order){const el=document.createElement('figure');el.append(document.createElement('figcaption'),document.createElement('canvas'));grid.append(el)}
+ }
+ grid.classList.toggle('ref',s.ref);
+ Array.from(grid.children).forEach((el,j)=>{
+    const k=order[j],img=data[k],cv=el.lastElementChild,label=el.firstElementChild;
+    let [text,extra]=names[k];if(j===order.length-1&&method==='S32')extra='原位核对';
+    const sx=document.createElement('small');sx.textContent=extra;label.replaceChildren(text,sx);
+    cv.setAttribute('aria-label',text+' 第 '+s.numbers[frame]+' 帧');
+    cv.width=img.naturalWidth;cv.height=img.naturalHeight;cv.getContext('2d').drawImage(img,0,0);
+ });
+ get('overview').src=s.frames[frame].context;
+ get('pos').textContent='第 '+s.numbers[frame]+' 帧';
+ get('why').textContent=notes[method];
+}
+async function choose(i){
+ stop();const serial=++token,s=entries[i];
+ get('alert').textContent='';
+ try{
+  const images=await Promise.all(s.frames.map(async row=>{
+   const a={};await Promise.all(Object.entries(row.images).map(async ([k,url])=>{
+    const im=new Image();im.src=url;await im.decode();a[k]=im;
+   }));return a;
+  }));
+  if(serial!==token)return;
+  group=i;active=images;
+  controls.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+  get('scene').textContent=s.title;get('note').textContent=s.note;
+  get('kind').textContent=(s.ref?'合成 · 有参考':'实拍 · 无光学真值')+'  /  '+s.numbers.length+' 帧';
+  const [x,y,w,h]=s.box;
+  document.querySelector('#locator i').style.cssText='left:'+100*x+'%;top:'+100*y+'%;width:'+100*w+'%;height:'+100*h+'%';
+  for(const b of ['prev','play','next'])get(b).disabled=active.length===1;
+  show(Math.floor(active.length/2));
+  try{history.replaceState(null,'','#'+s.key)}catch{}
+ }catch(e){if(serial===token)get('alert').textContent='当前图片解码失败，可切换其他片段。'}
+}
+entries.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o.title;b.onclick=()=>choose(i);get('pick').append(b);controls.push(b)});
+get('method').onchange=()=>show(frame);
+get('prev').onclick=()=>{stop();show(frame-1)};
+get('next').onclick=()=>{stop();show(frame+1)};
+get('play').onclick=()=>{if(playback){stop();return}if(active.length<2)return;get('play').textContent='暂停';playback=setInterval(()=>show(frame+1),370)};
+document.addEventListener('keydown',e=>{
+ if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;
+ if(e.key==='ArrowLeft')get('prev').click();
+ else if(e.key==='ArrowRight')get('next').click();
+ else if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();get('play').click()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+choose(Math.max(0,entries.findIndex(c=>c.key===location.hash.slice(1))));
+</script></body></html>

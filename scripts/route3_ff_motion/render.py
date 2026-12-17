@@ -62,7 +62,17 @@ def dense_controls(source, small, fields, mask, q, fd, roi, strength, device_con
 
 
 class Render:
-    def __init__(self, cache, weights, variants=("low",), use_fast=True, *, device_controls=False, prune=False):
+    def __init__(
+        self,
+        cache,
+        weights,
+        variants=("low",),
+        use_fast=True,
+        *,
+        device_controls=False,
+        prune=False,
+        compact=False,
+    ):
         self.device_controls = device_controls
         self.prune = prune
         self.variants = set(variants)
@@ -84,7 +94,7 @@ class Render:
             }
         ):
             raise ValueError(variants)
-        self.fast = SmallSplat(cache) if use_fast else None
+        self.fast = SmallSplat(cache, compact=compact) if use_fast else None
         self.heads = {}
         self.observer = None
         if "reveal" in weights:
@@ -116,6 +126,7 @@ class Render:
         strength=RADIUS,
         stop=1.4,
         keep_input=False,
+        keep_float=False,
         adjacent=None,
         observation=None,
         samples=96,
@@ -313,7 +324,7 @@ class Render:
             y = outputs[key]
             if not torch.isfinite(y).all():
                 raise ValueError("Nonfinite output: " + key)
-            result[key] = encode(y)
+            result[key] = y if keep_float else encode(y)
         if keep_input:
             return result, x
         return result

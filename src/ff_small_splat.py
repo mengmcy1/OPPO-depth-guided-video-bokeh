@@ -13,7 +13,7 @@ from .ovg_optics import raster
 
 
 class SmallSplat:
-    def __init__(self, cache):
+    def __init__(self, cache, *, compact=False):
         self.device = torch.cuda.current_device()
         arch = "".join(map(str, torch.cuda.get_device_capability(self.device)))
         source = Path(__file__).with_suffix(".cu")
@@ -39,10 +39,12 @@ class SmallSplat:
                 built.replace(dest)
         self.ext = ctypes.CDLL(str(dest.resolve()))
         ptr = ctypes.c_void_p
-        self.ext.run_small.argtypes = [ptr] * 5 + [ctypes.c_float, ptr] + [ctypes.c_int] * 5 + [ptr] * 6
+        self.ext.run_small.argtypes = [ptr] * 5 + [ctypes.c_float, ptr] + [ctypes.c_int] * 5 + [ptr] * 8
         self.ext.run_small.restype = ctypes.c_int
         self.ext.refine_small.argtypes = [ptr, ptr, ptr, ctypes.c_int, ctypes.c_int, ptr, ptr]
         self.ext.refine_small.restype = ctypes.c_int
+        self.compact = compact
+        self.dense_retries = 0
         self.fallbacks = 0
         self.calls = 0
 
@@ -75,12 +77,27 @@ class SmallSplat:
         if not torch.all(scene.quats == K.new_tensor([1.0, 0, 0, 0])):
             self.fallbacks += 1
             return raster(scene, K, focus, offsets, height, width, return_alpha=True)
+        return self._project(scene, K, focus, offsets, height, width, compact=self.compact)
+
+    def _project(self, scene, K, focus, offsets, height, width, *, compact):
+        n, channels = scene.colors.shape
+        pixels = height * width
+        arrays = (scene.means, scene.scales, scene.opacities, scene.colors, K)
         shape = (len(offsets), height, width)
         out = K.new_empty((*shape, channels))
         alpha = K.new_empty(shape)
-        counts = K.new_empty((1, height, width), dtype=torch.int32)
-        hits = K.new_empty((1, height, width, 256, 2), dtype=torch.int32)
-        invalid = K.new_zeros(1, dtype=torch.int32)
+        # One view at a time. A full 256-hit pixel can occupy all seven
+        # extra pages even in the smallest image. The pool is shared.
+        counts = K.new_empty(pixels + 2, dtype=torch.int32)
+        pages = spill = None
+        if compact:
+            slots = 32 * (pixels + pixels // 8 + 7)
+            pages = K.new_empty((pixels, 7), dtype=torch.int32)
+            spill = K.new_empty((4 * pixels + 256, 4), dtype=torch.int32)
+        else:
+            slots = 256 * pixels
+        hits = K.new_empty((slots, 2), dtype=torch.int32)
+        invalid = K.new_zeros(2, dtype=torch.int32)
         stream = torch.cuda.current_stream().cuda_stream
         for i in range(len(offsets)):
             counts.zero_()
@@ -99,11 +116,19 @@ class SmallSplat:
                 out[i:].data_ptr(),
                 alpha[i:].data_ptr(),
                 stream,
+                pages.data_ptr() if compact else None,
+                spill.data_ptr() if compact else None,
             )
             if status:
                 raise RuntimeError(f"SmallSplat CUDA launch returned {status}")
-        if invalid.item() != 0:
-            del counts, hits, out, alpha
+        unsupported, exhausted = invalid.tolist()
+        if unsupported or exhausted:
+            del counts, hits, out, alpha, pages, spill
+            if not unsupported and compact:
+                # Repeat the whole call with the original dense budget. Do
+                # not consume any incomplete output from the compact attempt.
+                self.dense_retries += 1
+                return self._project(scene, K, focus, offsets, height, width, compact=False)
             self.fallbacks += 1
             return raster(scene, K, focus, offsets, height, width, return_alpha=True)
         return out, alpha

@@ -7,14 +7,24 @@
 
 namespace {
 constexpr int Capacity = 256;
+constexpr int Prefix = 32;
+constexpr int PagesPerPixel = Capacity / Prefix - 1;
+__device__ __forceinline__ int page_id(int k, int slot) {
+    return k * PagesPerPixel + slot / Prefix - 1;
+}
+
 constexpr unsigned full = 0xffffffffU;
 using Key = unsigned long long;
 constexpr Key sentinel = ~Key(0);
 
+// With compact storage only the first 32 intersections are dense. Every
+// subsequent group of up to 32 has one allocated page. The first thread
+// of a group records the page. Other threads need not wait for it.
+template<bool Compact>
 __global__ void scatter(
     const float3* xyz, const float3* scale, const float* opacity, const float* K,
     float focus,const float2* lens, int W, int H, int n,
-    int* counts, int2* hits, int* invalid) {
+    int* counts, int2* hits, int* invalid, int* pages, int4* spill) {
     const int gid = blockIdx.x*blockDim.x+threadIdx.x;
     if (gid>=n) return;
     const float3 v=xyz[gid];
@@ -57,8 +67,21 @@ __global__ void scatter(
             if(e<0||alpha<1.f/255.f)continue;
             const int k=(blockIdx.y*H+y)*W+x;
             const int slot=atomicAdd(counts+k,1);
-            if(slot<Capacity)hits[k*Capacity+slot]=make_int2(gid,__float_as_int(alpha));
-            else atomicExch(invalid,2);
+            if(slot>=Capacity) {
+                atomicExch(invalid,2);
+            } else if(!Compact || slot<Prefix) {
+                hits[k*(Compact ? Prefix : Capacity)+slot]=make_int2(gid,__float_as_int(alpha));
+            } else {
+                const int size=W*H;  // one view at a time
+                const int t=atomicAdd(counts+size,1);
+                if(t < 4*size+Capacity) spill[t]=make_int4(k,slot,gid,__float_as_int(alpha));
+                else atomicExch(invalid+1,1);
+                if(slot%Prefix==0) {
+                    const int page=atomicAdd(counts+size+1,1);
+                    if(page<size/8+PagesPerPixel) pages[page_id(k,slot)]=page;
+                    else atomicExch(invalid+1,1);
+                }
+            }
         }
     }
 }
@@ -67,17 +90,36 @@ __device__ __forceinline__ Key load_key(int2 rec,const float3* xyz){
     return (Key(__float_as_uint(xyz[rec.x].z))<<32)|unsigned(rec.x);
 }
 
+// A kernel boundary makes all page assignments visible, even when two
+// overflows for one pixel originated in different thread blocks.
+__global__ void pack_tail(const int* counts,int size,const int* pages,const int4* spill,
+                          int2* hits,const int* invalid) {
+    if(invalid[1])return;
+    for(int i=blockIdx.x*blockDim.x+threadIdx.x;i<counts[size];i+=blockDim.x*gridDim.x){
+        const int4 v=spill[i];
+        const int page=pages[page_id(v.x,v.y)];
+        hits[(size+page)*Prefix+v.y%Prefix]=make_int2(v.z,v.w);
+    }
+}
+
+template<bool Compact>
+__device__ __forceinline__ int2 lookup(const int2* hits,const int* pages,int size,int k,int slot) {
+    if(!Compact)return hits[k*Capacity+slot];
+    const int page=slot<Prefix ? k : size+pages[page_id(k,slot)];
+    return hits[page*Prefix+slot%Prefix];
+}
+
 // One warp per (pixel, sub-view). Order positive float depths, then the
 // original point index, regardless of the scheduling order of atomic writes.
-template<int C>
+template<int C,bool Compact>
 __global__ void resolve(const int* counts,const int2* hits,const float3* xyz,
-                       const float* colors,int size,float* out,float* cover) {
+                       const float* colors,int size,float* out,float* cover,
+                       const int* pages,const int* invalid) {
     const int k=(blockIdx.x*blockDim.x+threadIdx.x)/32,lane=threadIdx.x%32;
-    if(k>=size)return;
+    if(k>=size || (Compact && invalid[1]))return;
     const int n=min(counts[k],Capacity);
-    hits+=k*Capacity;
     float T=1.f,c[C]={};
-    int2 item=lane<n?hits[lane]:make_int2(-1,0);
+    int2 item=lane<n?lookup<Compact>(hits,pages,size,k,lane):make_int2(-1,0);
     Key key=lane<n?load_key(item,xyz):sentinel;
     if(n<=32){
         // Bitonic sort of the sparse list in registers.
@@ -104,8 +146,8 @@ __global__ void resolve(const int* counts,const int2* hits,const float3* xyz,
             T=next;
         }
     }else if(n<=96){
-        int2 r1=lane+32<n?hits[lane+32]:make_int2(-1,0);
-        int2 r2=lane+64<n?hits[lane+64]:make_int2(-1,0);
+        int2 r1=lane+32<n?lookup<Compact>(hits,pages,size,k,lane+32):make_int2(-1,0);
+        int2 r2=lane+64<n?lookup<Compact>(hits,pages,size,k,lane+64):make_int2(-1,0);
         Key k1=lane+32<n?load_key(r1,xyz):sentinel;
         Key k2=lane+64<n?load_key(r2,xyz):sentinel;
         for(int i=0;i<n;++i){
@@ -137,7 +179,7 @@ __global__ void resolve(const int* counts,const int2* hits,const float3* xyz,
             Key win=sentinel;
             int bits=0;
             for(int j=lane;j<n;j+=32){
-                int2 q=hits[j];
+                int2 q=lookup<Compact>(hits,pages,size,k,j);
                 Key cand=load_key(q,xyz);
                 if(cand>last && cand<win){win=cand;bits=q.y;}
             }
@@ -170,14 +212,24 @@ __global__ void resolve(const int* counts,const int2* hits,const float3* xyz,
 extern "C" int run_small(
     const float3* points,const float3* scales,const float* opacity,const float* colors,
     const float* K,float focus,const float2* offsets,int W,int H,int n,int C,int rays,
-    int* counts,int2* hits,int* invalid,float* out,float* alpha,cudaStream_t stream){
-    const int size=W*H*rays;
-    scatter<<<dim3((n+255)/256,rays),256,0,stream>>>(
-        points,scales,opacity,K,focus,offsets,W,H,n,counts,hits,invalid);
+    int* counts,int2* hits,int* invalid,float* out,float* alpha,cudaStream_t stream,
+    int* pages,int4* spill){
+    if(rays!=1 || (pages==nullptr)!=(spill==nullptr))return int(cudaErrorInvalidValue);
+    const int size=W*H;
+    if(pages) {
+        scatter<true><<<(n+255)/256,256,0,stream>>>(
+            points,scales,opacity,K,focus,offsets,W,H,n,counts,hits,invalid,pages,spill);
+        pack_tail<<<min(256,1+size/1024),256,0,stream>>>(counts,size,pages,spill,hits,invalid);
+    } else {
+        scatter<false><<<(n+255)/256,256,0,stream>>>(
+            points,scales,opacity,K,focus,offsets,W,H,n,counts,hits,invalid,nullptr,nullptr);
+    }
     if(C==3){
-        resolve<3><<<(size+3)/4,128,0,stream>>>(counts,hits,points,colors,size,out,alpha);
+        if(pages)resolve<3,true><<<(size+3)/4,128,0,stream>>>(counts,hits,points,colors,size,out,alpha,pages,invalid);
+        else resolve<3,false><<<(size+3)/4,128,0,stream>>>(counts,hits,points,colors,size,out,alpha,nullptr,invalid);
     }else if(C==8){
-        resolve<8><<<(size+3)/4,128,0,stream>>>(counts,hits,points,colors,size,out,alpha);
+        if(pages)resolve<8,true><<<(size+3)/4,128,0,stream>>>(counts,hits,points,colors,size,out,alpha,pages,invalid);
+        else resolve<8,false><<<(size+3)/4,128,0,stream>>>(counts,hits,points,colors,size,out,alpha,nullptr,invalid);
     }else return int(cudaErrorInvalidValue);
     return int(cudaGetLastError());
 }

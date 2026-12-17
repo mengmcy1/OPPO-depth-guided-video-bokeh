@@ -7,7 +7,12 @@ Example from the project root, using the route3 environment:
     --reuse outputs/clip-a --version A
 
 Consecutive input files are sorted by name. A positive normalized (x,y)
-click in the first frame defines the subject. A is the original rendering,
+click in the first frame defines the subject. Repeat --also-point X Y to
+track another object in the same focal group. All selected objects share
+a single focus estimated from their mask union. With --focus-first only
+the first object sets the focus, the others still receive contour protection.
+Use objects at a similar distance, such as a rider and their bicycle.
+A is the original rendering,
 R1 learns local defocus changes, R2 separates shutter layers, R2J uses
 R1 for occluders and R3 permits supported local defocus in motion. Use
 --neighbor-background with R3 to test additional background observations.
@@ -28,8 +33,10 @@ For a video-only run, add --no-cache explicitly:
 The equivalent full 2026-12-17 invocation is
   python scripts/route3_ff_motion_video.py NEW_DIR --source VIDEO --point .4 .66 \\
     --version R3 --geometry local --defer-vda --pupil split --samples 32 \\
-    --r1 outputs/route3-ff-camera-2026-12-17/matched/net.pt --gpu-controls --prune --no-cache
+    --r1 outputs/route3-ff-camera-2026-12-17/matched/net.pt --gpu-controls --prune --compact-splat --active-windows --no-cache
 --defer-vda delays high-resolution skip features until after temporal attention.
+--active-windows reuses preprocessed keyframes and omits only windows whose
+outputs have zero weight. Kept windows always contain all 32 inputs.
 --background-radius specifies a typical far-side radius in output pixels at
 f/1.4. The clip-wide multiplier is capped at 2x. The f-number still applies.
 """
@@ -95,6 +102,7 @@ def controls(args):
             clip["count"],
             compressed=clip.get("geometry") == "local",
             rgb_stream=sys.stdin.buffer if clip.get("reopen_video") else None,
+            active_windows=args.active_windows,
         )
 
 
@@ -132,9 +140,9 @@ def video_images(path, count, shape):
 
 def prepare_local(args):
     """Retain RGB only for reusable caches, image folders or random access."""
-    from src.ff_detail import output_shape
-
     from route3_ff_video import image_paths
+
+    from src.ff_detail import output_shape
 
     originals = image_paths(args.video) if args.no_cache and args.video.is_dir() else None
     reopen = args.no_cache and args.video.is_file() and not args.neighbor_background
@@ -212,23 +220,47 @@ def geometry(args):
     from src.ff_subject import SubjectSelection
 
     choice = SubjectSelection(args.point, whole=True) if args.whole_subject else None
+    extra = [(p, SubjectSelection(p, whole=True) if args.whole_subject else None) for p in args.also_point]
+    primary = {} if args.focus_first else None
     with ExitStack() as resources:
         track_dir = root / "sam-source"
         if local:
             track_dir = (
                 Path(resources.enter_context(tempfile.TemporaryDirectory(dir=root, prefix="sam-"))) / "frames"
             )
-        mask = subject_track(root, clip, args.point, args.sam, track_dir, sequence(), (w, h), selection=choice)
+        mask = subject_track(
+            root,
+            clip,
+            args.point,
+            args.sam,
+            track_dir,
+            sequence(),
+            (w, h),
+            selection=choice,
+            additional=extra,
+            primary=primary,
+        )
     if choice is not None:
-        put(root / "selection.json", choice.info)
+        info = dict(choice.info)
+        if extra:
+            info["additional"] = [policy.info for _, policy in extra]
+        put(root / "selection.json", info)
     masks = np.stack([mask[i] for i in range(n)])
     if not masks.any():
         raise ValueError("No subject was located at the selected point")
-    np.savez_compressed(root / "track.npz", masks=masks)
+    tracks = {"masks": masks}
+    if primary is not None:
+        tracks["focus_masks"] = np.stack([primary[i] for i in range(n)])
+        if not tracks["focus_masks"].any():
+            raise ValueError("No subject was located at the primary point")
+    np.savez_compressed(root / "track.npz", **tracks)
+    del masks, mask, tracks, primary
     torch.cuda.empty_cache()
     vda_cmd = [str(args.vda_python), str(Path(__file__).resolve()), str(root), "--vda-worker"]
     if args.defer_vda:
         vda_cmd.append("--defer-vda")
+    if args.active_windows:
+        vda_cmd.append("--active-windows")
     if clip.get("reopen_video"):
         # The external VDA environment need not use the same OpenCV build.
         # Feed it the exact RGB pixels used by tracking and the renderer.
@@ -322,6 +354,7 @@ def render(args):
         not args.no_fast,
         device_controls=args.gpu_controls,
         prune=args.prune,
+        compact=args.compact_splat,
     )
     torch.cuda.reset_peak_memory_stats()
     if args.png:
@@ -365,6 +398,8 @@ def render(args):
         "render_and_encode_s": time.monotonic() - start,
         "peak_render_reserved_gib": torch.cuda.max_memory_reserved() / 2**30,
         "cuda_fallbacks": net.fast.fallbacks if net.fast else None,
+        "compact_splat": net.fast.compact if net.fast else None,
+        "dense_retries": net.fast.dense_retries if net.fast else None,
         "fps": fps,
         "count": n,
         "shape": [w, h],
@@ -376,6 +411,7 @@ def render(args):
         "samples": args.samples,
         "pupil": args.pupil,
         "deferred_vda": None if args.reuse else args.defer_vda,
+        "active_windows": None if args.reuse else args.active_windows,
         "r1_weights": str(args.r1) if arm not in {"base", "plain"} else None,
         "background_radius": lens_setting,
         "camera_coordinates": "virtual"
@@ -395,6 +431,10 @@ def set_render_defaults(args):
     args.version = args.version or ("R3" if local else "A")
     args.samples = args.samples or (32 if fast else 96)
     args.pupil = args.pupil or ("split" if fast else "legacy")
+    if getattr(args, "compact_splat", None) is None:
+        args.compact_splat = local
+    if getattr(args, "active_windows", None) is None:
+        args.active_windows = local and not args.reuse
     if local:
         args.geometry = args.geometry or "local"
         args.r1 = args.r1 or RUN.parent / "route3-ff-camera-2026-12-17/matched/net.pt"
@@ -412,6 +452,20 @@ def main():
     g.add_argument("--source", dest="video", type=Path, help="Video file or directory of frames")
     g.add_argument("--reuse", type=Path, help="Cache from a previous run of this script")
     p.add_argument("--point", nargs=2, type=float, metavar=("X", "Y"))
+    p.add_argument(
+        "--also-point",
+        nargs=2,
+        type=float,
+        metavar=("X", "Y"),
+        action="append",
+        default=[],
+        help="Track a separate object at a normalized first-frame point. Repeat for one shared focus.",
+    )
+    p.add_argument(
+        "--focus-first",
+        action="store_true",
+        help="Use only --point to set the shared focus for a group with --also-point.",
+    )
     p.add_argument(
         "--whole-subject",
         action="store_true",
@@ -456,8 +510,20 @@ def main():
         help="Cull background splats outside the active correction area (R2, R2J or R3)",
     )
     p.add_argument("--defer-vda", action="store_true", help="Lower VDA memory with the full temporal window")
+    p.add_argument(
+        "--active-windows",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Only run VDA windows contributing to the result. Enabled by local presets.",
+    )
     p.add_argument("--gpu-controls", action="store_true", help="Move dense image statistics to the GPU")
     p.add_argument("--no-fast", action="store_true", help="Use gsplat for both surfaces")
+    p.add_argument(
+        "--compact-splat",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Store 32 foreground hits per pixel plus overflow pages. Enabled by local presets.",
+    )
     p.add_argument("--vda-python", type=Path, default=ROOT.parent / "envs/conda-magicbokeh/bin/python")
     p.add_argument("--da3-python", type=Path, default=ROOT.parent / "envs/infinisplat-v2/bin/python")
     p.add_argument("--da3", type=Path, default=ROOT / "models/DA3NESTED-GIANT-LARGE-1.1")
@@ -485,16 +551,20 @@ def main():
         return controls(args)
     if not args.reuse and (args.video is None or not args.point or not all(0 <= v <= 1 for v in args.point)):
         p.error("Pass --source with a normalized --point, or --reuse")
-    if args.reuse and args.defer_vda:
+    if args.reuse and (args.defer_vda or args.active_windows):
         p.error("--reuse reads existing disparity. No VDA pass is made.")
     if args.reuse and args.no_cache:
         p.error("--reuse creates no new input cache. The original cache is always read-only.")
+    if any(not 0 <= t <= 1 for point in args.also_point for t in point):
+        p.error("--also-point requires normalized coordinates in [0, 1]")
+    if args.focus_first and not args.also_point:
+        p.error("--focus-first requires at least one --also-point")
+    if args.reuse and (args.point or args.also_point or args.limit is not None or args.whole_subject):
+        p.error("Reused clips keep the full original track")
     if args.geometry is None:
         args.geometry = load(args.reuse).get("geometry", "da3") if args.reuse else "da3"
     if args.reuse and args.geometry == "da3" and not (args.reuse / "gaussians").is_dir():
         p.error("A local cache contains no DA3 geometry. Use --geometry local.")
-    if args.reuse and (args.point or args.limit is not None or args.whole_subject):
-        p.error("Reused clips keep the full original track")
     if args.neighbor_background and args.version != "R3":
         p.error("--neighbor-background requires --version R3")
     if not 512 <= args.long_side <= 1280 or args.long_side % 2:
@@ -526,6 +596,9 @@ def main():
     report.update(
         total_s=time.monotonic() - start,
         point=args.point,
+        also_point=args.also_point,
+        focus_first=args.focus_first if not args.reuse else None,
+        whole_subject=args.whole_subject,
         cache_saved=not args.no_cache and not args.reuse,
         prior_seed=None if args.reuse or args.geometry == "local" else args.prior_seed,
     )

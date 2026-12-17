@@ -77,10 +77,14 @@ def driver(args):
                         args.version,
                         "--tag",
                         args.tag,
+                        "--frames",
+                        str(args.frames),
                         "--stage",
                         step,
                         *(["--defer-vda"] if args.defer_vda else []),
                         *(["--matched"] if args.matched else []),
+                        *(["--active-windows"] if args.active_windows else []),
+                        *(["--compact-splat"] if args.compact_splat else []),
                     ],
                     cwd=ROOT,
                     stdout=out,
@@ -108,7 +112,7 @@ def driver(args):
             raise ValueError(image.shape)
         count += 1
     cap.release()
-    assert count == N
+    assert count == args.frames
     for other in (HOME / args.tag).iterdir():
         if other == dest or not (other / "stats.json").exists():
             continue
@@ -124,6 +128,8 @@ def driver(args):
         "version": args.version,
         "defer_vda": args.defer_vda,
         "matched": args.matched,
+        "active_windows": args.active_windows,
+        "compact_splat": args.compact_splat,
         "n": count,
         "total": elapsed,
         "fps": count / elapsed,
@@ -172,13 +178,14 @@ def worker(args):
     dest = HOME / args.tag / args.version
     torch.set_num_threads(2)
     cv2.setNumThreads(1)
+    n_frames = args.frames
     stage = args.stage
     info = {}
     torch.cuda.reset_peak_memory_stats()
     folder = dest / "input"
 
     def source():
-        for i in range(N):
+        for i in range(n_frames):
             bgr = cv2.imread(str(folder / f"{i + 1:05}.png"))
             assert bgr.shape == (720, 1280, 3)
             yield bgr, 24.0
@@ -194,10 +201,10 @@ def worker(args):
         from route3_ff_track import subject_track
 
         folder.mkdir()
-        for i in range(N):
+        for i in range(n_frames):
             k = f"{i + 1:05}.png"
             (folder / k).symlink_to((OUT / "swan/input" / k).resolve(strict=True))
-        clip = {"roi": [0, 112, 512, 288], "count": N, "window": 11, "bridge": False, "fps": 24.0}
+        clip = {"roi": [0, 112, 512, 288], "count": n_frames, "window": 11, "bridge": False, "fps": 24.0}
         put(dest / "clip.json", clip)
         m = subject_track(
             dest,
@@ -208,7 +215,7 @@ def worker(args):
             source(),
             (1280, 720),
         )
-        np.savez(dest / "track.npz", masks=np.stack([m[i] for i in range(N)]))
+        np.savez(dest / "track.npz", masks=np.stack([m[i] for i in range(n_frames)]))
     elif stage == "depth":
         from route3_v2data_bokeh_dev15_video import load_video_depth_model
 
@@ -219,7 +226,7 @@ def worker(args):
             from src.ff_video_memory import defer_high_resolution
 
             defer_high_resolution(net)
-        estimate_depth(dest, net, rev, N)
+        estimate_depth(dest, net, rev, n_frames, active_windows=args.active_windows)
     elif stage == "prior":
         from types import SimpleNamespace
 
@@ -251,12 +258,20 @@ def worker(args):
         torch.manual_seed(0)
         pipeline = video.get_pipeline()
         with np.load(folder / "controls.npz") as c:
-            inputs = [folder / f"{j:05}.png" for j in range(1, N + 1)]
+            inputs = [folder / f"{j:05}.png" for j in range(1, n_frames + 1)]
             rgb, stats = video.run_clip(
-                pipeline, dest / "adapter", inputs, c["q"], c["focus"], [16.0] * N, 4, 2, range(1, N + 1)
+                pipeline,
+                dest / "adapter",
+                inputs,
+                c["q"],
+                c["focus"],
+                [16.0] * n_frames,
+                4,
+                2,
+                range(1, n_frames + 1),
             )
         info["inference_s"] = stats["clip_render_s"]
-        encode(rgb[i + 1] for i in range(N))
+        encode(rgb[i + 1] for i in range(n_frames))
     elif stage == "gs":
         from route3_ff_controlled import RADIUS
         from route3_ff_motion_video import VERSIONS
@@ -284,11 +299,14 @@ def worker(args):
         }
         if args.matched:
             params["weights"] = HOME.parent / "route3-ff-camera-2026-12-17/matched/net.pt"
-        method = Render(HOME / "kernel", params, (arm,), device_controls=True, prune=True)
+        cache = (
+            HOME.parent / "route3-ff-stability-2026-12-17/raster" if args.active_windows else HOME / "kernel"
+        )
+        method = Render(cache, params, (arm,), device_controls=True, prune=True, compact=args.compact_splat)
 
         def sequence():
             geometry = (
-                ((i, None, None) for i in range(N))
+                ((i, None, None) for i in range(n_frames))
                 if args.version in LOCAL
                 else estimate(dest, DEFAULT / "layers-v3/step-2400.pt", save=False)
             )
@@ -309,7 +327,7 @@ def worker(args):
                 )[arm]
 
         encode(sequence())
-        info.update(fallbacks=method.fast.fallbacks)
+        info.update(fallbacks=method.fast.fallbacks, dense_retries=method.fast.dense_retries)
     torch.cuda.synchronize()
     info["reserved"] = max(info.get("reserved", 0.0), torch.cuda.max_memory_reserved() / 2**30)
     put(dest / ("prior-worker.json" if stage == "prior" else stage + ".json"), info)
@@ -319,6 +337,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version", choices=["A", "R3", "ATB", *LOCAL])
     parser.add_argument("--tag", default="e2e")
+    parser.add_argument("--frames", type=int, choices=[25, 50], default=N)
     parser.add_argument("--compact", action="store_true", help="Export only video and timing measurements")
     parser.add_argument(
         "--check-inputs", type=Path, help="Compare compact-run controls and track with a previous run"
@@ -328,6 +347,8 @@ if __name__ == "__main__":
     parser.add_argument("--vda-python", type=Path, default=ROOT.parent / "envs/conda-magicbokeh/bin/python")
     parser.add_argument("--atb-python", type=Path, default=ROOT.parent / "envs/conda-any2bokeh/bin/python")
     parser.add_argument("--defer-vda", action="store_true")
+    parser.add_argument("--active-windows", action="store_true")
+    parser.add_argument("--compact-splat", action="store_true")
     parser.add_argument("--matched", action="store_true", help="Use retrained local R1")
     args = parser.parse_args()
     if args.matched and args.version not in LOCAL:

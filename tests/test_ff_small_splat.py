@@ -83,7 +83,7 @@ class SmallSplatTest(unittest.TestCase):
         expected = raster(*args, return_alpha=True)
         result = self.impl(*args, return_alpha=True)
         self.assertEqual(self.impl.fallbacks, calls + int(unsupported))
-        for x, y in zip(expected, result):
+        for x, y in zip(expected, result, strict=True):
             torch.testing.assert_close(x, y, atol=3.0e-6, rtol=1.0e-5)
 
     @torch.inference_mode()
@@ -106,6 +106,38 @@ class SmallSplatTest(unittest.TestCase):
         for n in (1, 32, 33, 96, 97, 256, 257):
             with self.subTest(count=n):
                 self.check_pair(self.scene(n, 8 if n % 2 else 3), n > 256)
+
+    @torch.inference_mode()
+    def test_compact_prefix_pages_and_pool_exhaustion(self):
+        with tempfile.TemporaryDirectory() as cache:
+            compact = SmallSplat(cache, compact=True)
+        for count, width in (
+            (1, 1),
+            (32, 1),
+            (33, 1),
+            (64, 1),
+            (65, 1),
+            (96, 1),
+            (97, 1),
+            (256, 1),
+            (257, 1),
+            (34, 7),
+            (80, 7),
+        ):
+            with self.subTest(hits=count, width=width):
+                scene = self.scene(width * width * count, channels=8 if count % 2 else 3)
+                y, x = torch.meshgrid(
+                    torch.arange(width, device="cuda"), torch.arange(width, device="cuda"), indexing="ij"
+                )
+                uv = torch.stack([x, y], -1).reshape(-1, 2).repeat_interleave(count, dim=0)
+                scene.means[:, :2] = (uv + 0.5 - 3.5) * scene.means[:, 2:3] / 32
+                args = (scene, self.K, 1.7, self.offsets, 7, 7)
+                expected = self.impl(*args, return_alpha=True)
+                result = compact(*args, return_alpha=True)
+                for a, b in zip(expected, result, strict=True):
+                    torch.testing.assert_close(a, b, atol=0, rtol=0)
+        self.assertEqual(compact.fallbacks, 1)
+        self.assertEqual(compact.dense_retries, 2)
 
     def test_wide_and_rotated(self):
         gs = self.scene(5)

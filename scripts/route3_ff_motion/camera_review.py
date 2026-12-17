@@ -77,14 +77,14 @@ def with_film(clip, gen, dest):
         tmp.rename(path)
 
 
-def check_mp4(path, n):
+def check_mp4(path, n, *, size=(1536, 960)):
     reader = cv2.VideoCapture(str(path))
     total = 0
     while True:
         ok, bgr = reader.read()
         if not ok:
             break
-        assert bgr.shape == (960, 1536, 3)
+        assert bgr.shape == (size[1], size[0], 3)
         total += 1
     reader.release()
     if total != n:
