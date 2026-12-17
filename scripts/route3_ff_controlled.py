@@ -17,13 +17,9 @@ from route3_ff_visuals import writer
 
 from src.aperture_renderer import linear_to_srgb
 from src.ff_detail import lift
-from src.ff_disparity import disparity_surfaces
+from src.ff_disparity import RADIUS, SLOPE, disparity_surfaces
 from src.ff_matte import estimate_silhouette
 from src.ff_splat import build_frame, integrate
-
-# Previously fitted plane response, W4/D2, in the 2026-11-30 dev15 record.
-SLOPE = 1.2487796264658388
-RADIUS = 16 * SLOPE * 1280 / 1024
 
 
 @torch.inference_mode()

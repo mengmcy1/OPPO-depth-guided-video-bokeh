@@ -18,6 +18,7 @@ HOME = ROOT / "outputs/route3-ff-motion-2026-12-17"
 N = 25
 POINT = (0.4, 0.66)
 LOCAL = {"local96": 96, "local64": 64, "local48": 48, "local32": 32, "disk32": 32, "split32": 32}
+RACK = ("rack2", "rack3", "rackAuto", "rackATB")
 
 
 def driver(args):
@@ -53,10 +54,10 @@ def driver(args):
     stages = {}
     exes = {"prior": args.da3_python, "atb": args.atb_python, "depth": args.vda_python}
     order = ["track", "depth"]
-    if args.version == "ATB":
+    if args.version in ("ATB", "rackATB"):
         order.append("atb")
     else:
-        if args.version not in LOCAL:
+        if args.version not in LOCAL and args.version not in RACK:
             order.append("prior")
         order.append("gs")
     env = dict(os.environ)
@@ -197,6 +198,29 @@ def worker(args):
             for rgb in sequence:
                 output.append_data(rgb)
 
+    if args.version in RACK and stage in ("gs", "atb"):
+        from src.ff_disparity import RADIUS
+        from src.ff_rack import background_plane, pull_curve, reframe
+
+        with np.load(folder / "controls.npz") as raw, np.load(dest / "track.npz") as tr:
+            masks = tr["masks"]
+            q, anchors = raw["q"], raw["focus"]
+        endpoint, count = background_plane(q, anchors, masks)
+        new_q, reference, new_bg = reframe(q, anchors, masks, endpoint, 8.0, RADIUS)
+        first = n_frames // 5
+        last = n_frames + 1 - first
+        trajectory, _ = pull_curve(reference, new_bg, first, last)
+        info["rack"] = dict(
+            kind="profile",
+            radius720=8.0,
+            source=endpoint,
+            support=count,
+            first=first,
+            last=last,
+            focus=trajectory.tolist(),
+            target=new_bg,
+        )
+
     if stage == "track":
         from route3_ff_track import subject_track
 
@@ -263,8 +287,8 @@ def worker(args):
                 pipeline,
                 dest / "adapter",
                 inputs,
-                c["q"],
-                c["focus"],
+                new_q if args.version == "rackATB" else c["q"],
+                trajectory if args.version == "rackATB" else c["focus"],
                 [16.0] * n_frames,
                 4,
                 2,
@@ -272,6 +296,30 @@ def worker(args):
             )
         info["inference_s"] = stats["clip_render_s"]
         encode(rgb[i + 1] for i in range(n_frames))
+    elif stage == "gs" and args.version in RACK:
+        from route3_ff_motion.rack_video import NEAR_WEIGHTS, pixels, predict
+        from route3_ff_motion.render import restore
+        from src.ff_near import NearLayer
+        from src.ff_rack_near import use_blocker
+        from src.ff_shutter import ShutterPlate
+
+        plate = restore(ShutterPlate(), HOME / "shutter/plates/fit/net.pt")
+        use_near = args.version == "rack3"
+        if args.version == "rackAuto":
+            use_near, counts = use_blocker(new_q, masks, reference)
+            info["automatic"] = dict(enabled=use_near, max_crossing=max(counts))
+        blocker = restore(NearLayer(), NEAR_WEIGHTS) if use_near else None
+        size = (1024, 576)
+
+        def rack_sequence():
+            for j, (bgr, _) in enumerate(source()):
+                raw = cv2.resize(bgr, size, interpolation=cv2.INTER_AREA)
+                field = cv2.resize(new_q[j].astype("f") / 255.0, size, interpolation=cv2.INTER_AREA)
+                support = cv2.resize(masks[j].astype("uint8"), size, interpolation=cv2.INTER_NEAREST_EXACT) > 0
+                scene = predict(plate, raw, support, field, float(reference[j]), RADIUS * 0.8, blocker=blocker)
+                yield pixels(scene, float(trajectory[j]), samples=32, scheme="split")
+
+        encode(rack_sequence())
     elif stage == "gs":
         from route3_ff_controlled import RADIUS
         from route3_ff_motion_video import VERSIONS
@@ -335,7 +383,7 @@ def worker(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version", choices=["A", "R3", "ATB", *LOCAL])
+    parser.add_argument("version", choices=["A", "R3", "ATB", *LOCAL, *RACK])
     parser.add_argument("--tag", default="e2e")
     parser.add_argument("--frames", type=int, choices=[25, 50], default=N)
     parser.add_argument("--compact", action="store_true", help="Export only video and timing measurements")

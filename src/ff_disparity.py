@@ -4,6 +4,11 @@ import numpy as np
 
 from .ovg_connected_depth import DIRECTIONS, edge_slices
 
+# Previously fitted plane response, W4/D2, 2026-11-30 dev15. Share this
+# calibration without importing the Gaussian pipeline in the ATB worker.
+SLOPE = 1.2487796264658388
+RADIUS = 16 * SLOPE * 1280 / 1024
+
 
 def disparity_surfaces(fields, disparity, focus, max_radius, lens_px, mask, subject_radius=0.5):
     """The signed front CoC in pixels is max_radius*(disparity-focus), except on protected pixels.

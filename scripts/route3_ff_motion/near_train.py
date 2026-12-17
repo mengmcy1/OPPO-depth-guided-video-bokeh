@@ -59,7 +59,7 @@ def load(split, device):
     return x
 
 
-def synth(x, rng, stepsize=BATCH):
+def synth(x, rng, stepsize=BATCH, *, weak=False):
     device = x.device
     n = stepsize
 
@@ -84,6 +84,9 @@ def synth(x, rng, stepsize=BATCH):
     axis = x0 * nx + y * ny - offset + curve
     # Straight edges, curved strips, tapered supports and finite bars.
     width = 2 + draw() * 19 + tangent * (draw() - 0.5) * 0.15
+    if weak:
+        # Retain broad surfaces while oversampling sub-resolution strips.
+        width = torch.where(draw() < 0.5, 0.8 * torch.exp(draw() * math.log(18 / 0.8)), width)
     gap = width - abs(axis)
     gap = torch.where(draw() < 0.22, -axis, gap)
     gap = torch.where(draw() < 0.25, torch.minimum(gap, 28 + draw() * 40 - tangent.abs()), gap)
@@ -98,6 +101,18 @@ def synth(x, rng, stepsize=BATCH):
     tracked = mask * (~cut)
     radius = 2.0 + draw() * 13
     guidance = torch.sigmoid((gap + (draw() - 0.5) * 6) / (0.35 + draw() * 2.75)) * active
+    if weak:
+        # Independently drop depth contrast in a complete example or parts of
+        # a surface. Preserve the RGB exposure and all randomized targets.
+        mode = draw()
+        attenuate = torch.where(mode < 0.20, 0.0, torch.where(mode < 0.60, 0.05 + 0.65 * draw(), 1.0))
+        local = F.interpolate(
+            torch.rand((n, 1, 4, 4), device=device, generator=rng),
+            gap.shape[-2:],
+            mode="bilinear",
+            align_corners=False,
+        )
+        guidance *= torch.where(mode < 0.6, attenuate, torch.where(mode < 0.8, local, 1.0))
     apparent = radius * torch.exp((draw() - 0.5) * 0.84)
     signed = torch.lerp(free, apparent, guidance)
     signed = ((signed + (draw() - 0.5) * 0.9) * 8).round() / 8
@@ -138,15 +153,19 @@ def loss(pred, group, points):
     return objective, torch.stack((coverage, appearance, scale, rendered)).detach()
 
 
-def train(steps, trial=False):
+def train(steps, trial=False, *, variant="original"):
     start = time.monotonic()
-    target = DEST / "net.pt"
-    if not trial and (target.exists() or (DEST / "fit.json").exists()):
+    if variant not in ("original", "weak", "free"):
+        raise ValueError(variant)
+    folder = DEST if variant == "original" else HOME.parent / "route3-ff-rack-2026-12-17" / variant
+    folder.mkdir(exist_ok=True, parents=True)
+    target = folder / "net.pt"
+    if not trial and (target.exists() or (folder / "fit.json").exists()):
         raise FileExistsError(target)
     torch.manual_seed(SEED)
     generator = torch.Generator("cuda").manual_seed(SEED + 1)
     data = load("train", "cuda")
-    net = NearLayer().to("cuda", memory_format=torch.channels_last)
+    net = NearLayer(infer_missing=variant == "free").to("cuda", memory_format=torch.channels_last)
     ema = copy.deepcopy(net).eval().requires_grad_(False)
     opt = torch.optim.AdamW(net.parameters(), lr=4.0e-4, weight_decay=1.0e-4, fused=True)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=2.0e-5)
@@ -154,7 +173,7 @@ def train(steps, trial=False):
     print("Loaded", list(data.shape), "seconds", round(time.monotonic() - start, 2), flush=True)
     history = []
     for i in range(1, steps + 1):
-        group = synth(data, generator)
+        group = synth(data, generator, weak=variant != "original")
         with torch.autocast("cuda", dtype=torch.bfloat16):
             pred = net(*group[:3])
         if i == 1:
@@ -176,9 +195,10 @@ def train(steps, trial=False):
         with target.open("xb") as f:
             torch.save(ema.state_dict(), f)
         put(
-            DEST / "fit.json",
+            folder / "fit.json",
             dict(
                 seed=SEED,
+                variant=variant,
                 steps=steps,
                 clips=len(data),
                 batch=BATCH,
@@ -203,7 +223,7 @@ def train(steps, trial=False):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--trial", action="store_true")
+    p.add_argument("--variant", choices=("original", "weak", "free"), default="original")
     args = p.parse_args()
     torch.set_num_threads(2)
-    DEST.mkdir(exist_ok=True, parents=True)
-    train(3 if args.trial else STEPS, trial=args.trial)
+    train(3 if args.trial else STEPS, trial=args.trial, variant=args.variant)

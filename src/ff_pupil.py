@@ -65,8 +65,9 @@ def prefilter(rgb, radius, samples, scale=1.0, *, transfer=None):
             if j == 0:
                 continue
             tap = extended.narrow(dim, j + span, w if dim == 1 else h)
-            weight = torch.exp(-j * j * inv - 0.5 * ((tap[..., 3] - radius) / 0.7).square())
-            total = total + tap[..., :3] * weight[..., None]
+            # Filter premultiplied RGBA with the same spatial weights as RGB.
+            weight = torch.exp(-j * j * inv - 0.5 * ((tap[..., -1] - radius) / 0.7).square())
+            total = total + tap[..., :-1] * weight[..., None]
             mass = mass + weight
         x = total / mass[..., None]
     return torch.where((sigma < 0.25)[..., None], rgb, x)

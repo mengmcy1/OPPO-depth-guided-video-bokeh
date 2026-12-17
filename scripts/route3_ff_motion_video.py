@@ -39,6 +39,21 @@ The equivalent full 2026-12-17 invocation is
 outputs have zero weight. Kept windows always contain all 32 inputs.
 --background-radius specifies a typical far-side radius in output pixels at
 f/1.4. The clip-wide multiplier is capped at 2x. The f-number still applies.
+
+Optional focus pull (uses a separate two-surface lens, not the single-focus rim model):
+  python scripts/route3_ff_motion_video.py NEW_DIR --reuse CACHE --rack-focus 8 32 --rack-radius 8
+--rack-focus takes the 1-based subject and background frame numbers.
+Reverse their order for a pull toward the subject. Use --rack-target
+to choose the farther normalized disparity (default: median behind the track).
+--rack-radius specifies the distance between the focal planes in output
+pixels at f/1.4. Without it the estimated disparity sets the strength.
+--rack-flat with a radius treats everything outside the subject as one
+background plane. Use only on suitable portrait clips. With --no-cache
+this also skips video depth inference. The rack path uses the preset's
+sampling pattern and count, with source prefiltering on both surfaces.
+Use --rack-occluder auto for a clip-wide check for intervening objects.
+Use learned to force a third layer or depth to test thresholding alone.
+These options require a depth profile. The default remains two surfaces.
 """
 
 import argparse
@@ -190,6 +205,10 @@ def geometry(args):
     clip = load(root)
     n = clip["count"]
     w, h = output_shape(clip["roi"], args.long_side)
+    if args.rack_focus:
+        from route3_ff_motion.rack_video import validate_clip
+
+        validate_clip(args, n, w, h)
     frames_out = root / "input"
     local = args.geometry == "local"
     if not local:
@@ -256,6 +275,8 @@ def geometry(args):
     np.savez_compressed(root / "track.npz", **tracks)
     del masks, mask, tracks, primary
     torch.cuda.empty_cache()
+    if args.no_cache and args.rack_flat:
+        return
     vda_cmd = [str(args.vda_python), str(Path(__file__).resolve()), str(root), "--vda-worker"]
     if args.defer_vda:
         vda_cmd.append("--defer-vda")
@@ -315,6 +336,10 @@ def render(args):
 
     root = args.reuse or getattr(args, "input_root", args.output)
     clip = load(root)
+    if args.rack_focus:
+        from route3_ff_motion.rack_video import render as render_rack
+
+        return render_rack(args, root, clip, video_images)
     n = clip["count"]
     with np.load(root / "track.npz") as z:
         masks = z["masks"]
@@ -501,6 +526,26 @@ def main():
     )
     p.add_argument("--f-number", type=float, default=1.4, help="Reference f-number. inf closes the aperture")
     p.add_argument(
+        "--rack-focus",
+        nargs=2,
+        type=int,
+        metavar=("SUBJECT", "BACKGROUND"),
+        help="Pull focus between two 1-based frame numbers. Reverse order for the opposite direction.",
+    )
+    p.add_argument("--rack-target", type=float, help="A farther normalized disparity in the input depth clip")
+    p.add_argument("--rack-radius", type=float, help="Desired endpoint separation in px at f/1.4")
+    p.add_argument(
+        "--rack-flat",
+        action="store_true",
+        help="Use one tracked plane and one background plane with --rack-radius",
+    )
+    p.add_argument(
+        "--rack-occluder",
+        choices=("depth", "learned", "auto"),
+        help="Separate a nearer surface before the lens integral",
+    )
+    p.add_argument("--rack-weights", type=Path, help="Optional checkpoint for --rack-occluder learned")
+    p.add_argument(
         "--background-radius", type=float, help="Median requested far-side radius in px at f/1.4 (optional)"
     )
     p.add_argument("--png", action="store_true", help="Also save uncompressed outputs as lossless PNGs")
@@ -543,6 +588,20 @@ def main():
     p.add_argument("--vda-worker", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(bridge=False, window=11, resolution=392)
     args = p.parse_args()
+    if (
+        args.rack_focus is not None
+        or args.rack_target is not None
+        or args.rack_radius is not None
+        or args.rack_flat
+        or args.rack_occluder
+        or args.rack_weights
+    ):
+        from route3_ff_motion.rack_video import check_focus_request
+
+        try:
+            check_focus_request(args)
+        except ValueError as exc:
+            p.error(str(exc))
     set_render_defaults(args)
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         p.error("Set CUDA_VISIBLE_DEVICES to your allocated GPU")

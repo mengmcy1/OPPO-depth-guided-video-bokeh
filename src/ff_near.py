@@ -33,8 +33,13 @@ class Near(NamedTuple):
 
 
 class NearLayer(nn.Module):
-    def __init__(self):
+    def __init__(self, *, infer_missing=False):
         super().__init__()
+        self.infer_missing = infer_missing
+        if infer_missing:
+            # Reject accidentally loading these weights into a decoder with the
+            # original hard support constraint, despite matching tensor shapes.
+            self.register_buffer("missing_depth_decoder", torch.tensor(True))
         self.enc0 = block(22, 24)
         self.enc1 = block(24, 36, 2)
         self.enc2 = block(36, 52, 2)
@@ -86,8 +91,16 @@ class NearLayer(nn.Module):
         y = self.out(self.up0(cat(e0, u0))).float()
         logits = y[:, :1] + (signed - 1).clamp(-3, 3) - track
         support = smooth((high - 0.35) / 1.15)
-        a = logits.sigmoid() * support
-        rs = high * torch.exp(0.55 * torch.tanh(y[:, 1:2]))
+        if self.infer_missing:
+            # A missed disparity is not evidence of a missing surface.
+            # The same decoder can estimate positive radii from RGB and track gaps.
+            probability = logits.sigmoid()
+            support = smooth(probability / 0.02)
+            a = probability * support
+            rs = F.softplus(high + y[:, 1:2])
+        else:
+            a = logits.sigmoid() * support
+            rs = high * torch.exp(0.55 * torch.tanh(y[:, 1:2]))
         # Estimate the radius on the layer interior and propagate it to both sides.
         mass = a.square()
         stats = box(torch.cat([mass, mass * rs], 1), 25)

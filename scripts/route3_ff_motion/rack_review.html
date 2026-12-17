@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>拉焦效果对照 · OPPO 视频虚化</title>
+<style>
+:root{color-scheme:dark;--ink:#f1f5f5;--paper:#0b1014;--edge:#2e3c46;--mint:#97efd6;--weak:#b6c2c8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink)}
+main{max-width:1440px;margin:auto;padding:18px clamp(10px,2.2vw,36px) 32px}
+header,nav,.row,.holder,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer{justify-content:space-between;gap:14px}
+h1{font-size:clamp(18px,2.1vw,24px);font-weight:600;letter-spacing:.03em;margin:0}
+p{margin:0}
+small,.note,footer,output{color:var(--weak);font-size:14px}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}
+button,select{border:1px solid var(--edge);border-radius:7px;color:var(--ink);background:#18232b;padding:7px 12px;font:inherit;cursor:pointer;min-height:38px}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+button[aria-pressed=true]{background:#173b38;border-color:#6fd9c4;color:var(--mint)}
+button:hover,select:hover{border-color:#8baaa9} button:disabled{opacity:.42;cursor:default}
+.controls{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:13px 0 10px}
+#screen{position:relative;min-height:60px;display:flex;justify-content:center;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);padding:0;background:#090f13}
+canvas{display:block;max-width:100%;width:auto;height:auto;object-fit:contain;max-height:min(67vh,960px);cursor:zoom-in}
+canvas.large{max-height:78vh;cursor:zoom-out}
+#loader{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);background:#101a20ed;color:var(--mint);padding:10px 16px;border-radius:8px;pointer-events:none}
+#play{background:var(--mint);color:#102022;border-color:transparent;min-width:70px;font-weight:600}
+#jump{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:62px;text-align:center}
+#seek{flex:1;min-width:95px;accent-color:var(--mint);cursor:pointer;height:26px;margin:0 8px}
+.row{margin-top:12px}
+#stills{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#stills button{padding:4px 10px;min-height:33px}
+#message{color:#ffa987}
+#desc{color:var(--ink);font-size:15px;flex:1 1 340px}
+#status{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mint);min-width:126px}
+footer{margin-top:13px;border-top:1px solid var(--edge);padding-top:12px}
+[hidden]{display:none!important}
+@media(max-width:640px){
+main{padding-top:12px}button,select{min-height:41px;font-size:14px;padding:7px 10px}
+header{gap:4px}.controls{gap:9px;margin-top:10px}.controls nav{gap:5px}
+#play{min-width:58px}#seek{order:10;flex-basis:100%;margin:2px}
+#speed{margin-left:auto}#status{font-size:13px}.row{gap:6px}small,.note,footer,output{font-size:13px}
+}
+</style></head>
+<body>
+<main>
+<header><h1>拉焦效果对照</h1><small>从主体移到背景 · 12 帧/秒慢放 · 点击画面可放大</small></header>
+<div class="controls"><nav id="clips" aria-label="选择片段"></nav><nav id="views" aria-label="选择方法"></nav></div>
+<div id="screen">
+<canvas id="frame" aria-label="同步显示原片、ATB 和两种高斯虚化" width="1536" height="960"></canvas>
+<div id="loader">正在载入首帧…</div>
+</div>
+<div class="row">
+<button id="play">播放</button><button id="prev" aria-label="上一帧">‹</button>
+<output id="jump"></output><button id="next" aria-label="下一帧">›</button>
+<input id="seek" type="range" min="1" max="50" value="1" aria-label="定位到某帧">
+<select id="speed" aria-label="播放速度"><option value="6">6 帧/秒</option><option value="12" selected>12 帧/秒</option><option value="24">24 帧/秒</option></select>
+<span id="status"></span>
+</div>
+<div class="row"><p id="desc"></p><div id="stills"><span class="note">无损局部</span></div></div>
+<p id="message" role="alert" hidden></p>
+<footer><div><p id="hint">左上原片 · 右上 ATB · 左下保留深度起伏 · 右下双平面</p>
+<p>ATB 与左下共用同一份预测视差和对焦轨迹。双平面把主体外都放在同一距离。实拍没有光学真值。</p></div>
+<div><a id="clipFile" download>下载本段</a>　<a download href="OPPO-focus-pull.mp4">下载四段慢放</a></div></footer>
+</main>
+<script>
+const list=__DATA__, $=id=>document.getElementById(id), cv=$('frame'), ctx=cv.getContext('2d',{alpha:false});
+const names=['四格','原片','ATB','高斯 · 有起伏','高斯 · 双平面'];
+const cache=new Map(); let view=0, shown=null, request=0, playing=false,timer=0,stillKey='';
+const startHash=location.hash.slice(1), found=list.findIndex(v=>startHash.startsWith(v.id));
+let k=found<0?0:found,j=Math.min(list[k].n,Math.max(1,Math.floor(Number(startHash.slice(list[k].id.length)))||1)),detail=false;
+function button(parent,title,handler){
+  const b=document.createElement('button');b.textContent=title;b.onclick=handler;$(parent).append(b);return b
+}
+const clips=list.map((v,id)=>button('clips',v.name,()=>seek(id,1)));
+const methods=names.map((v,id)=>button('views',v,()=>{view=id;draw()}));
+const selected=(group,id)=>group.forEach((b,i)=>b.setAttribute('aria-pressed',i===id));
+function url(c,n,close){return c.id+'-'+String(n).padStart(2,'0')+(close?'.png':'.webp')}
+function load(path){
+ if(cache.has(path))return cache.get(path);
+ const im=new Image();im.decoding='async';im.src=path;
+ const op=im.decode().then(()=>im).catch(err=>{cache.delete(path);throw err});
+ cache.set(path,op);if(cache.size>25)cache.delete(cache.keys().next().value);
+ return op
+}
+function draw(){
+ selected(methods,view);if(!shown)return;
+ const {im,close}=shown, w=im.width/2,h=im.height/2;
+ const caption=close?0:44;
+ const x=view?((view-1)%2)*w:0,y=view?Math.floor((view-1)/2)*h+caption:0;
+ cv.width=view?w:im.width;cv.height=view?h-caption-(close?0:4):im.height;
+ cv.classList.toggle('large',view!==0);
+ ctx.drawImage(im,x,y,cv.width,cv.height,0,0,cv.width,cv.height);
+}
+function toggle(flag){playing=flag;clearTimeout(timer);$('play').textContent=playing?'暂停':'播放'}
+function move(dt){seek(k,Math.min(list[k].n,Math.max(1,j+dt)))}
+function seek(id,n,close=false){toggle(false);show(id,n,close)}
+function update(c,close){
+ selected(clips,k);
+ $('seek').max=c.n;$('seek').value=j;$('jump').value=j+' / '+c.n;
+ $('desc').textContent=c.note;$('clipFile').href=c.id+'.mp4';
+ $('prev').disabled=j===1;$('next').disabled=j===c.n;
+ $('status').textContent=(close?'原生局部 · ':'')+(j<=c.first?'主体对焦':j>=c.last?'背景对焦':'拉焦 '+Math.round(c.t[j-1]*100)+'%');
+ if(!playing||j===1)history.replaceState(null,'','#'+c.id+j);
+ const key=c.id+(close?j:'');
+ if(stillKey===key)return;
+ stillKey=key;
+ const s=$('stills');while(s.children.length>1)s.lastChild.remove();
+ for(const f of c.stills){
+   const b=button('stills','第 '+f+' 帧',()=>seek(k,f,!detail||j!==f));
+   b.setAttribute('aria-pressed',close&&j===f);
+ }
+ if(close)button('stills','回到整图',()=>seek(k,j));
+}
+async function show(id,n,close=false){
+ const c=list[id],token=++request,begin=performance.now();
+ const busy=setTimeout(()=>{if(token===request){$('loader').textContent='载入 '+c.name+' 第 '+n+' 帧…';$('loader').hidden=false}},150);
+ try{
+   const im=await load(url(c,n,close));if(token!==request)return;
+   $('message').hidden=true;k=id;j=n;detail=close;shown={im,close};
+   draw();update(c,close);
+   for(let z=1;z<=5&&n+z<=c.n;z++)load(url(c,n+z,false)).catch(()=>{});
+   if(!playing&&n>1)load(url(c,n-1,false)).catch(()=>{});
+   if(playing){
+     const delay=Math.max(0,1000/Number($('speed').value)-(performance.now()-begin));
+     timer=setTimeout(()=>show(k,j%c.n+1,false),delay);
+   }
+ }catch(e){
+   if(token!==request)return;toggle(false);$('message').hidden=false;
+   $('message').textContent='这一帧未能载入。请重新点选片段或下载慢放视频。';if(shown)update(list[k],detail)
+ }finally{clearTimeout(busy);if(token===request)$('loader').hidden=true}
+}
+cv.onclick=e=>{
+ if(!shown)return;const r=cv.getBoundingClientRect();
+ view=view?0:1+Number((e.clientX-r.left)>r.width/2)+2*Number((e.clientY-r.top)>r.height/2);draw()
+};
+$('play').onclick=()=>{toggle(!playing);if(playing)show(k,j===list[k].n?1:j,false)};
+$('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1);
+$('seek').oninput=e=>seek(k,Number(e.target.value));
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();$('play').click()}
+ if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1);
+ if(/^[0-4]$/.test(e.key)){view=Number(e.key);draw()}
+ if(e.key==='Escape'){view=0;draw()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)toggle(false)});
+show(k,j);
+</script></body></html>
