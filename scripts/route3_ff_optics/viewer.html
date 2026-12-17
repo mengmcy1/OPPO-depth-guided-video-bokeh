@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化 · 实验复核</title>
+<link rel="icon" href="data:,">
+<style>
+:root{font-family:Inter,"PingFang SC","Microsoft Yahei",system-ui,sans-serif;color:#142b37;background:#f6f8f8;font-variant-numeric:tabular-nums;--accent:#007564}
+*{box-sizing:border-box}body{margin:0}main{max-width:1512px;margin:auto;padding:0 clamp(14px,3vw,44px) 24px}
+header,.bar,.scrub,nav,.read{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{padding:16px 0 12px;border-bottom:1px solid #d6dfe2;justify-content:space-between}
+h1{font-size:21px;letter-spacing:.02em;margin:0;display:flex;align-items:center;gap:10px}h1:before{content:"";height:1.12em;width:6px;border-radius:2px;background:#00a483}
+button{cursor:pointer;background:white;font:inherit;font-size:14px;color:#293e48;border:1px solid #cbd6db;padding:6px 13px;border-radius:6px;font-weight:530}
+button:hover{background:#e5f6f2;border-color:#78aa9f}button:focus-visible{outline:3px solid #60cab7}
+button.active{background:var(--accent);border-color:var(--accent);color:white}
+nav button{background:none;border-color:transparent}
+.bar{margin:17px 0 12px;justify-content:space-between}
+h2{font-size:clamp(16px,1.5vw,21px);line-height:1.55;font-weight:620;margin:8px 0}
+.read{gap:18px;font-size:14px;color:#486474;margin:4px 0 12px}.read b{color:#193a45;font-weight:640;padding-left:6px}
+.scrub{margin:8px 0 14px}input{accent-color:var(--accent);flex:1;min-width:90px}
+#grid{display:grid;gap:11px 14px}
+figure{margin:0;min-width:0}
+figcaption{display:flex;justify-content:space-between;margin:3px 0 6px;align-items:center;font-weight:630;font-size:15px;gap:4px}
+figcaption b{color:#007863}
+.cell{position:relative}.pin{position:absolute;border:2px solid #40ffe1;outline:1px solid #13222e;box-sizing:content-box;pointer-events:none}
+img{display:block;max-width:100%;width:100%;object-fit:contain}
+article{margin:auto}article.sq{max-width:1070px}article.lens{max-width:1080px}article.sq img{image-rendering:pixelated}
+#count{font-size:14px;min-width:84px;text-align:center}
+#desc{font-size:15px;line-height:1.68;margin:18px 0 8px;color:#2d454e}
+#legend{font-size:13px;line-height:1.6;color:#55717c}
+#legend i{display:inline-block;width:72px;height:9px;background:linear-gradient(to right,#000004,#410967,#932568,#dd513a,#fca60a,#fcffa4);margin:0 5px}
+[hidden]{display:none!important}
+@media(max-width:760px){main{padding:0 12px 16px}header{align-items:flex-start}header,nav,.bar,.scrub,.read{gap:5px}h1{font-size:18px}button{font-size:13px;padding:6px 8px}#grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}figcaption{font-size:13px}.read{column-gap:11px;font-size:13px}.bar{margin:11px 0}.scrub{gap:7px}#count{min-width:48px}#desc{font-size:14px}.read b{padding-left:4px}}
+</style>
+<main>
+<header><h1>视频虚化 · 实验复核</h1><nav id="nav" aria-label="实验"></nav></header>
+<article id="area">
+<div class="bar"><nav id="sets" aria-label="场景"></nav><nav id="options" aria-label="对照"></nav></div>
+<h2 id="topic"></h2>
+<div id="stats" class="read"></div>
+<div id="transport" class="scrub"><button id="play">播放</button><button id="back" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<input type="range" min="1" value="1" id="seek" aria-label="选择帧"><span id="count"></span><button id="peak">定位峰值</button></div>
+<section id="grid"></section>
+<div id="desc"></div><div id="legend"></div>
+</article>
+</main>
+<script>
+const state=/*REVIEW_DATA*/;
+const get=id=>document.getElementById(id);
+let group=0,scene=0,at=0,diag=0,timer=null,version=0;
+const item=()=>state[group].items[scene];
+function tabs(id,names,active,fn){
+ const container=get(id);
+ container.replaceChildren(...names.map((text,j)=>{
+ const el=document.createElement('button'); el.textContent=text;
+ el.setAttribute('aria-pressed',j===active); if(j===active)el.className='active';
+ el.onclick=()=>{stop();fn(j)};return el;
+ }));
+}
+function stop(){if(timer)clearTimeout(timer);timer=null;get('play').textContent='播放'}
+function select(g,s=0){
+ stop();group=g;scene=s;diag=0;const t=item();at=t.start;
+ tabs('nav',state.map(q=>q.name),g,j=>select(j));
+ tabs('sets',state[g].items.map(q=>q.title),s,j=>select(g,j));
+ get('topic').textContent=t.head;
+ get('stats').hidden=!t.stats;
+ if(t.stats)get('stats').innerHTML='整段平均光流差　↓ '+t.stats.map(([name,n])=>'<span>'+name+'<b>'+n.toFixed(3)+'</b></span>').join('');
+ get('peak').hidden=g!==0;get('transport').hidden=!t.fps;
+ get('seek').max=t.clips.length;
+ get('area').className=['','lens','sq',''][g];
+ get('grid').style.gridTemplateColumns='repeat('+t.cols+',minmax(0,1fr))';
+ options();draw()
+}
+function options(){
+ const t=item();
+ if(group===0)tabs('options',['光流热图','原因拆分'],diag,j=>{diag=j;options();draw()});
+ else tabs('options',t.names||[],at,j=>{at=j;options();draw()});
+}
+async function draw(){
+ const t=item(),clip=t.clips[at],n=t.clips.length,token=++version;
+ const ids=group===0?(diag?[0,1,2,6,7,8]:[0,1,2,3,4,5]):clip.map((v,i)=>i);
+ const ix=Math.min(9,at);
+ const elements=ids.map(k=>{
+ const block=document.createElement('figure'),title=document.createElement('figcaption'),pic=new Image();
+ title.textContent=t.labels[k];pic.alt=title.textContent;pic.src=clip[k];
+ if(group===0&&k>=4){
+ const info=document.createElement('b');info.textContent=t.extra[k-4][ix].toFixed(3);title.append(info);
+ }
+ const cell=document.createElement('div');cell.className='cell';cell.append(pic);
+ if(t.patch&&at===t.start&&[2,5].includes(k)){
+   const m=t.patch,b=document.createElement('span');b.className='pin';
+   b.style.cssText='left:'+m.x/10.24+'%;top:'+m.y/5.76+'%;width:'+m.size/10.24+'%;height:'+m.size/5.76+'%;';
+   cell.append(b)
+ }
+ block.append(title,cell);return block
+ });
+ try {await Promise.all(elements.map(e=>e.querySelector('img').decode()))}
+ catch(err){stop();get('legend').textContent='读取此帧失败。可下载离线版查看。';return}
+ if(token!==version)return;
+ get('grid').replaceChildren(...elements);
+ if(t.fps&&!clip[0].startsWith('data:')){
+   for(const k of ids){const img=new Image();img.fetchPriority='low';img.src=t.clips[(at+1)%n][k]}
+ }
+ get('seek').value=at+1;get('count').textContent=(at+1)+' / '+n;
+ get('desc').textContent=t.note;
+ if(group===0){
+ get('legend').innerHTML='光流差取第 '+(ix+1)+' → '+(ix+2)+' 帧，越低越好。'+(diag?'下排仅为诊断，真值掩码和合成层距均不可作为正式输入。':'热图从暗到亮表示光流差从 0<i></i>12 px 及以上。')+'  图像为预览，指标使用压缩前的 1024 × 576 像素。';
+ }else get('legend').textContent=t.fps?'预览慢放。左右方向键逐帧检查，空格播放或暂停。':'画面与算法版本均用于开发验证，未使用独立测试集。';
+}
+function step(d){const n=item().clips.length;at=(at+d+n)%n;if(!item().fps)options();draw()}
+get('play').onclick=()=>{
+ if(!item().fps)return;if(timer){stop();return}
+ get('play').textContent='暂停';
+ const tick=async()=>{
+   const start=performance.now(),token=version+1;
+   at=(at+1)%item().clips.length;await draw();
+   if(timer&&version===token)timer=setTimeout(tick,Math.max(5,1000/item().fps-performance.now()+start))
+ };
+ timer=setTimeout(tick,1000/item().fps)
+};
+get('back').onclick=()=>{stop();step(-1)};get('next').onclick=()=>{stop();step(1)};
+get('peak').onclick=()=>{stop();at=item().start;draw()};
+get('seek').oninput=e=>{stop();at=Number(e.target.value)-1;draw()};
+document.addEventListener('keydown',e=>{
+ if(e.target===get('seek'))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stop();step(e.key==='ArrowLeft'?-1:1)}
+ if(e.code==='Space'&&item().fps){e.preventDefault();get('play').click()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+select(0)
+</script>
+</html>

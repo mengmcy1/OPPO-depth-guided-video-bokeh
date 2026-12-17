@@ -1,0 +1,678 @@
+{
+ "date": "2026-12-18",
+ "name": "固定跟焦细结构外的背景残留",
+ "source": "5969604 实拍视频对比页，DAVIS goat 第 12 帧。原片、ATB、single 的 720p MP4 解码裁块 (600,150,360,240) 与 PPT 三栏逐像素一致。",
+ "code": "scripts/route3_ff_optics/protrusion.py",
+ "input": "固定跟焦，真实视频 K32 720p，33＋60＋50＋33 帧。另按原始固定跟焦 27 段 297 帧 576p 开发集复算 PSNR 与帧间差分。",
+ "pixel_before_codec": {
+  "x": 820,
+  "y": 190,
+  "raw": [
+   218,
+   185,
+   162
+  ],
+  "low": [
+   163,
+   134,
+   112
+  ],
+  "single": [
+   216,
+   184,
+   161
+  ],
+  "ATB": [
+   169,
+   140,
+   116
+  ],
+  "narrow": [
+   165,
+   136,
+   114
+  ],
+  "coc": -11.03507423,
+  "alpha": 0.75848037,
+  "distance": -6.59069967,
+  "coverage": 0.27746722,
+  "trust": 1.0,
+  "factor": 0.03585954,
+  "gate": 1.0
+ },
+ "modes": "single 为原版。narrow 由细结构门控，all 为未限定细结构的对照。exterior 提取形态学开运算余量，extended 要求距主体内部超过 9 px，travel 再保留一像素与估计运动范围。pixels_mean 依次为每帧改变的像素数、最大通道差大于 10 的像素数、全图的平均最大通道差、逐帧峰差均值。",
+ "mask_check": {
+  "goat_frames": 33,
+  "changed_track_pixels": 0,
+  "changed_annotation_core_by_gt5_in_review": 15
+ },
+ "results": {
+  "exterior": {
+   "real": {
+    "swan": {
+     "n": 50,
+     "archived_crops": 3,
+     "pixels_mean": [
+      6073.96,
+      437.54,
+      0.02565994,
+      58.98
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 1.95518073,
+       "edge_excess": 0.11375147,
+       "core": 0.94689983,
+       "far": 0.11222477
+      },
+      "narrow": {
+       "temporal": 2.04200052,
+       "edge_excess": 0.12049653,
+       "core": 0.94689996,
+       "far": 0.11221786
+      },
+      "all": {
+       "temporal": 1.9410774,
+       "edge_excess": 0.11947263,
+       "core": 0.94689999,
+       "far": 0.1122337
+      }
+     }
+    },
+    "goat": {
+     "n": 33,
+     "archived_crops": 3,
+     "pixels_mean": [
+      7804.54545455,
+      620.60606061,
+      0.03459448,
+      47.24242424
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 6.13596644,
+       "edge_excess": 0.12847361,
+       "core": 0.94118739,
+       "far": 0.21101717
+      },
+      "narrow": {
+       "temporal": 6.25848441,
+       "edge_excess": 0.14974879,
+       "core": 0.94118202,
+       "far": 0.21101717
+      },
+      "all": {
+       "temporal": 6.25193128,
+       "edge_excess": 0.16661443,
+       "core": 0.94118796,
+       "far": 0.21101717
+      }
+     }
+    },
+    "dog": {
+     "n": 60,
+     "archived_crops": 3,
+     "pixels_mean": [
+      4845.48333333,
+      21.41666667,
+      0.01032219,
+      15.48333333
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 2.19389752,
+       "edge_excess": 0.04785991,
+       "core": 0.97192188,
+       "far": 0.35090763
+      },
+      "narrow": {
+       "temporal": 2.17273651,
+       "edge_excess": 0.05256614,
+       "core": 0.97193966,
+       "far": 0.35090756
+      },
+      "all": {
+       "temporal": 1.97778695,
+       "edge_excess": 0.07249726,
+       "core": 0.97217004,
+       "far": 0.3509076
+      }
+     }
+    },
+    "libby": {
+     "n": 33,
+     "archived_crops": 8,
+     "pixels_mean": [
+      2080.84848485,
+      0.0,
+      0.00257743,
+      4.75757576
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 1.08698414,
+       "edge_excess": 0.05318475,
+       "core": 0.98968137,
+       "far": 0.54492806
+      },
+      "narrow": {
+       "temporal": 1.08761703,
+       "edge_excess": 0.05464851,
+       "core": 0.98968118,
+       "far": 0.54492806
+      },
+      "all": {
+       "temporal": 1.07798596,
+       "edge_excess": 0.05785098,
+       "core": 0.98968118,
+       "far": 0.54492806
+      }
+     }
+    }
+   },
+   "methods": {
+    "single": {
+     "full": {
+      "clip_db": 31.98261601,
+      "rm255": 1.28155686,
+      "pooled_db": 30.48431094
+     },
+     "edge": {
+      "clip_db": 31.59586365,
+      "rm255": 4.52835012,
+      "pooled_db": 30.59862952
+     },
+     "boundary4": {
+      "clip_db": 31.11978912,
+      "rm255": 5.08815965,
+      "pooled_db": 30.09202764
+     }
+    },
+    "narrow": {
+     "full": {
+      "clip_db": 31.96237326,
+      "rm255": 1.29223622,
+      "pooled_db": 30.47274519
+     },
+     "edge": {
+      "clip_db": 31.36585283,
+      "rm255": 4.68573897,
+      "pooled_db": 30.34327874
+     },
+     "boundary4": {
+      "clip_db": 30.90368005,
+      "rm255": 5.243283,
+      "pooled_db": 29.85790728
+     }
+    },
+    "all": {
+     "full": {
+      "clip_db": 31.91692928,
+      "rm255": 1.30218188,
+      "pooled_db": 30.45703615
+     },
+     "edge": {
+      "clip_db": 31.09328657,
+      "rm255": 4.78884089,
+      "pooled_db": 30.06487301
+     },
+     "boundary4": {
+      "clip_db": 30.67779781,
+      "rm255": 5.35380933,
+      "pooled_db": 29.61562854
+     }
+    }
+   },
+   "per_clip_delta_db": {
+    "sequence-00": 0.01311822,
+    "sequence-01": -0.0080215,
+    "sequence-02": -0.0225562,
+    "sequence-03": -0.03083855,
+    "sequence-04": -0.02267857,
+    "sequence-05": -0.03135037,
+    "sequence-06": -0.03106982,
+    "sequence-07": -0.01701478,
+    "sequence-08": 0.00019234,
+    "sequence-09": 0.00063801,
+    "sequence-10": 0.00310849,
+    "sequence-11": -0.04874038,
+    "sequence-12": -0.00383167,
+    "sequence-13": -0.02744245,
+    "sequence-14": -0.00418161,
+    "sequence-15": -0.00251399,
+    "tilt-00": -0.00169284,
+    "tilt-01": -0.00215446,
+    "tilt-02": 0.0,
+    "tilt-03": 0.00275333,
+    "tilt-04": 0.00126827,
+    "tilt-05": -0.1458768,
+    "tilt-06": 0.0107962,
+    "tilt-07": -0.01713589,
+    "tilt-08": -0.01175848,
+    "tilt-09": 0.01229974,
+    "tilt-10": -0.16187047
+   }
+  },
+  "extended": {
+   "real": {
+    "swan": {
+     "n": 50,
+     "archived_crops": 3,
+     "pixels_mean": [
+      965.82,
+      221.58,
+      0.00722398,
+      57.82
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 1.95518073,
+       "edge_excess": 0.11375147,
+       "core": 0.94689983,
+       "far": 0.11222477
+      },
+      "narrow": {
+       "temporal": 2.02417827,
+       "edge_excess": 0.11888392,
+       "core": 0.94689983,
+       "far": 0.11222126
+      },
+      "all": {
+       "temporal": 1.9410774,
+       "edge_excess": 0.11947263,
+       "core": 0.94689999,
+       "far": 0.1122337
+      }
+     }
+    },
+    "goat": {
+     "n": 33,
+     "archived_crops": 3,
+     "pixels_mean": [
+      1211.15151515,
+      259.81818182,
+      0.00926478,
+      31.6969697
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 6.13596644,
+       "edge_excess": 0.12847361,
+       "core": 0.94118739,
+       "far": 0.21101717
+      },
+      "narrow": {
+       "temporal": 6.24092111,
+       "edge_excess": 0.13897437,
+       "core": 0.94118739,
+       "far": 0.21101717
+      },
+      "all": {
+       "temporal": 6.25193128,
+       "edge_excess": 0.16661443,
+       "core": 0.94118796,
+       "far": 0.21101717
+      }
+     }
+    },
+    "dog": {
+     "n": 60,
+     "archived_crops": 3,
+     "pixels_mean": [
+      39.91666667,
+      0.76666667,
+      0.0001199,
+      1.05
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 2.19389752,
+       "edge_excess": 0.04785991,
+       "core": 0.97192188,
+       "far": 0.35090763
+      },
+      "narrow": {
+       "temporal": 2.19442194,
+       "edge_excess": 0.0479346,
+       "core": 0.97192188,
+       "far": 0.35090763
+      },
+      "all": {
+       "temporal": 1.97778695,
+       "edge_excess": 0.07249726,
+       "core": 0.97217004,
+       "far": 0.3509076
+      }
+     }
+    },
+    "libby": {
+     "n": 33,
+     "archived_crops": 8,
+     "pixels_mean": [
+      108.93939394,
+      0.0,
+      0.00013376,
+      1.15151515
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 1.08698414,
+       "edge_excess": 0.05318475,
+       "core": 0.98968137,
+       "far": 0.54492806
+      },
+      "narrow": {
+       "temporal": 1.08664352,
+       "edge_excess": 0.05336363,
+       "core": 0.98968137,
+       "far": 0.54492806
+      },
+      "all": {
+       "temporal": 1.07798596,
+       "edge_excess": 0.05785098,
+       "core": 0.98968118,
+       "far": 0.54492806
+      }
+     }
+    }
+   },
+   "methods": {
+    "single": {
+     "full": {
+      "clip_db": 31.98261601,
+      "rm255": 1.28155686,
+      "pooled_db": 30.48431094
+     },
+     "edge": {
+      "clip_db": 31.59586365,
+      "rm255": 4.52835012,
+      "pooled_db": 30.59862952
+     },
+     "boundary4": {
+      "clip_db": 31.11978912,
+      "rm255": 5.08815965,
+      "pooled_db": 30.09202764
+     }
+    },
+    "narrow": {
+     "full": {
+      "clip_db": 31.98287088,
+      "rm255": 1.28153703,
+      "pooled_db": 30.48429258
+     },
+     "edge": {
+      "clip_db": 31.59545642,
+      "rm255": 4.53000282,
+      "pooled_db": 30.59382321
+     },
+     "boundary4": {
+      "clip_db": 31.11807645,
+      "rm255": 5.09029211,
+      "pooled_db": 30.08673808
+     }
+    },
+    "all": {
+     "full": {
+      "clip_db": 31.91692928,
+      "rm255": 1.30218188,
+      "pooled_db": 30.45703615
+     },
+     "edge": {
+      "clip_db": 31.09328657,
+      "rm255": 4.78884089,
+      "pooled_db": 30.06487301
+     },
+     "boundary4": {
+      "clip_db": 30.67779781,
+      "rm255": 5.35380933,
+      "pooled_db": 29.61562854
+     }
+    }
+   },
+   "per_clip_delta_db": {
+    "sequence-00": -0.00124835,
+    "sequence-01": 0.0,
+    "sequence-02": -0.00013373,
+    "sequence-03": 0.0010533,
+    "sequence-04": 0.0,
+    "sequence-05": 0.00440096,
+    "sequence-06": 0.0,
+    "sequence-07": 0.00309325,
+    "sequence-08": 0.00153386,
+    "sequence-09": 0.0,
+    "sequence-10": 0.00368667,
+    "sequence-11": -0.00069337,
+    "sequence-12": 0.0,
+    "sequence-13": -0.00264455,
+    "sequence-14": -8.023e-05,
+    "sequence-15": 0.00031666,
+    "tilt-00": 0.0,
+    "tilt-01": 8.005e-05,
+    "tilt-02": 0.0,
+    "tilt-03": 0.0,
+    "tilt-04": 5.19e-06,
+    "tilt-05": 0.0,
+    "tilt-06": 0.0,
+    "tilt-07": 0.0,
+    "tilt-08": -0.00075298,
+    "tilt-09": 0.0,
+    "tilt-10": -0.0017351
+   }
+  },
+  "travel": {
+   "real": {
+    "swan": {
+     "n": 50,
+     "archived_crops": 3,
+     "pixels_mean": [
+      903.46,
+      183.68,
+      0.00621287,
+      48.96
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 1.95518073,
+       "edge_excess": 0.11375147,
+       "core": 0.94689983,
+       "far": 0.11222477
+      },
+      "narrow": {
+       "temporal": 2.00675076,
+       "edge_excess": 0.11727213,
+       "core": 0.94689983,
+       "far": 0.11222364
+      },
+      "all": {
+       "temporal": 1.99943487,
+       "edge_excess": 0.13050287,
+       "core": 0.94689983,
+       "far": 0.11221958
+      }
+     }
+    },
+    "goat": {
+     "n": 33,
+     "archived_crops": 3,
+     "pixels_mean": [
+      968.48484848,
+      149.51515152,
+      0.00601155,
+      27.48484848
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 6.13596644,
+       "edge_excess": 0.12847361,
+       "core": 0.94118739,
+       "far": 0.21101717
+      },
+      "narrow": {
+       "temporal": 6.18751988,
+       "edge_excess": 0.13212837,
+       "core": 0.94118739,
+       "far": 0.21101717
+      },
+      "all": {
+       "temporal": 6.21626468,
+       "edge_excess": 0.15361089,
+       "core": 0.94118874,
+       "far": 0.21101717
+      }
+     }
+    },
+    "dog": {
+     "n": 60,
+     "archived_crops": 3,
+     "pixels_mean": [
+      26.21666667,
+      0.36666667,
+      6.675e-05,
+      0.9
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 2.19389752,
+       "edge_excess": 0.04785991,
+       "core": 0.97192188,
+       "far": 0.35090763
+      },
+      "narrow": {
+       "temporal": 2.19435476,
+       "edge_excess": 0.04789448,
+       "core": 0.97192188,
+       "far": 0.35090763
+      },
+      "all": {
+       "temporal": 2.18991945,
+       "edge_excess": 0.04972206,
+       "core": 0.97195437,
+       "far": 0.3509076
+      }
+     }
+    },
+    "libby": {
+     "n": 33,
+     "archived_crops": 8,
+     "pixels_mean": [
+      79.39393939,
+      0.0,
+      9.072e-05,
+      0.66666667
+     ],
+     "summaries": {
+      "single": {
+       "temporal": 1.08698414,
+       "edge_excess": 0.05318475,
+       "core": 0.98968137,
+       "far": 0.54492806
+      },
+      "narrow": {
+       "temporal": 1.08697774,
+       "edge_excess": 0.05320262,
+       "core": 0.98968137,
+       "far": 0.54492806
+      },
+      "all": {
+       "temporal": 1.08330807,
+       "edge_excess": 0.05399055,
+       "core": 0.98968137,
+       "far": 0.54492806
+      }
+     }
+    }
+   },
+   "methods": {
+    "single": {
+     "full": {
+      "clip_db": 31.98261601,
+      "rm255": 1.28155686,
+      "pooled_db": 30.48431094
+     },
+     "edge": {
+      "clip_db": 31.59586365,
+      "rm255": 4.52835012,
+      "pooled_db": 30.59862952
+     },
+     "boundary4": {
+      "clip_db": 31.11978912,
+      "rm255": 5.08815965,
+      "pooled_db": 30.09202764
+     }
+    },
+    "narrow": {
+     "full": {
+      "clip_db": 31.9826694,
+      "rm255": 1.2816556,
+      "pooled_db": 30.48419343
+     },
+     "edge": {
+      "clip_db": 31.59620306,
+      "rm255": 4.52951804,
+      "pooled_db": 30.59515142
+     },
+     "boundary4": {
+      "clip_db": 31.11929712,
+      "rm255": 5.08940445,
+      "pooled_db": 30.08886731
+     }
+    },
+    "all": {
+     "full": {
+      "clip_db": 31.94450819,
+      "rm255": 1.29377625,
+      "pooled_db": 30.46734193
+     },
+     "edge": {
+      "clip_db": 31.35745004,
+      "rm255": 4.6666709,
+      "pooled_db": 30.31754296
+     },
+     "boundary4": {
+      "clip_db": 31.00068569,
+      "rm255": 5.18619302,
+      "pooled_db": 29.94767124
+     }
+    }
+   },
+   "per_clip_delta_db": {
+    "sequence-00": -0.00129032,
+    "sequence-01": 0.0,
+    "sequence-02": 0.00011166,
+    "sequence-03": 0.00050816,
+    "sequence-04": 0.0,
+    "sequence-05": -0.00079486,
+    "sequence-06": 0.0,
+    "sequence-07": 0.00094006,
+    "sequence-08": 0.00109229,
+    "sequence-09": 0.0,
+    "sequence-10": 0.00332424,
+    "sequence-11": -0.00049689,
+    "sequence-12": 0.0,
+    "sequence-13": -0.00167054,
+    "sequence-14": -7.594e-05,
+    "sequence-15": 4.848e-05,
+    "tilt-00": 0.0,
+    "tilt-01": 7.262e-05,
+    "tilt-02": 0.0,
+    "tilt-03": 0.0,
+    "tilt-04": 2.31e-06,
+    "tilt-05": 0.0,
+    "tilt-06": 0.0,
+    "tilt-07": 0.0,
+    "tilt-08": -0.00041387,
+    "tilt-09": 0.0,
+    "tilt-10": 8.413e-05
+   }
+  }
+ },
+ "conclusion": "清晰山坡主要由曝光分解的过高前景覆盖率带入。单帧修正有效，叠加运动保护后仍有山羊及天鹅时序代价。仅作可选研究，不改默认输出。",
+ "artifacts": [
+  "outputs/route3-ff-optical-gs-2026-12-17/exterior",
+  "outputs/route3-ff-optical-gs-2026-12-17/extended",
+  "outputs/route3-ff-optical-gs-2026-12-17/travel",
+  "outputs/route3-ff-optical-gs-2026-12-17/OPPO-horn.png",
+  "outputs/route3-ff-optical-gs-2026-12-17/OPPO-horn-travel.mp4",
+  "outputs/route3-ff-optical-gs-2026-12-17/OPPO-horn-travel.png"
+ ]
+}
