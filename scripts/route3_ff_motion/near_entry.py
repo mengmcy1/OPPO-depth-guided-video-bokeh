@@ -22,10 +22,10 @@ DEST = MIXED.parent / "entry"
 CODE = "pair-01-06-L"
 
 
-def launch(tag, *options, frames=(2, 10), mode="tracked"):
-    folder = DEST / tag
+def launch(tag, *options, frames=(2, 10), mode="tracked", destination=DEST):
+    folder = destination / tag
     if not folder.exists():
-        with (DEST / (tag + ".log")).open("x") as stream:
+        with (destination / (tag + ".log")).open("x") as stream:
             subprocess.run(
                 [
                     sys.executable,

@@ -30,8 +30,8 @@ THIN_WEIGHTS = NEAR_WEIGHTS.parents[2] / "route3-ff-balance-2026-12-17/balanced/
 
 def check_focus_request(args):
     """Validate the dedicated path before constructing a model or replacing files."""
-    if getattr(args, "rack_thin_weights", None) and args.rack_occluder != "tracked":
-        raise ValueError("--rack-thin-weights requires --rack-occluder tracked")
+    if getattr(args, "rack_thin_weights", None) and args.rack_occluder not in ("tracked", "moving"):
+        raise ValueError("--rack-thin-weights requires --rack-occluder tracked or moving")
     if args.rack_focus is None:
         if (
             args.rack_flat
@@ -67,13 +67,13 @@ def check_focus_request(args):
         raise ValueError("--rack-radius must be a finite, positive radius in output pixels")
     if args.rack_flat and args.rack_occluder:
         raise ValueError("--rack-occluder needs a depth profile. Omit --rack-flat.")
-    if args.rack_weights and args.rack_occluder not in ("learned", "auto", "tracked"):
-        raise ValueError("--rack-weights requires --rack-occluder auto, learned or tracked")
-    if args.rack_occluder in ("learned", "auto", "tracked"):
+    if args.rack_weights and args.rack_occluder not in ("learned", "auto", "tracked", "moving"):
+        raise ValueError("--rack-weights requires --rack-occluder auto, learned, tracked or moving")
+    if args.rack_occluder in ("learned", "auto", "tracked", "moving"):
         args.rack_weights = args.rack_weights or NEAR_WEIGHTS
         if not args.rack_weights.is_file():
             raise ValueError("Missing near layer checkpoint. Supply --rack-weights.")
-    if args.rack_occluder == "tracked":
+    if args.rack_occluder in ("tracked", "moving"):
         args.rack_thin_weights = getattr(args, "rack_thin_weights", None) or THIN_WEIGHTS
         if not args.rack_thin_weights.is_file():
             raise ValueError("Missing thin-layer checkpoint. Supply --rack-thin-weights.")
@@ -179,7 +179,7 @@ def render(args, root, clip, video_images):
     q, anchors, path, info = plan(args, root, masks, strength)
     net = restore(ShutterPlate(), args.r2)
     active = args.rack_occluder
-    if active in ("auto", "tracked"):
+    if active in ("auto", "tracked", "moving"):
         from src.ff_rack_near import use_blocker
 
         detected, sizes = use_blocker(q, masks, anchors)
@@ -208,10 +208,10 @@ def render(args, root, clip, video_images):
     if args.png:
         (args.output / "frames").mkdir()
     t0 = time.monotonic()
-    if active == "learned" and args.rack_occluder == "tracked":
+    if active == "learned" and args.rack_occluder in ("tracked", "moving"):
         from src.ff_near_track import LayerTracks
 
-        history = LayerTracks()
+        history = LayerTracks(compensate=args.rack_occluder == "moving")
         alternate = restore(NearLayer(infer_missing=True), args.rack_thin_weights)
         with closing(frames()) as items:
             for j, img in enumerate(items):
@@ -230,9 +230,14 @@ def render(args, root, clip, video_images):
                 )
             del rgb, track, signed, pred
         info["layer_tracks"] = history.summary()
+        if history.compensate:
+            info["translated_links"] = len(history.translated)
+            info["translated_links_used"] = sum(
+                int(history.weights[k] > 0) for _, k, _, _ in history.translated
+            )
         info["association_s"] = time.monotonic() - t0
         if info["layer_tracks"]["used"]:
-            active = "tracked"
+            active = args.rack_occluder
     with writer(args.output / "bokeh.mp4", rate) as movie, closing(frames()) as items:
         for i, (mask, bgr) in enumerate(zip(masks, items, strict=True)):
             name = f"{i + 1:05d}.png"
@@ -274,7 +279,7 @@ def render(args, root, clip, video_images):
         "shutter_weights": str(args.r2),
         "occluder_request": args.rack_occluder,
         "occluder": active,
-        "near_weights": str(args.rack_weights) if active in ("learned", "tracked") else None,
+        "near_weights": str(args.rack_weights) if active in ("learned", "tracked", "moving") else None,
         "thin_weights": str(args.rack_thin_weights) if history is not None else None,
         "cached": bool(args.reuse),
         "disparity_used": q is not None,

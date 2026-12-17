@@ -56,7 +56,9 @@ Use learned to force a third layer or depth to test thresholding alone.
 The experimental tracked option also applies a clip-wide support decision.
 It can refine persistent thin occluders selected by the auto gate, using a
 second, independent pass over the same unmodified RGB input. Fast-moving
-or interrupted components can fail to associate; ordinary auto is unchanged.
+or interrupted components can fail to associate. Use moving for the
+additional centroid-based translation check between unmatched components.
+This only affects association. It uses the same weights as tracked.
 These options require a depth profile. The default remains two surfaces.
 """
 
@@ -545,14 +547,16 @@ def main():
     )
     p.add_argument(
         "--rack-occluder",
-        choices=("depth", "learned", "auto", "tracked"),
+        choices=("depth", "learned", "auto", "tracked", "moving"),
         help="Separate a nearer surface before the lens integral",
     )
     p.add_argument(
-        "--rack-weights", type=Path, help="Optional primary near checkpoint for learned, auto and tracked modes"
+        "--rack-weights",
+        type=Path,
+        help="Optional primary near checkpoint for learned, auto, tracked and moving modes",
     )
     p.add_argument(
-        "--rack-thin-weights", type=Path, help="Weak-evidence checkpoint for --rack-occluder tracked"
+        "--rack-thin-weights", type=Path, help="Weak-evidence checkpoint for tracked and moving modes"
     )
     p.add_argument(
         "--background-radius", type=float, help="Median requested far-side radius in px at f/1.4 (optional)"

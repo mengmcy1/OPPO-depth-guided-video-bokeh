@@ -1,9 +1,57 @@
 """Conservative association of slowly moving thin surfaces, with no color propagation."""
 
+from collections import Counter
+
 import cv2
 import numpy as np
 
 from .ff_rack_near import adaptation_maps, blend_estimates
+
+
+def _parts(labels, allowed):
+    """List pixels by label for unmatched components of adequate area."""
+    y, x = np.nonzero(allowed[labels])
+    if not len(y):
+        return {}
+    ids = labels[y, x]
+    order = np.argsort(ids, kind="stable")
+    keys, first = np.unique(ids[order], return_index=True)
+    rows = np.split(order, first[1:])
+    return {key: (y[index], x[index]) for key, index in zip(keys, rows, strict=True)}
+
+
+def translated_links(old, size, oldids, labels, areas, ids):
+    """Apply one rigid offset per pair, accepting only unambiguous reciprocal links."""
+    h, w = labels.shape
+    grid = max(h, w) / 320.0
+    limit = (16 * grid) ** 2
+    minimum = np.pi * (2 * grid) ** 2
+    left = (size >= minimum) & (~np.isin(oldids, ids))
+    right = (areas >= minimum) & (ids < 0)
+    left[0] = right[0] = False
+    if not np.any(left) or not np.any(right):
+        return []
+    before = _parts(old, left)
+    after = _parts(labels, right)
+    centers = {j: (v.mean(), u.mean()) for j, (v, u) in after.items()}
+    pairs = []
+    for i, (y, x) in before.items():
+        cy, cx = y.mean(), x.mean()
+        for j, (v, u) in centers.items():
+            if size[i] >= 2 * areas[j] or areas[j] >= 2 * size[i]:
+                continue
+            dy, dx = round(v - cy), round(u - cx)
+            if dy * dy + dx * dx > limit:
+                continue
+            yy, xx = y + dy, x + dx
+            inside = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
+            count = np.count_nonzero(labels[yy[inside], xx[inside]] == j)
+            # Include source pixels displaced outside the frame in the union.
+            if 3 * count > size[i] + areas[j]:
+                pairs.append((int(i), int(j), dy, dx))
+    n_old = Counter(v[0] for v in pairs)
+    n_new = Counter(v[1] for v in pairs)
+    return [v for v in pairs if n_old[v[0]] == 1 and n_new[v[1]] == 1]
 
 
 class LayerTracks:
@@ -13,7 +61,9 @@ class LayerTracks:
     needed for association. The final per-frame map is regenerated on replay.
     """
 
-    def __init__(self):
+    def __init__(self, *, compensate=False):
+        self.compensate = compensate
+        self.translated = []
         self.last = None
         self.histories = []
         self.labels = []
@@ -34,6 +84,10 @@ class LayerTracks:
             i, j = np.divmod(joint, len(ids))
             valid = 3 * n > size[i] + areas[j]
             ids[j[valid]] = oldids[i[valid]]
+            if self.compensate:
+                for prev, next_id, dy, dx in translated_links(old, size, oldids, labels, areas, ids):
+                    ids[next_id] = oldids[prev]
+                    self.translated.append((len(self.labels), int(ids[next_id]), dy, dx))
         for idx in range(1, len(ids)):
             if ids[idx] < 0:
                 ids[idx] = len(self.histories)
