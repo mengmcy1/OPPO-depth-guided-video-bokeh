@@ -45,6 +45,16 @@ inner and outer pupil on the existing rays. The spatial control uses only
 the conventional images. Both use the same shot-level test for an occluder.
 Neither mode changes the focus or copies colour from adjacent frames.
 
+To aim for a total blur instead of adding the full requested blur again,
+optionally pass --input-aperture-ratio 0.5 if the source has half the
+desired blur radius. 0 keeps normal rendering. 1 returns the source.
+Use auto to estimate one ratio per fixed-focus shot. This approximation
+cannot recover lost detail. Motion and existing soft texture can bias it.
+For optional two-render blending at depth transitions use --aperture-edges.
+Use --aperture-edges single to vary the local control in one pass. Both edge
+options imply auto if a ratio is omitted. Each exposure uses --samples
+points. The default does not compensate. Do not combine with --rack-focus.
+
 Optional focus pull (uses a separate two-surface lens, not the single-focus rim model):
   python scripts/route3_ff_motion_video.py NEW_DIR --reuse CACHE --rack-focus 8 32 --rack-radius 8
 --rack-focus takes the 1-based subject and background frame numbers.
@@ -379,6 +389,26 @@ def render(args):
 
         lens_setting = background_gain(q, focus, masks, strength, args.background_radius)
         strength *= lens_setting["gain"]
+    compensation = {}
+    edge_blend = None
+    if args.input_aperture_ratio is not None:
+        from route3_ff_motion.input_aperture import calibrate
+
+        stop, compensation["input_aperture"] = calibrate(
+            args, root, clip, q, focus, masks, strength, video_images
+        )
+        if args.aperture_edges:
+            from route3_ff_motion.input_aperture import edge_radius, fuse_edges
+
+            state = compensation["input_aperture"]
+            radius = edge_radius(state, q, focus, masks, strength, lens_setting, args.f_number)
+            edge_blend = args.aperture_edges if radius is not None else None
+            state.update(edge_blend=edge_blend, edge_radius_px=radius, passes=2 if edge_blend == "dual" else 1)
+            if edge_blend == "single":
+                from src.ff_input_aperture import adjusted, discontinuity, single
+
+                state["uniform_equivalent_f_number"] = state["applied_f_number"]
+                state["applied_f_number"] = args.f_number
     weights = {"weights": args.r1, "shutter": args.r2, "alpha": args.alpha}
     transfer = args.neighbor_background and np.isfinite(stop)
     if transfer:
@@ -425,22 +455,32 @@ def render(args):
             bgr = next(video) if video is not None else cv2.imread(str(root / f"input/{i + 1:05d}.png"))
             if bgr is None or bgr.shape[:2] != (h, w):
                 raise ValueError("Invalid cached source")
-            y = net(
-                bgr,
-                small,
-                f,
-                masks[i],
-                q[i].astype("f") / 255.0,
-                float(focus[i]),
+            d = q[i].astype("f") / 255.0
+            anchor = float(focus[i])
+            frame_stop = stop
+            if edge_blend == "single":
+                frame_stop = args.f_number
+                scale = 1.4 / frame_stop
+                gate = discontinuity(
+                    (d - anchor) * strength * scale, masks[i], radius, subject_limit=0.5 * scale
+                )
+                d = adjusted(d, anchor, state["used"], gate)
+            frame = bgr, small, f, masks[i], d, anchor
+            lens = dict(
                 roi=clip["roi"],
                 strength=strength,
-                stop=stop,
                 adjacent=pair(masks, i, distances) if arm == "adaptive" else None,
                 observation=next(sequence) if transfer else None,
                 samples=args.samples,
                 scheme=args.pupil,
                 response=response,
-            )[arm]
+            )
+            y = net(*frame, stop=frame_stop, **lens)[arm]
+            if edge_blend == "single":
+                y = single(bgr[:, :, ::-1], y, state["used"], gate)
+            elif edge_blend == "dual":
+                full = net(*frame, stop=args.f_number, **lens)[arm]
+                y = fuse_edges(bgr[:, :, ::-1], full, y, d, anchor, masks[i], strength, args.f_number, state)
             if np.isinf(stop):
                 np.testing.assert_array_equal(y, bgr[:, :, ::-1])
             if args.png and not cv2.imwrite(str(args.output / "frames" / f"{i + 1:05d}.png"), y[:, :, ::-1]):
@@ -457,7 +497,7 @@ def render(args):
         "fps": fps,
         "count": n,
         "shape": [w, h],
-        "f_number": "closed" if np.isinf(stop) else stop,
+        "f_number": "closed" if np.isinf(args.f_number) else args.f_number,
         "version": args.version,
         "preset": args.preset,
         "geometry": args.geometry,
@@ -476,6 +516,7 @@ def render(args):
         "prune": args.prune,
         "neighbor_background": bool(transfer),
         **response_info,
+        **compensation,
     }
 
 
@@ -605,6 +646,19 @@ def main():
         choices=("spatial", "angular"),
         help="Experimental fixed-focus mixture at nearer occluding surfaces",
     )
+    p.add_argument(
+        "--input-aperture-ratio",
+        metavar="auto|FRACTION",
+        help="Optional fixed-focus input radius as a fraction of the requested target",
+    )
+    p.add_argument(
+        "--aperture-edges",
+        choices=("single", "dual"),
+        nargs="?",
+        const="dual",
+        help="Single local pass or two aperture renders (default for this flag) at depth transitions. Implies --input-aperture-ratio auto if omitted.",
+    )
+    p.add_argument("--aperture-weights", type=Path, help="Optional auto input aperture checkpoint")
     p.add_argument("--response-weights", type=Path, help="Matching supervised spatial or angular checkpoint")
     p.add_argument("--png", action="store_true", help="Also save uncompressed outputs as lossless PNGs")
     p.add_argument(
@@ -661,11 +715,17 @@ def main():
             check_focus_request(args)
         except ValueError as exc:
             p.error(str(exc))
-    if args.near_response and not args.preset:
+    if args.aperture_edges and args.input_aperture_ratio is None:
+        args.input_aperture_ratio = "auto"
+    if (args.near_response or args.input_aperture_ratio == "auto") and not args.preset:
         args.preset = "local32"
     set_render_defaults(args)
     try:
         set_response(args)
+        if args.input_aperture_ratio is not None or args.aperture_weights:
+            from route3_ff_motion.input_aperture import check
+
+            check(args)
     except ValueError as exc:
         p.error(str(exc))
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):

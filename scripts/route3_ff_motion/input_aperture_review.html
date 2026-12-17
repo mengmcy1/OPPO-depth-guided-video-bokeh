@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>固定跟焦 · 原片已有虚化</title>
+<style>
+__BASE_STYLE__
+legend {color:#b7c5d0;font-size:14px;margin:0 0 6px;padding:0}
+fieldset{border:0;margin:0;padding:0;min-width:0} fieldset nav{gap:5px}
+.options{display:flex;align-items:end;flex-wrap:wrap;gap:14px 26px;padding:6px 0 8px}
+#choice{margin-left:auto}#method{max-width:85vw}
+#grid.ref{max-width:none;margin-top:18px}
+#grid figure{display:flex;flex-direction:column}
+figcaption{min-height:64px}
+canvas{cursor:zoom-in;image-rendering:auto}
+#scene{font-size:18px}
+.compare{font-size:13px;color:#b8cdd6;padding:6px 5px;font-variant-numeric:tabular-nums}
+.info{margin:20px 0 4px;gap:19px}
+#locator{flex-basis:min(30vw,210px)}
+#zoom{background:#0e171d;border:1px solid #436375;color:inherit;border-radius:10px;max-width:94vw}
+#zoom::backdrop{background:#01060acb}
+#full{max-width:83vw;max-height:72vh;width:auto;image-rendering:pixelated;cursor:zoom-out;margin:12px auto 0}
+#titlebar{display:flex;gap:24px;align-items:center;justify-content:space-between}
+#message{color:#ffd395}
+@media(max-width:850px){#choice{margin:0}.options{gap:14px}.compare{font-size:12px}#grid.ref figure:nth-child(3){order:2}#grid.ref figure:nth-child(4),#grid.ref figure:last-child{order:1} #scene{font-size:16px} #locator{flex-basis:32vw}}
+</style></head><body>
+<main>
+<header><h1>原片已经有虚化，还需要加多少？</h1><span id="kind">固定跟焦 · 目标半径 8 px</span></header>
+<p style="color:#ffd395;margin-bottom:14px">本页严格匹配 8 px，ATB 在小数档上容易退步。外部对照请看<a style="color:#8de9d1" href="http://127.0.0.1:8765/motion-source/matched.html">共同整数档</a>。</p>
+<section class="options">
+<fieldset><legend>开发片段</legend><nav id="cases"></nav></fieldset>
+<fieldset><legend>输入半径占目标的比例</legend><nav id="ratios"></nav></fieldset>
+<fieldset><legend>画面位置</legend><nav id="areas"></nav></fieldset>
+<fieldset id="choice"><legend>右侧对照</legend><select id="method" aria-label="右侧对照"></select></fieldset>
+</section>
+<div class="info">
+<div id="locator"><img id="overview" alt="原片与选区"><i></i></div>
+<div><h2 id="scene" aria-live="polite"></h2><p id="note"></p></div>
+</div>
+<p id="message" role="alert"></p>
+<div id="grid" class="ref"></div>
+<footer><span id="why"></span>
+<p>画面为第 6 帧的无损裁块。数字为同一段 11 帧的合并 PSNR，单位 dB，越高越接近参考。第二个数字始终统计前杆两侧，即使当前选了远景。点击裁块放大，方向键切换输入比例。</p>
+<p>光圈半径按 720p 指定。评分与成片均为 576p。参考由运动和光圈积分生成，估计器只使用输入画面、跟踪和预测视差。</p>
+</footer>
+</main>
+<dialog id="zoom"><div id="titlebar"><span id="zoomTitle"></span><button id="closeZoom">关闭</button></div><canvas id="full"></canvas></dialog>
+<script>
+const ids=id=>document.getElementById(id);
+const pack=__DATA__;
+const methods={
+  raw:["原片","输入画面"],ref:["参考","光学积分"],ATB:["ATB","小数强度 · 诊断"],S32:["原高斯","全量添加"],
+  aug:["估计后渲染","按剩余方差调整","估计整段已有的光圈比例，再缩小渲染光圈。所有帧共用一个比例。"],
+  mix:["混合原片","同一估计值","按估计的方差比例在线性光下混合原图和原高斯成片，检查有没有把本应虚化的锐边带回画面。"],
+  shape:["改采样分布","保持 32 点","按预测的已有模糊重排光圈内的采样点，检查光斑形状。"],
+  given:["已知比例","仅作诊断","使用生成输入时的真实比例扣除方差，其余仍采用预测的几何，不能当成自动估计的结果。"]
+};
+const captions={"03":"观察逆光下的树梢光斑和前杆。","07":"注意山脊尖端和绿杆在主体前方的宽度。","11":"注意远景屋顶的纹理和紫杆是否仍然过细。","15":"前杆有时偏清楚，重点检查红杆与白色毛发交接的地方。"};
+const ratioOrder=["00","50","85"];
+let name="07",level="85",zone="sky",seq=0,last,tiles;
+let select=ids("method");
+for(const k of pack.keys.slice(4))select.add(new Option(methods[k][0],k));
+const rows=[
+ ["cases",["03","07","11","15"],v=>name=v,()=>name],
+ ["ratios",ratioOrder,v=>level=v,()=>level],
+ ["areas",["sky","post"],v=>zone=v,()=>zone]
+];
+for(const [id,values,set] of rows)for(const value of values){
+ let b=document.createElement("button");
+ b.textContent=id==="ratios"?(Number(value)+"%"):({sky:"远景",post:"前杆"}[value]||value);
+ b.dataset.key=value; b.onclick=()=>{set(value);render()};ids(id).append(b);
+}
+function enlarge(canvas,label){
+ let c=ids("full");c.width=canvas.width*3;c.height=canvas.height*3;
+ const ctx=c.getContext("2d");ctx.imageSmoothingEnabled=false;ctx.drawImage(canvas,0,0,c.width,c.height);
+ ids("zoomTitle").textContent=label;ids("zoom").showModal();
+}
+async function decode(row){
+ const image=new Image();image.src=row.data;await image.decode();
+ const c=document.createElement("canvas");c.width=image.width;c.height=image.height;
+ const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0);
+ const ref=ctx.getImageData(0,900,460,300).data;
+ for(let i=4;i<pack.keys.length;i++){
+  const rgb=ctx.getImageData(0,i*300,460,300);
+  for(let t=0;t<ref.length;t+=4)for(let j=0;j<3;j++)rgb.data[t+j]=(rgb.data[t+j]+ref[t+j])&255;
+  ctx.putImageData(rgb,0,i*300);
+ }
+ return c;
+}
+async function render(){
+ const key="input"+level+"-"+name,token=++seq;
+ const row=pack.cases[key],method=select.value;
+ try{
+  if(last!==key){const atlas=await decode(row);if(seq!==token)return;tiles=atlas;last=key}
+  const sky=zone==="sky";
+  const cards=["raw","ref","ATB","S32",method].map(k=>{
+   const fig=document.createElement("figure"),title=document.createElement("figcaption"),s=document.createElement("small"),c=document.createElement("canvas");
+   title.textContent=methods[k][0];s.textContent=methods[k][1];title.appendChild(s);
+   c.width=230;c.height=300;c.setAttribute("aria-label",methods[k][0]);c.dataset.method=k;
+   c.getContext("2d").drawImage(tiles,sky?230:0,300*pack.keys.indexOf(k),230,300,0,0,230,300);
+   c.tabIndex=0;c.onclick=()=>enlarge(c,methods[k][0]+" · "+name+" / "+Number(level)+"%");
+   c.onkeydown=e=>{if(e.key==="Enter")c.click()};
+   const leg=document.createElement("p");leg.className="compare";
+   leg.textContent=k==="ref"?"目标画面":"全图 "+row.metrics[k][0].toFixed(2)+" · 杆边 "+row.metrics[k][1].toFixed(2);
+   fig.append(title,c,leg);return fig;
+  });
+  for(const [id,,,get] of rows)for(const b of ids(id).children)b.setAttribute("aria-pressed",get()===b.dataset.key);
+  ids("overview").src=row.context;
+  const box=document.querySelector("#locator i").style;
+  box.left=100*(sky?65:row.x)/1024+"%";box.top=100*(sky?90:138)/576+"%";box.width=100*230/1024+"%";box.height=100*300/576+"%";
+  ids("scene").textContent="片段 "+name+"　·　输入 "+Number(level)+"%　·　估计 "+(row.value*100).toFixed(1)+"%";
+  ids("note").textContent=captions[name];ids("why").textContent=methods[method][2];
+  ids("message").textContent="";
+  ids("grid").replaceChildren(...cards);ids("grid").dataset.key=key;
+  try{history.replaceState(null,"","#"+[name,level,zone,method].join("-"))}catch{}
+ }catch(e){if(seq===token)ids("message").textContent="这组画面未能解码，可下载离线文件重新打开。"}
+}
+function hide(){ids("zoom").close()}
+ids("full").onclick=hide;ids("closeZoom").onclick=hide;
+document.addEventListener("keydown",e=>{
+ if(e.target.tagName==="SELECT"||ids("zoom").open)return;
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){level=ratioOrder[(ratioOrder.indexOf(level)+(e.key==="ArrowLeft"?2:1))%3];render()}
+});
+const [a,b,c,d]=location.hash.slice(1).split("-");
+if(Object.keys(captions).includes(a))name=a;
+if(ratioOrder.includes(b))level=b;
+if(["sky","post"].includes(c))zone=c;
+if(pack.keys.slice(4).includes(d))select.value=d;
+select.onchange=render;
+render();
+</script></body></html>

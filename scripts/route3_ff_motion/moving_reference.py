@@ -18,7 +18,7 @@ from route3_ff_motion.rack_probe import colors, ground_truth, resize
 from route3_ff_motion.rack_stress import assets
 
 
-def shutter(scene, j, t, *, samples=256, substeps=1):
+def shutter(scene, j, t, *, samples=256, substeps=1, native=False):
     raw, (fg, post, motion, visibility, cx) = expose_frame(scene, j, components=True, substeps=substeps)
     row, (_, plate, _), _, _ = scene
     h, w = plate.shape[:2]
@@ -74,9 +74,13 @@ def shutter(scene, j, t, *, samples=256, substeps=1):
     if float(worst) > 0.0002:
         raise ValueError(f"Mismatch in exposure coordinates: {float(worst)}")
     correlated = total / samples
-    gold = resize(colors(correlated.permute(1, 2, 0)))
+    gold = colors(correlated.permute(1, 2, 0))
+    if not native:
+        gold = resize(gold)
     correlated[:, :, strip] -= covariance / samples
-    uncoupled = resize(colors(correlated.permute(1, 2, 0)))
+    uncoupled = colors(correlated.permute(1, 2, 0))
+    if not native:
+        uncoupled = resize(uncoupled)
     return raw, gold, fg[..., 3], post, uncoupled, float(worst)
 
 

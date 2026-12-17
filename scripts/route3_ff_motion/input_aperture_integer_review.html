@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><title>相同整数档 · ATB 与前馈高斯</title>
+<style>
+__STYLE__
+#grid{max-width:1060px;margin:auto}
+#grid canvas{cursor:zoom-in}
+.options{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 26px}
+fieldset{min-width:0;border:0;margin:0;padding:0}
+legend{font-size:14px;color:#b3c5d2;margin-bottom:7px}
+nav{display:flex;gap:5px;flex-wrap:wrap}
+.info{margin:20px auto}
+#locator{flex-basis:min(33vw,218px)}
+#grid figure{min-width:0}
+#grid figcaption{min-height:60px}
+#grid figcaption small{color:#cae4e3}
+#grid figure:last-child figcaption,#grid figure:nth-child(3) figcaption{background:#133834;color:#cbffeb}
+#grid canvas:focus-visible{outline:2px solid #abecd7}
+#msg{color:#f2ce75}
+dialog{background:#13212a;color:inherit;border:1px solid #415966;border-radius:10px;max-width:93vw}
+dialog::backdrop{background:#000a}
+#big{max-width:80vw;max-height:73vh;width:auto;cursor:zoom-out;image-rendering:pixelated}
+dialog form{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-bottom:10px}
+.score{font-size:14px;color:#e2e8ef;font-variant-numeric:tabular-nums;padding:7px}
+#caption{color:#ade3d7;font-size:15px}
+footer{max-width:1060px;margin:18px auto}
+@media(max-width:850px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.options{gap:12px}#scene{font-size:16px}.score{font-size:12px;padding:6px 0}button{padding:7px 9px}}
+</style>
+</head><body>
+<main>
+<header><h1>相同整数档下的虚化对照</h1><span id="kind">固定跟焦 · 合成开发片</span></header>
+<section class="options">
+<fieldset><legend>片段</legend><nav id="cases"></nav></fieldset>
+<fieldset><legend>输入的虚化半径占目标的比例</legend><nav id="ratios"></nav></fieldset>
+<fieldset><legend>同时切换两个渲染器</legend><nav id="modes"></nav></fieldset>
+</section>
+<div class="info"><div id="locator"><img id="overview" alt="输入全景和检查位置"><i></i></div>
+<div><h2 id="scene" aria-live="polite"></h2><p id="note"></p></div></div>
+<p id="msg" role="alert"></p>
+<section id="grid"></section>
+<footer><p id="caption"></p>
+<p>点击裁块放大。展示第 6 帧的无损画面。数字是这段 11 帧的合并 PSNR，单位 dB，越大越接近光学参考。前杆边缘按 720p 下的轮廓内外各 8 px 计。</p>
+<p>参考半径 8 px。原档按预测视差确定后取整，两种方法共用同一个 K。半径标在 720p，评分画面是 576p。65% 为移动细杆，其余为静止宽杆。两种方法对相同 K 的真实光学响应可能有差别。</p>
+</footer>
+<dialog id="zoom"><form method="dialog"><span id="title"></span><button>关闭</button></form><canvas id="big"></canvas></dialog>
+</main>
+<script>
+const data=__DATA__, $=k=>document.getElementById(k);
+const steps={
+ base:["原档","使用相同的整数强度 K。高斯分支还直接使用跟踪掩码。"],
+ comp:["统一补偿","用同一个网络估计输入已有的虚化，再同时降低两个渲染器的 K。"],
+ edge:["交界融合","把同一套交界融合分别应用到 ATB 和高斯的两份成片。两个方法采用相同的权重和原片。"]
+};
+let code="07",level="65",mode="base",last,atlas,token=0;
+const [a,b,c]=location.hash.slice(1).split("-");
+const controls=[
+ ["cases",["03","07","11","15"],x=>code=x,()=>code],
+ ["ratios",["00","50","85","65"],x=>level=x,()=>level],
+ ["modes",Object.keys(steps),x=>mode=x,()=>mode]
+];
+for(const [id,options,set] of controls){
+ for(const v of options){
+  const button=document.createElement("button");button.dataset.key=v;
+  button.textContent=id==="cases"?v:id==="ratios"?(v==="65"?"65% · 移动":Number(v)+"%"):steps[v][0];
+  button.onclick=()=>{set(v);draw()};$(id).append(button);
+ }
+}
+if(controls[0][1].includes(a))code=a;
+if(controls[1][1].includes(b))level=b;
+if(controls[2][1].includes(c))mode=c;
+function large(canvas,label){
+ let r=$("big");r.height=900;r.width=672;
+ const ctx=r.getContext("2d");ctx.imageSmoothingEnabled=false;ctx.drawImage(canvas,0,0,672,900);
+ $("title").textContent=label+" · "+code+" / "+Number(level)+"%";
+ $("zoom").showModal();
+}
+$("big").onclick=()=>$("zoom").close();
+async function draw(){
+ const name=code+"-"+level, key=name+"-"+mode, seq=++token;
+ const row=data[name], extra=mode==="base"?"":"_"+mode;
+ try{
+  if(last!==name){
+    const img=new Image();img.src=row.image;await img.decode();
+    if(seq!==token)return;
+    atlas=img; last=name;
+  }
+  const power=mode==="comp"?row.plan.small:row.plan.nominal;
+  const description=mode==="edge"?"K "+row.plan.nominal+" 和 "+row.plan.small:"K "+power;
+  const labels=["原片","光学参考","ATB","前馈 3DGS"];
+  const crops=["raw","ref","ATB"+extra,"S32"+extra].map((field,i)=>{
+   const item=document.createElement("figure"),cap=document.createElement("figcaption"),sub=document.createElement("small");
+   cap.textContent=labels[i];sub.textContent=i<2?[level==="65"?"移动细杆":"静止前杆","目标半径 8 px"][i]:description;cap.append(sub);
+   const view=document.createElement("canvas");view.width=224;view.height=300;
+   view.getContext("2d").drawImage(atlas,0,row.fields[field]*300,224,300,0,0,224,300);
+   view.dataset.method=field;view.tabIndex=0;view.setAttribute("aria-label",labels[i]);view.onclick=()=>large(view,labels[i]);view.onkeydown=e=>{if(e.key==="Enter")view.click()};
+   const text=document.createElement("p");text.className="score";
+   text.textContent=i===1?"目标画面":"全图 "+row.scores[field][0].toFixed(2)+" · 杆边 "+row.scores[field][1].toFixed(2);
+   item.append(cap,view,text);return item;
+  });
+  for(const [id,,,get] of controls)for(const button of $(id).children)button.setAttribute("aria-pressed",button.dataset.key===get());
+  $("overview").src=row.context;
+  document.querySelector("#locator i").style.cssText="left:"+100*row.x/1024+"%;top:"+100*134/576+"%;width:"+100*224/1024+"%;height:"+100*300/576+"%";
+  $("scene").textContent="片段 "+code+"　·　输入 "+Number(level)+"%　·　估计 "+(row.plan.ratio*100).toFixed(1)+"%";
+  $("note").textContent="取整后的名义背景半径 "+row.plan.matched_px.toFixed(2)+" px。"+(level==="65"?"重点看杆经过动物身体时的宽度和颜色。":"对照前杆边缘、主体细节和远处的纹理。");
+  $("caption").textContent=steps[mode][1];
+  $("msg").textContent="";$("grid").replaceChildren(...crops);$("grid").dataset.key=key;
+  try{history.replaceState(null,"","#"+key)}catch{}
+ }catch(e){if(seq===token)$("msg").textContent="裁块解码失败，可使用离线页重新打开。"}
+}
+draw();
+</script></body></html>
