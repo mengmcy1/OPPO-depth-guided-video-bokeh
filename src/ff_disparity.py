@@ -41,3 +41,78 @@ def disparity_surfaces(fields, disparity, focus, max_radius, lens_px, mask, subj
         a, b = edge_slices(*d)
         tears[i][a] |= (mask[a] != mask[b]) | (np.maximum(rho[a], rho[b]) > 1.03 * np.minimum(rho[a], rho[b]))
     return dict(fields, z=front, z2=back, tears=tears), float(lens_px / anchor)
+
+
+def background_gain(disparity, focus, masks, native_radius, target_radius):
+    """One lens gain for a whole tracked clip, before the f-number adjustment.
+
+    Use the median nominal radius of untracked points behind focus. This
+    measures the requested defocus on the input disparity field, not the
+    diameter of a measured highlight. Every pixel has equal weight. Computing
+    the median on histograms avoids allocating a full video of float radii.
+    The 2x upper limit bounds support on clips with almost no depth contrast.
+    """
+    if (
+        disparity.ndim != 3
+        or disparity.dtype != np.uint8
+        or masks.shape != disparity.shape
+        or masks.dtype != bool
+        or np.shape(focus) != (len(masks),)
+        or not np.isfinite(focus).all()
+        or np.any((np.asarray(focus) < 0) | (np.asarray(focus) > 1))
+        or not np.isfinite([native_radius, target_radius]).all()
+        or min(native_radius, target_radius) <= 0
+    ):
+        raise ValueError("Expected 8-bit disparity, one mask and focus per frame, and positive radii")
+    bins = np.arange(256) / 255.0
+    counts, depths = [], []
+    for q, f, mask in zip(disparity, focus, masks, strict=True):
+        hist = np.bincount(q[~mask], minlength=256)
+        valid = (hist > 0) & (bins < f)
+        counts.append(hist[valid])
+        depths.append(f - bins[valid])
+    if not depths or not any(len(v) for v in depths):
+        raise ValueError("No untracked pixels behind the focal plane")
+    depths = np.concatenate(depths)
+    order = np.argsort(depths)
+    cumulative = np.cumsum(np.concatenate(counts)[order])
+    n = int(cumulative[-1])
+    mid = np.searchsorted(cumulative, [(n + 1) // 2, n // 2 + 1])
+    native = float(native_radius * depths[order[mid]].mean())
+    ratio = float(target_radius / native)
+    gain = min(2.0, ratio)
+    return {
+        "native_px": native,
+        "request_px": float(target_radius),
+        "applied_px": native * gain,
+        "gain": gain,
+        "limited": ratio > 2.0,
+        "support": n,
+        "support_fraction": float(n / disparity.size),
+    }
+
+
+def local_camera(w, h):
+    """Square-pixel virtual camera for same-view refocus, with no pose estimation.
+
+    f_px=max(w,h) sets units. The disparity-to-inverse-depth conversion
+    compensates that same focal length when projecting the optical radius.
+    This camera does not claim metric depth or a physical field of view.
+    """
+    if min(w, h) < 1:
+        raise ValueError("Invalid virtual sensor")
+    f = max(w, h)
+    return np.array([[f, 0, w / 2], [0, f, h / 2], [0, 0, 1]], np.float32)
+
+
+def local_layers(image):
+    """Neutral initial backing and connectivity before disparity/optical inference."""
+    h, w = image.shape[:2]
+    z = np.ones((h, w), np.float32)
+    return {
+        "K": local_camera(w, h),
+        "z": z,
+        "z2": z,
+        "rear": image,
+        "tears": np.zeros((len(DIRECTIONS), h, w), bool),
+    }

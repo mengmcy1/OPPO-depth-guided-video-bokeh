@@ -10,7 +10,34 @@ from torch.nn import functional as F
 from .ovg_connected_depth import DIRECTIONS, edge_slices
 
 
-def prefilter(rgb, radius, samples, scale=1.0):
+def sensor_variance(radius, back_radius, distance, samples, scale):
+    """Split the budget of one pupil cell between source and sensor.
+
+    A normalized five-tap binomial has variance one. Mix at most one
+    pixel squared and at most half the nominal filter variance on the
+    background. Do not relocate variance across a depth jump, a second
+    surface, an in-focus texel or the learned 16px silhouette band.
+    """
+    from .ff_defocus import smooth
+
+    a = radius[None, None]
+    span = (F.max_pool2d(a, 5, 1, 2) + F.max_pool2d(-a, 5, 1, 2))[0, 0]
+    v = (0.5 * (radius * scale).square() / (4 * samples)).clamp_max(1.0)
+    v = v * smooth((-distance - radius.abs() - 16.0) / 4.0)
+    v = v * smooth(-radius - 1.0) * smooth((1.25 - span) / 0.75)
+    return v * smooth(1.0 - 2.0 * (back_radius - radius).abs())
+
+
+def filter_sensor(rgb, variance):
+    """Apply the sensor share in linear light. Constants are unchanged."""
+    weights = rgb.new_tensor([1.0, 4.0, 6.0, 4.0, 1.0]) / 16
+    taps = torch.outer(weights, weights)[None, None].expand(rgb.shape[-1], 1, 5, 5).contiguous()
+    x = F.pad(rgb.movedim(2, 0)[None], (2, 2, 2, 2), mode="replicate")
+    filtered = F.conv2d(x, taps, groups=rgb.shape[-1])[0].movedim(0, 2)
+    return torch.lerp(rgb, filtered, variance[..., None])
+
+
+def prefilter(rgb, radius, samples, scale=1.0, *, transfer=None):
     """Filter source radiance within a depth layer before a finite pupil sum.
 
     A disk of equal area to one pupil sample has projected radius R/sqrt(N).
@@ -20,6 +47,8 @@ def prefilter(rgb, radius, samples, scale=1.0):
     if samples < 2 or scale == 0:
         return rgb
     sigma = radius.abs() * scale / (2 * math.sqrt(samples))
+    if transfer is not None:
+        sigma = (sigma.square() - transfer).clamp_min(0).sqrt()
     span = min(12, math.ceil(3 * float(sigma.max())))
     if span == 0:
         return rgb

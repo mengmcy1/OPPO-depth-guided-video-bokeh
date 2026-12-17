@@ -52,13 +52,13 @@ def core(a, count):
     return tiles[:, BORDER:-BORDER, BORDER:-BORDER].copy()
 
 
-def construct(example):
+def construct(example, *, depth_ratio=1.25):
     raw, _, _, track, free, _, _ = example
     rgb = linear(raw.astype("f") / 255)
     K = np.array([[800, 0, SIDE / 2], [0, 800, SIDE / 2], [0, 0, 1]], "f")
     lens = float(K[0, 0]) * 0.025 / 1.4
     z = np.ones_like(free)
-    initial = {"z": z, "z2": z * 1.25, "K": K, "rear": rgb, "tears": np.zeros((4, SIDE, SIDE), bool)}
+    initial = {"z": z, "z2": z * depth_ratio, "K": K, "rear": rgb, "tears": np.zeros((4, SIDE, SIDE), bool)}
     f, focus = disparity_surfaces(initial, 0.5 + free / 32, 0.5, 32.0, lens, track)
     extra, _ = extend_background(f, track, rgb, focus, radius_px=12)
     f["z2"] = np.where(track, extra["z2"], f["z2"])
@@ -66,9 +66,9 @@ def construct(example):
     return f, focus, np.clip(distance(track), -120, 120)
 
 
-def source(row, split, i, bg):
+def source(row, split, i, bg, depth_ratio=1.25):
     samples = create(row, split, SEED + (0 if split == "dev" else 10000) + i, bg, patches=4)
-    return [(example, construct(example)) for example in samples]
+    return [(example, construct(example, depth_ratio=depth_ratio)) for example in samples]
 
 
 @torch.inference_mode()
@@ -111,11 +111,11 @@ def render(batch, net, fast):
     return {key: core(a, len(batch)) for key, a in x.items()}
 
 
-def streams(fg, bg, split):
+def streams(fg, bg, split, *, depth_ratio=1.25):
     with ThreadPoolExecutor(6) as pool:
         queue = deque()
         for i, row in enumerate(fg):
-            queue.append(pool.submit(source, row, split, i, bg))
+            queue.append(pool.submit(source, row, split, i, bg, depth_ratio))
             if len(queue) >= 12:
                 yield queue.popleft().result()
         while queue:

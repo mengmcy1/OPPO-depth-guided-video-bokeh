@@ -46,8 +46,22 @@ def training_tensor():
 
 
 def train(kind):
-    print("train", kind, flush=True)
     folder = DATA / kind
+    ema = fit(kind, folder)
+    with torch.inference_mode():
+        i = 0
+        for data in records("dev"):
+            y = ema(pack(data, "cuda"))
+            assert torch.isfinite(y).all()
+            for image in (y.permute(0, 2, 3, 1) * 255 + 0.5).byte().cpu().numpy():
+                np.save(folder / f"{i:04d}.npy", image)
+                i += 1
+        assert i == 364
+
+
+def fit(kind, folder, make_tensor=training_tensor):
+    """Share initialization, optimization and stopping time across input ablations."""
+    print("train", kind, flush=True)
     folder.mkdir()
     torch.manual_seed(SEED)
     random.seed(SEED)
@@ -58,7 +72,7 @@ def train(kind):
     net = DefocusHead(kind).to("cuda", memory_format=torch.channels_last)
     ema = deepcopy(net).eval().requires_grad_(False)
     opt = torch.optim.AdamW(net.parameters(), lr=7.0e-4, weight_decay=1.0e-4, fused=True)
-    X = training_tensor()
+    X = make_tensor()
     start = time.monotonic()
     history = []
     for i in range(1, STEPS + 1):
@@ -94,15 +108,7 @@ def train(kind):
     )
     del X
     torch.cuda.empty_cache()
-    with torch.inference_mode():
-        i = 0
-        for data in records("dev"):
-            y = ema(pack(data, "cuda"))
-            assert torch.isfinite(y).all()
-            for image in (y.permute(0, 2, 3, 1) * 255 + 0.5).byte().cpu().numpy():
-                np.save(folder / f"{i:04d}.npy", image)
-                i += 1
-        assert i == 364
+    return ema
 
 
 if __name__ == "__main__":

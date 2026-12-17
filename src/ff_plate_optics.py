@@ -10,7 +10,8 @@ import math
 import torch
 from torch.nn import functional as F
 
-from .aperture_renderer import aperture_disk, linear_to_srgb, srgb_to_linear
+from .aperture_renderer import linear_to_srgb, srgb_to_linear
+from .ff_quadrature import pupil
 from .ff_shutter import background_radius, interior_radius, layer_change, layer_mix
 
 
@@ -39,14 +40,16 @@ def donor_band(trust, radius, K, aperture, focus):
     return F.max_pool2d(spread, (k, 1), 1, padding=(pad, 0))[0, 0] > 0
 
 
-def camera_lens(bg, radius, samples=96, *, camera=None, foreground=None, active=None, fill=None):
+def camera_lens(
+    bg, radius, samples=96, *, camera=None, foreground=None, active=None, fill=None, scheme="legacy"
+):
     if bg.ndim != 4 or radius.shape != bg[:, :1].shape or len(bg) != 1:
         raise ValueError("One RGB layer and one radius map required")
     _, _, h, w = bg.shape
     closed = bg if foreground is None else (bg, torch.zeros_like(bg))
     if samples == 1:
         return closed
-    disk = aperture_disk(samples, 1.0, device=bg.device, dtype=bg.dtype)
+    disk = pupil(samples, 1.0, device=bg.device, dtype=bg.dtype, scheme=scheme)
     if camera is not None:
         from .layered_aperture import pixel_layer
         from .ovg_optics import raster
@@ -112,7 +115,9 @@ def camera_lens(bg, radius, samples=96, *, camera=None, foreground=None, active=
     return total / samples
 
 
-def compose_plate(net, image, dist, signed, base, *, camera=None, samples=96, inspect=False, prune=False):
+def compose_plate(
+    net, image, dist, signed, base, *, camera=None, samples=96, inspect=False, prune=False, scheme="legacy"
+):
     """Input/output RGB is display encoded. All radiance ops are in linear light."""
     alpha, plate, _ = net(image, dist)
     radius = background_radius(signed, dist)
@@ -124,18 +129,29 @@ def compose_plate(net, image, dist, signed, base, *, camera=None, samples=96, in
         value = linear_to_srgb(layer.clamp(0, 1)).clamp(0, 1)
         return torch.lerp(base, value, trust)
 
-    lens = camera_lens(plate, radius, samples, camera=camera, active=trust if prune else None)
+    lens = camera_lens(plate, radius, samples, camera=camera, active=trust if prune else None, scheme=scheme)
     result = combine(lens)
     if inspect:
         diagnostic = {"alpha": alpha, "plate": plate, "trust": trust, "plate_radius": radius, "lens": lens}
         if camera is not None:
-            diagnostic["lookup"] = combine(camera_lens(plate, radius, samples))
+            diagnostic["lookup"] = combine(camera_lens(plate, radius, samples, scheme=scheme))
         return result, diagnostic
     return result
 
 
 def joint_lens(
-    net, image, dist, signed, fallback, *, camera=None, samples=96, prune=False, rear_field=None, discrete=True
+    net,
+    image,
+    dist,
+    signed,
+    fallback,
+    *,
+    camera=None,
+    samples=96,
+    prune=False,
+    rear_field=None,
+    discrete=True,
+    scheme="legacy",
 ):
     """Return the focused-layer control and the additional local-DoF experiment."""
     if samples == 1:
@@ -163,6 +179,7 @@ def joint_lens(
         camera=camera,
         foreground=(pm, alpha, foreground),
         fill=fill,
+        scheme=scheme,
         active=trust if prune else None,
     )
     first = layer_change(srgb_to_linear(image), plate, alpha, rear)

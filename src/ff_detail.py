@@ -23,6 +23,32 @@ def crop_scale_intrinsics(k, roi, shape):
     return high
 
 
+def window_intrinsics(predicted, native_shape, canvas_shape, *, fx=None):
+    """One stable intrinsic matrix per window, in *canvas* pixels.
+
+    DA3 returns cameras on its own processed depth grid. The stored depth
+    and RGB have already been resized to the full padded model canvas.
+    Both K and the ray code use pixel edges as origin (centres at i+.5).
+    An explicit focal-length override already refers to the canvas.
+    """
+    h, w = canvas_shape
+    n = len(predicted)
+    if h <= 0 or w <= 0 or n < 1:
+        raise ValueError("Empty camera grid or sequence")
+    if fx is not None:
+        k = np.array([[fx, 0, w / 2], [0, fx, h / 2], [0, 0, 1]], np.float32)
+    else:
+        if native_shape is None or len(native_shape) != 2 or min(native_shape) <= 0:
+            raise ValueError("Expected original DA3 depth grid (height, width)")
+        if np.shape(predicted) != (n, 3, 3) or not np.isfinite(predicted).all():
+            raise ValueError("Invalid DA3 camera predictions")
+        nh, nw = native_shape
+        k = crop_scale_intrinsics(np.median(predicted, axis=0).astype(np.float32), (0, 0, nw, nh), (w, h))
+    if not np.isfinite(k).all() or k[0, 0] <= 0 or k[1, 1] <= 0:
+        raise ValueError("Invalid camera prediction")
+    return np.repeat(k[None], n, axis=0)
+
+
 def lift_tears(tear, roi, shape, rho):
     """Retain the low-resolution edge decision across a cell transition."""
     a, b, w, h = roi

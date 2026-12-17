@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>虚化强度对照 · 同帧观察</title>
+<style>
+:root{font:15px/1.55 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;--ink:#edf6f4;--muted:#98aeaf;--accent:#a1efdb;--line:#30464b;color:var(--ink);background:#0d1518;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0}main{max-width:1220px;padding:20px 3vw 34px;margin:auto}
+header,nav,.row,.control,.section,.compare,.status{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,.section,.compare,.status{justify-content:space-between}
+header{padding:0 0 15px;border-bottom:1px solid var(--line)}
+h1{font-size:24px;letter-spacing:.04em;margin:0}h1 span{font-weight:500;color:var(--accent);margin-left:12px}
+button{font:inherit;color:inherit;cursor:pointer;background:#16252a;border:1px solid var(--line);border-radius:8px;padding:6px 14px}
+button[aria-pressed=true]{background:var(--accent);color:#0d2d2a;border-color:transparent;font-weight:650}
+button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+small,p,footer{color:var(--muted)}p{margin:0;font-size:14px}.section{padding:14px 0}.caption{color:var(--muted);font-size:13px;margin-right:4px}
+#frame{color:var(--accent);font-variant-numeric:tabular-nums}
+#photo{position:relative;overflow:hidden;isolation:isolate;background:#172428;aspect-ratio:16/9;margin:0 auto;border-radius:12px;user-select:none;--cut:50%;width:min(100%,112vh)}
+#photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;transform-origin:var(--x) var(--y);pointer-events:none}
+#photo[data-zoom="1"] img{transform:scale(2.65)}
+#photo #mask{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#handle{position:absolute;left:var(--cut);top:0;bottom:0;width:2px;background:white;filter:drop-shadow(0 1px 3px #0008);pointer-events:none}
+#handle b{position:absolute;top:50%;transform:translate(-50%,-50%);background:#fafefd;border-radius:24px;padding:3px 10px;color:#123033;font-size:20px}
+#photo input{position:absolute;inset:0;height:100%;width:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}
+#photo:focus-within{outline:2px solid #a1efdb60}
+#photo label{position:absolute;top:12px;padding:6px 11px;border-radius:6px;background:#0a181de0;color:#f1faf8;font-size:14px;pointer-events:none}
+#ll{left:12px}#lr{right:12px}
+.compare,.status{margin:13px 0}footer{border-top:1px solid var(--line);padding-top:12px;font-size:13px;line-height:1.8}
+#hint{color:var(--ink)}#zoom{min-width:96px}output{font-variant-numeric:tabular-nums}
+@media(max-width:700px){main{padding:14px}header{padding-bottom:10px}h1{font-size:20px}button{padding:5px 9px}.row,.control,nav{gap:6px}.caption{display:none}#photo label{font-size:12px;padding:4px 7px}#ll{left:6px}#lr{right:6px}.section{padding:10px 0}.status{margin:8px 0}p{font-size:13px}}
+</style>
+<main>
+<header><h1>虚化强度<span>同帧对照</span></h1><nav id="scenes" aria-label="视频"></nav></header>
+<div class="section">
+<div id="power" class="control" aria-label="相对强度"><span class="caption">相对强度</span><button data-v="8">弱 · 0.5×</button><button data-v="16">标准 · 1×</button><button data-v="32">强 · 2×</button></div>
+<div class="row"><output id="frame"></output><output id="px"></output></div>
+</div>
+<section id="photo" data-zoom="0">
+<img id="right" alt="右侧成片">
+<div id="mask"><img id="left" alt="左侧对照"></div>
+<div id="handle"><b>↔</b></div>
+<label id="ll" for="slide"></label><label id="lr" for="slide"></label>
+<input id="slide" type="range" min="0" max="100" value="50" step="0.5" aria-label="拖动分界线查看同一位置">
+</section>
+<div class="compare">
+<div id="pairs" class="row"><button data-v="0">ATB 与轻量版</button><button data-v="1">原片与轻量版</button><button data-v="2">原片与 ATB</button></div>
+<div class="row"><button id="reset">分界居中</button><button id="zoom" aria-pressed="false">放大局部</button></div></div>
+<div class="status"><p id="hint" aria-live="polite"></p><small>拖动白线对比，按数字 1、2、3 切换强度。</small></div>
+<footer>同一视频使用相同的预测视差和逐帧焦点。两种方法的三档输入对应 ATB 强度 8、16、32。右上角为焦点后方、主体以外的预测模糊半径中位数，按整段视频估计。<br>
+原片与轻量版为 720p，ATB 为 576p 放大。网页用 WebP 展示单帧。时间连续性请看四画面对照视频。</footer>
+</main>
+<script>
+const clips=__PAYLOAD__;
+const $=id=>document.getElementById(id),photo=$('photo'),images=new Map();
+let scene='goat',power=16,pair=0,zoom=false,version=0;
+for(const [id,c] of Object.entries(clips)){const button=document.createElement('button');button.textContent=c.name;button.dataset.v=id;$('scenes').append(button)}
+const modes=[['ATB','local'],['raw','local'],['raw','ATB']],names={raw:'原片',ATB:'Any-to-Bokeh',local:'轻量版 · 32 点'};
+function slider(){photo.style.setProperty('--cut',$('slide').value+'%')}
+function mark(key,v){for(const b of $(key).querySelectorAll('button')) b.setAttribute('aria-pressed',b.dataset.v===String(v))}
+function decode(src){
+ if(!images.has(src)){const im=new Image();im.src=src;images.set(src,im.decode().then(()=>im))}
+ return images.get(src)
+}
+async function display(){
+ const stamp=++version,c=clips[scene],d=c.views[power],[l,r]=modes[pair];
+ const src=[l==='raw'?c.raw:d[l],d[r]];
+ try{await Promise.all(src.map(decode))}catch(e){if(stamp===version)$('hint').textContent='画面读取失败，请重新切换。';return}
+ if(stamp!==version)return;
+ $('left').src=src[0];$('right').src=src[1];$('ll').textContent=names[l];$('lr').textContent=names[r];
+ $('frame').textContent=c.name+' · 第 '+c.j+' 帧';$('px').textContent='典型半径 '+d.radius.toFixed(1)+' px';$('hint').textContent=c.note;
+ mark('pairs',pair);mark('scenes',scene);mark('power',power);
+ $('zoom').setAttribute('aria-pressed',zoom);$('zoom').textContent=zoom?'看全图':'放大局部';photo.dataset.zoom=zoom?'1':'0';
+ for(const [key,v] of [['x',c.x/1280],['y',c.y/720]]){
+  const t=Math.min(1,Math.max(0,(2.65*v-.5)/1.65));photo.style.setProperty('--'+key,100*t+'%');
+ }
+ history.replaceState(null,'','#'+scene);photo.dataset.ready=String(stamp);
+}
+function listen(group,f){$(group).onclick=e=>{const t=e.target.closest('button');if(t){f(t.dataset.v);display()}}}
+listen('scenes',v=>scene=v);listen('power',v=>power=Number(v));listen('pairs',v=>pair=Number(v));
+$('slide').oninput=slider;$('reset').onclick=()=>{$('slide').value=50;slider()};$('zoom').onclick=()=>{zoom=!zoom;display()};
+window.onkeydown=e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&['1','2','3'].includes(e.key)){power=[8,16,32][Number(e.key)-1];display()}};
+function locate(){const key=location.hash.slice(1);if(Object.hasOwn(clips,key))scene=key;display()}
+window.onhashchange=locate;locate();
+</script></html>

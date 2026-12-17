@@ -14,11 +14,12 @@ from route3_ff_track import extend_background
 from route3_ff_video import from_cache
 from route3_ff_visuals import writer
 
-from src.aperture_renderer import aperture_disk, linear_to_srgb
+from src.aperture_renderer import linear_to_srgb
+from src.ff_quadrature import pupil
 from src.ff_detail import lift
 from src.ff_disparity import disparity_surfaces
 from src.ff_matte import estimate_silhouette
-from src.ff_pupil import prefilter, step_backing
+from src.ff_pupil import prefilter, step_backing, sensor_variance, filter_sensor
 from src.ff_splat import build_frame, integrate
 
 DEST = OUT.with_name("route3-ff-pupil-2026-12-16")
@@ -64,6 +65,7 @@ def render_frame(
     refine_depth=None,
     exported=None,
     backing_fn=step_backing,
+    scheme="legacy",
 ):
     k = fields["K"].copy()
     lens = float(k[0, 0]) * 0.025 / stop
@@ -80,8 +82,19 @@ def render_frame(
     c, z, back, z2 = [
         torch.as_tensor(v[sl], device="cuda") for v in [rgb, fields["z"], fields["rear"], fields["z2"]]
     ]
-    c = prefilter(c, lens * (1 / z - 1 / focus), samples, scale)
-    back = prefilter(back, lens * (1 / z2 - 1 / focus), samples, scale)
+    radius = lens * (1 / z - 1 / focus)
+    rear_radius = lens * (1 / z2 - 1 / focus)
+    transfer = None
+    if scheme == "split" and samples > 1 and lens > 0:
+        if "distance" not in fields:
+            from src.ff_alpha import distance
+
+            d = torch.as_tensor(distance(mask), device=c.device)
+        else:
+            d = fields["distance"]
+        transfer = sensor_variance(radius, rear_radius, d[sl], samples, scale)
+    c = prefilter(c, radius, samples, scale, transfer=transfer)
+    back = prefilter(back, rear_radius, samples, scale, transfer=transfer)
     gs = build_frame(
         c,
         torch.as_tensor(k, device="cuda"),
@@ -96,7 +109,7 @@ def render_frame(
         gs.front = replace(gs.front, opacities=op.repeat_interleave(5, 0).repeat_interleave(5, 1).flatten())
     # Keep the pinhole observation separate from the colour of a finite-aperture emitter.
     gs.rgb = torch.as_tensor(raw[sl], device="cuda")
-    disk = aperture_disk(samples, 0.025 / stop, device="cuda", dtype=c.dtype)
+    disk = pupil(samples, 0.025 / stop, device="cuda", dtype=c.dtype, scheme=scheme)
     total = torch.zeros_like(c)
     for part in disk.split(16):
         result = integrate(
@@ -115,6 +128,8 @@ def render_frame(
                     exported[key] = torch.zeros_like(total)
                 exported[key] += result[key] * (len(part) / samples)
         total += result["layers"] * (len(part) / samples)
+    if transfer is not None:
+        total = filter_sensor(total, transfer)
     if not torch.isfinite(total).all():
         raise ValueError("Nonfinite aperture output")
     return total, audit

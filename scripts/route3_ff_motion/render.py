@@ -1,5 +1,6 @@
 """Forward finite-aperture inference, with an optional task-specific 3DGS boundary head."""
 
+import cv2
 import numpy as np
 import torch
 from route3_ff_controlled import RADIUS
@@ -11,7 +12,7 @@ from src.aperture_renderer import linear_to_srgb
 from src.ff_alpha import CoverageNet, distance, predict
 from src.ff_defocus import DefocusHead, guarded, projected
 from src.ff_detail import lift
-from src.ff_disparity import disparity_surfaces
+from src.ff_disparity import disparity_surfaces, local_layers
 from src.ff_matte import estimate_silhouette
 from src.ff_plate_optics import compose_plate, joint_lens
 from src.ff_shutter import ShutterPlate, motion_blend
@@ -26,7 +27,17 @@ def restore(net, path):
 
 def dense_controls(source, small, fields, mask, q, fd, roi, strength, device_controls=False):
     h, w = mask.shape
-    rgb, f = lift(source, small, fields, roi, (w, h))
+    if fields is None:
+        if small is not None or max(source.shape[:2]) < max(h, w):
+            raise ValueError("Expected original RGB source for the local camera")
+        from route3_ovg_data import srgb_to_linear
+
+        raw = cv2.resize(source, (w, h), interpolation=cv2.INTER_AREA)
+        table = srgb_to_linear(np.arange(256, dtype=np.float32) / 255.0)
+        rgb = table[raw[:, :, ::-1]]
+        f = local_layers(rgb)
+    else:
+        rgb, f = lift(source, small, fields, roi, (w, h))
     lens = float(f["K"][0, 0]) * 0.025 / 1.4
     f, focus = disparity_surfaces(f, q, float(fd), strength, lens, mask)
     if device_controls:
@@ -55,7 +66,7 @@ class Render:
         self.device_controls = device_controls
         self.prune = prune
         self.variants = set(variants)
-        self.hybrid = bool(self.variants & {"joint", "adaptive", "offset"})
+        self.hybrid = bool(self.variants & {"joint", "adaptive", "offset", "protected"})
         if not self.variants.issubset(
             {
                 "base",
@@ -69,6 +80,7 @@ class Render:
                 "joint",
                 "adaptive",
                 "offset",
+                "protected",
             }
         ):
             raise ValueError(variants)
@@ -106,17 +118,48 @@ class Render:
         keep_input=False,
         adjacent=None,
         observation=None,
+        samples=96,
+        scheme="legacy",
+        occluder="off",
     ):
         rgb, f, focus, sil, lens = dense_controls(
             source, small, fields, mask, q, fd, roi, strength, self.device_controls
         )
+        if occluder not in ("off", "focal", "optical", "feature", "initial", "behind", "filled"):
+            raise ValueError(occluder)
+        if occluder in ("behind", "filled") and not np.isinf(stop):
+            from src.ff_occluder import extend_focus
+
+            if not self.device_controls:
+                raise ValueError("Enable device controls for the focus-extension diagnostic")
+            f["z2"], f["rear"] = extend_focus(
+                rgb,
+                torch.as_tensor(f["z"], device=rgb.device),
+                f["z2"],
+                f["rear"],
+                f["distance"],
+                focus,
+                lens * (1.4 / stop),
+            )
+        if occluder == "initial":
+            # Ablation only. Restore the seed ratio from motion/data.py on exterior points.
+            if fields is not None or not self.device_controls:
+                raise ValueError("Use local layers with device controls for the seed ablation")
+            f["z2"] = torch.where(f["distance"] < 0, 1.25 * f["z2"], f["z2"])
+        if occluder == "focal":
+            from src.ff_occluder import focal_backing
+
+            dist = f["distance"] if self.device_controls else distance(mask)
+            f["z2"] = focal_backing(f["z2"], focus, dist)
         export = {} if self.heads or "plain" in self.variants else None
         opts = {"front_raster": self.fast, "refine_depth": self.fast.subdivide} if self.fast is not None else {}
         if self.device_controls:
             opts["backing_fn"] = controls.backed
-        samples = 1 if np.isinf(stop) else 96
+        if samples < 2:
+            raise ValueError("Choose at least two aperture samples")
+        samples = 1 if np.isinf(stop) else samples
         rendered, _ = render_frame(
-            rgb, f, focus, mask, sil, stop=stop, samples=samples, exported=export, **opts
+            rgb, f, focus, mask, sil, stop=stop, samples=samples, scheme=scheme, exported=export, **opts
         )
 
         def tensor(x):
@@ -173,6 +216,10 @@ class Render:
                 ),
                 1,
             )
+            if occluder == "feature":
+                # Change only the rear CoC channel seen by R1. The training anchor is
+                # 32 * (1 + .5) = 48, the rear is at 1.25 times visible depth.
+                x[:, 15:16] = torch.where(dist < 0, 0.8 * x[:, 14:15] - 9.6 * s, x[:, 15:16])
             for k, head in self.heads.items():
                 outputs[k] = head(x)
             for k in ("gated", "low"):
@@ -185,7 +232,15 @@ class Render:
                 signed = tensor(strength * (q - fd) * 1.4 / stop)[None, None]
                 camera = (tensor(f["K"]), focus, 0.025 / stop)
                 outputs["shutter"] = compose_plate(
-                    self.plate, raw, dist, signed, base, camera=camera, samples=samples, prune=self.prune
+                    self.plate,
+                    raw,
+                    dist,
+                    signed,
+                    base,
+                    camera=camera,
+                    samples=samples,
+                    scheme=scheme,
+                    prune=self.prune,
                 )
         if self.hybrid:
             fallback = outputs["low"]
@@ -223,6 +278,7 @@ class Render:
                         fallback,
                         camera=camera,
                         samples=samples,
+                        scheme=scheme,
                         prune=self.prune,
                     )
                 else:
@@ -234,11 +290,24 @@ class Render:
                         fallback,
                         camera=camera,
                         samples=samples,
+                        scheme=scheme,
                         prune=self.prune,
                     )
             outputs.update(joint=first, offset=second)
             if "adaptive" in self.variants:
                 outputs["adaptive"] = motion_blend(first, second, raw, dist, pair)
+            if "protected" in self.variants:
+                from src.ff_occluder import keep_optical
+
+                candidate = outputs.get("adaptive", first)
+                outputs["protected"] = (
+                    candidate if np.isinf(stop) else keep_optical(candidate, base, signed, dist)
+                )
+            if occluder in ("optical", "filled") and not np.isinf(stop):
+                from src.ff_occluder import keep_optical
+
+                for name in self.variants & {"joint", "adaptive"}:
+                    outputs[name] = keep_optical(outputs[name], base, signed, dist)
         result = {}
         for key in self.variants:
             y = outputs[key]

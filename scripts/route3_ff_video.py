@@ -26,14 +26,17 @@ DEFAULT = ROOT / "outputs/route3-feedforward-2026-12-16"
 NATIVE = 512
 
 
+def image_paths(path):
+    return [p for p in sorted(path.iterdir()) if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".bmp")]
+
+
 def frames(path):
     if path.is_dir():
-        for p in sorted(path.iterdir()):
-            if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".bmp"):
-                img = cv2.imread(str(p), cv2.IMREAD_COLOR)
-                if img is None:
-                    raise ValueError(f"Cannot read {p.name}")
-                yield img, 24.0
+        for p in image_paths(path):
+            img = cv2.imread(str(p), cv2.IMREAD_COLOR)
+            if img is None:
+                raise ValueError(f"Cannot read {p.name}")
+            yield img, 24.0
     else:
         stream = cv2.VideoCapture(str(path))
         try:
@@ -127,6 +130,7 @@ def extract(args):
         "bridge": args.bridge,
         "process_res": args.resolution,
         "model": args.da3.name,
+        "camera_coordinates":"padded_canvas",
     }
     (args.output / "clip.json").write_text(json.dumps(meta, indent=2) + "\n")
     subprocess.run(
@@ -154,6 +158,8 @@ def window_predictions(root, weights, fx=None, surface_weights=None):
     from route3_ff_model import encode, load_frozen, load_layers, window
     from route3_ovg_data import srgb_to_linear
 
+    from src.ff_detail import window_intrinsics
+
     torch.set_num_threads(2)
     net, tear = load_frozen()
     model = load_layers(weights)
@@ -174,11 +180,9 @@ def window_predictions(root, weights, fx=None, surface_weights=None):
             ]
             with np.load(root / "inputs" / f"prior-{s:06}.npz") as f:
                 da = dict(f)
-            intrinsics = np.repeat(np.median(da["predicted_K"], axis=0)[None], len(images), axis=0)
-            if fx is not None:
-                intrinsics[:] = np.array([[fx, 0, 256], [0, fx, 256], [0, 0, 1]], np.float32)
-            if not np.isfinite(intrinsics).all() or intrinsics[0, 0, 0] <= 0 or intrinsics[0, 1, 1] <= 0:
-                raise ValueError("Invalid camera prediction")
+            intrinsics = window_intrinsics(
+                da["predicted_K"], row.get("native_shape"), images[0].shape[:2], fx=fx
+            )
             for i, rgb in enumerate(images):
                 x = window(images, da, i, intrinsics)
                 feat, z, t = encode(net, tear, x)

@@ -43,11 +43,24 @@ def track(root, weights):
     put(root / "clip.json", dict(clip, point=point, counts=masks.sum((1, 2)).tolist()))
 
 
-def estimate_depth(root, model, rev, count=N, *, archived_plane=False):
+def estimate_depth(root, model, rev, count=N, *, archived_plane=False, compressed=False, rgb_stream=None):
     folder = root / "input"
-    video = np.stack([cv2.imread(str(folder / f"{i + 1:05}.png"))[:, :, ::-1] for i in range(count)])
     with np.load(root / "track.npz") as file:
         masks = file["masks"]
+    if masks.ndim != 3 or masks.shape[0] != count:
+        raise ValueError("Incompatible track for depth inference")
+    # VDA consumes an RGB array. Avoid holding both a list of decoded
+    # frames and a second complete copy for np.stack.
+    video = np.empty((*masks.shape, 3), dtype=np.uint8)
+    if rgb_stream is not None:
+        if rgb_stream.readinto(video) != video.nbytes or rgb_stream.read(1):
+            raise ValueError("Wrong number of RGB bytes from the input decoder")
+    else:
+        for i in range(count):
+            bgr = cv2.imread(str(folder / f"{i + 1:05}.png"))
+            if bgr is None or bgr.shape != video.shape[1:]:
+                raise ValueError(f"Invalid input frame {i + 1}")
+            video[i] = bgr[..., ::-1]
     t = time.monotonic()
     d, _ = model.infer_video_depth(video, 1, input_size=518, device="cuda", fp32=False)
     assert d.shape == masks.shape and np.isfinite(d).all() and d.max() > d.min()
@@ -64,7 +77,8 @@ def estimate_depth(root, model, rev, count=N, *, archived_plane=False):
     means = np.array([float(r[m].mean() / 255.0) for r, m in zip(q[valid], masks[valid], strict=True)])
     interpolated = np.interp(np.arange(count), np.where(valid)[0], means)
     focus = interpolated.round(5) if archived_plane else np.array([round(float(k), 5) for k in interpolated])
-    np.savez(folder / "controls.npz", q=q, focus=focus)
+    save = np.savez_compressed if compressed else np.savez
+    save(folder / "controls.npz", q=q, focus=focus)
     put(
         folder / "vda.json",
         {

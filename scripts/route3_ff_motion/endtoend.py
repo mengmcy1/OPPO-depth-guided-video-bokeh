@@ -1,6 +1,6 @@
 """Serial, fresh-process wall time for the same 25 RGB inputs and 576p output.
 
-Run separately for A, R3 and ATB. Each starts with decoded-input PNGs;
+Run separately for A, R3, local and ATB. Each starts with decoded-input PNGs;
 all neural stages are recomputed, including tracking and depth. Excludes
 one-time installation and compilation. NVML samples include context cost.
 """
@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HOME = ROOT / "outputs/route3-ff-motion-2026-12-17"
 N = 25
 POINT = (0.4, 0.66)
+LOCAL = {"local96": 96, "local64": 64, "local48": 48, "local32": 32, "disk32": 32, "split32": 32}
 
 
 def driver(args):
@@ -51,7 +52,13 @@ def driver(args):
 
     stages = {}
     exes = {"prior": args.da3_python, "atb": args.atb_python, "depth": args.vda_python}
-    order = ["track", "depth"] + (["atb"] if args.version == "ATB" else ["prior", "gs"])
+    order = ["track", "depth"]
+    if args.version == "ATB":
+        order.append("atb")
+    else:
+        if args.version not in LOCAL:
+            order.append("prior")
+        order.append("gs")
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT), str(ROOT / "scripts"), env.get("PYTHONPATH", "")])
     thread = threading.Thread(target=monitor)
@@ -72,6 +79,8 @@ def driver(args):
                         args.tag,
                         "--stage",
                         step,
+                        *(["--defer-vda"] if args.defer_vda else []),
+                        *(["--matched"] if args.matched else []),
                     ],
                     cwd=ROOT,
                     stdout=out,
@@ -113,6 +122,8 @@ def driver(args):
     }
     stats = {
         "version": args.version,
+        "defer_vda": args.defer_vda,
+        "matched": args.matched,
         "n": count,
         "total": elapsed,
         "fps": count / elapsed,
@@ -124,6 +135,32 @@ def driver(args):
     put(dest / "samples.json", samples)
     put(dest / "stats.json", stats)
     print(stats, flush=True)
+
+
+def compact_run(args):
+    """Run on the output volume. Retain the MP4 and measurements only."""
+    import shutil
+    import tempfile
+
+    import numpy as np
+
+    base = HOME / args.tag
+    out = base / args.version
+    base.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        raise FileExistsError(out)
+    with tempfile.TemporaryDirectory(dir=base) as scratch:
+        driver(argparse.Namespace(**{**vars(args), "tag": scratch}))
+        result = Path(scratch) / args.version
+        if args.check_inputs:
+            for part in ("input/controls.npz", "track.npz"):
+                with np.load(args.check_inputs / part) as old, np.load(result / part) as new:
+                    assert set(old.files) == set(new.files)
+                    for key in old.files:
+                        np.testing.assert_array_equal(old[key], new[key])
+        out.mkdir()
+        for file in ("stats.json", "samples.json", "result.mp4"):
+            shutil.copyfile(result / file, out / file)
 
 
 def worker(args):
@@ -178,6 +215,10 @@ def worker(args):
         from route3_ff_motion.movie_inputs import estimate_depth
 
         net, rev = load_video_depth_model()
+        if args.defer_vda:
+            from src.ff_video_memory import defer_high_resolution
+
+            defer_high_resolution(net)
         estimate_depth(dest, net, rev, N)
     elif stage == "prior":
         from types import SimpleNamespace
@@ -235,21 +276,36 @@ def worker(args):
             ]
         )
         dist = distance_at(m)
-        arm = VERSIONS[args.version]
+        arm = VERSIONS["R3" if args.version in LOCAL else args.version]
         params = {
             "alpha": ROOT / "outputs/route3-ff-alpha-2026-12-16/fit/alpha.pt",
             "weights": HOME / "shutter/weights/net.pt",
             "shutter": HOME / "shutter/plates/fit/net.pt",
         }
+        if args.matched:
+            params["weights"] = HOME.parent / "route3-ff-camera-2026-12-17/matched/net.pt"
         method = Render(HOME / "kernel", params, (arm,), device_controls=True, prune=True)
 
         def sequence():
-            geometry = estimate(dest, DEFAULT / "layers-v3/step-2400.pt", save=False)
+            geometry = (
+                ((i, None, None) for i in range(N))
+                if args.version in LOCAL
+                else estimate(dest, DEFAULT / "layers-v3/step-2400.pt", save=False)
+            )
             for (bgr, _), (i, small, f) in zip(source(), geometry, strict=True):
                 disparity = cv2.resize(q[i], (1024, 576), interpolation=cv2.INTER_AREA)
                 neighbors = pair(m, i, dist) if arm == "adaptive" else None
                 yield method(
-                    bgr, small, f, m[i], disparity, float(fd[i]), strength=RADIUS * 0.8, adjacent=neighbors
+                    bgr,
+                    small,
+                    f,
+                    m[i],
+                    disparity,
+                    float(fd[i]),
+                    strength=RADIUS * 0.8,
+                    adjacent=neighbors,
+                    samples=LOCAL.get(args.version, 96),
+                    scheme={"disk32": "disk", "split32": "split"}.get(args.version, "legacy"),
                 )[arm]
 
         encode(sequence())
@@ -261,17 +317,29 @@ def worker(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version", choices=["A", "R3", "ATB"])
+    parser.add_argument("version", choices=["A", "R3", "ATB", *LOCAL])
     parser.add_argument("--tag", default="e2e")
+    parser.add_argument("--compact", action="store_true", help="Export only video and timing measurements")
+    parser.add_argument(
+        "--check-inputs", type=Path, help="Compare compact-run controls and track with a previous run"
+    )
     parser.add_argument("--stage", choices=["track", "depth", "prior", "gs", "atb"], help=argparse.SUPPRESS)
     parser.add_argument("--da3-python", type=Path, default=ROOT.parent / "envs/infinisplat-v2/bin/python")
     parser.add_argument("--vda-python", type=Path, default=ROOT.parent / "envs/conda-magicbokeh/bin/python")
     parser.add_argument("--atb-python", type=Path, default=ROOT.parent / "envs/conda-any2bokeh/bin/python")
+    parser.add_argument("--defer-vda", action="store_true")
+    parser.add_argument("--matched", action="store_true", help="Use retrained local R1")
     args = parser.parse_args()
+    if args.matched and args.version not in LOCAL:
+        parser.error("Matched R1 is for the local camera")
     if args.stage:
         import torch
 
         with torch.inference_mode():
             worker(args)
+    elif args.compact:
+        compact_run(args)
+    elif args.check_inputs:
+        parser.error("--check-inputs requires --compact")
     else:
         driver(args)

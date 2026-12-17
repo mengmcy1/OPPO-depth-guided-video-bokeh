@@ -11,25 +11,59 @@ click in the first frame defines the subject. A is the original rendering,
 R1 learns local defocus changes, R2 separates shutter layers, R2J uses
 R1 for occluders and R3 permits supported local defocus in motion. Use
 --neighbor-background with R3 to test additional background observations.
-The saved cache contains
-predicted geometry, track and normalized disparity. Re-rendering stays
-offline and needs none of the original source files or ground truth.
+--geometry local uses a virtual camera and normalized VDA disparity,
+without estimating poses, DA3 or the low-resolution multi-view network.
+The reusable input cache contains RGB, tracks and disparity. The da3
+path also saves its geometry. Use --no-cache for a video-only run.
+For local video files without neighbor transfer, --no-cache decodes
+the source again for tracking, depth and rendering, without staging
+full-resolution PNG files. Keep the source unchanged until completion.
+--pupil disk --samples 32 uses the same fixed disk quadrature on both layers.
+--pupil split also shares the antialias filter between the source and sensor.
+--preset local32 selects R3, the retrained local rim, split disk, deferred
+VDA, GPU controls and pruning. Use local96 for the quality comparison.
+For a video-only run, add --no-cache explicitly:
+  python scripts/route3_ff_motion_video.py NEW_DIR --source VIDEO --point .4 .66 --preset local32 --no-cache
+
+The equivalent full 2026-12-17 invocation is
+  python scripts/route3_ff_motion_video.py NEW_DIR --source VIDEO --point .4 .66 \\
+    --version R3 --geometry local --defer-vda --pupil split --samples 32 \\
+    --r1 outputs/route3-ff-camera-2026-12-17/matched/net.pt --gpu-controls --prune --no-cache
+--defer-vda delays high-resolution skip features until after temporal attention.
+--background-radius specifies a typical far-side radius in output pixels at
+f/1.4. The clip-wide multiplier is capped at 2x. The f-number still applies.
 """
 
 import argparse
 import json
 import os
 import subprocess
+import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from functools import lru_cache
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+# The command-line invocation and its VDA worker may run outside an
+# editable install, with only the scripts directory on sys.path.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from route3_ff_atb import put
-from route3_ff_video import DEFAULT, ROOT, estimate, extract, frames, from_cache
+from route3_ff_video import (
+    DEFAULT,
+    ROOT,
+    estimate,
+    extract,
+    frames,
+    from_cache,
+    letters,
+)
 
 VERSIONS = {"A": "base", "R1": "low", "R2": "shutter", "R2J": "joint", "R3": "adaptive"}
 RUN = ROOT / "outputs/route3-ff-motion-2026-12-17"
@@ -48,8 +82,94 @@ def controls(args):
     if (args.output / "input/controls.npz").exists():
         raise FileExistsError("VDA controls already exist")
     net, revision = load_video_depth_model()
+    if args.defer_vda:
+        from src.ff_video_memory import defer_high_resolution
+
+        defer_high_resolution(net)
+    clip = load(args.output)
     with torch.inference_mode():
-        estimate_depth(args.output, net, revision, load(args.output)["count"])
+        estimate_depth(
+            args.output,
+            net,
+            revision,
+            clip["count"],
+            compressed=clip.get("geometry") == "local",
+            rgb_stream=sys.stdin.buffer if clip.get("reopen_video") else None,
+        )
+
+
+@contextmanager
+def transient_input(output):
+    """Release only the current run's scratch area on an ordinary SIGTERM."""
+    import signal
+
+    def terminate(signum, frame):
+        raise SystemExit(128 + signum)
+
+    previous = signal.getsignal(signal.SIGTERM)
+    if previous == signal.SIG_DFL:
+        signal.signal(signal.SIGTERM, terminate)
+    try:
+        with tempfile.TemporaryDirectory(dir=output, prefix="work-") as name:
+            yield Path(name)
+    finally:
+        if previous == signal.SIG_DFL:
+            signal.signal(signal.SIGTERM, previous)
+
+
+def video_images(path, count, shape):
+    """Decode sequentially in the parent, keeping color order and resize consistent."""
+    stream = frames(path)
+    try:
+        for i in range(count):
+            pair = next(stream, None)
+            if pair is None:
+                raise ValueError(f"Video ended before frame {i + 1}")
+            yield cv2.resize(pair[0], shape, interpolation=cv2.INTER_AREA)
+    finally:
+        stream.close()
+
+
+def prepare_local(args):
+    """Retain RGB only for reusable caches, image folders or random access."""
+    from src.ff_detail import output_shape
+
+    from route3_ff_video import image_paths
+
+    originals = image_paths(args.video) if args.no_cache and args.video.is_dir() else None
+    reopen = args.no_cache and args.video.is_file() and not args.neighbor_background
+    folder = args.output / "input"
+    folder.mkdir()
+    roi = None
+    n = 0
+    for i, (img, fps) in enumerate(frames(args.video)):
+        if args.limit is not None and n >= args.limit:
+            break
+        _, current = letters(img)
+        if roi is None:
+            roi = current
+            shape = output_shape(roi, args.long_side)
+            rate = args.fps or fps
+        if current != roi or max(img.shape[:2]) < max(shape):
+            raise ValueError("Check the aspect ratio and requested render size")
+        if reopen:
+            n += 1
+            continue
+        target = folder / f"{i + 1:05}.png"
+        if originals is not None and img.shape[:2] == shape[::-1] and originals[i].suffix.lower() == ".png":
+            # Only temporary inputs may point to the source. A reusable cache is self-contained.
+            target.symlink_to(originals[i].resolve(strict=True))
+        else:
+            x = cv2.resize(img, shape, interpolation=cv2.INTER_AREA)
+            if not cv2.imwrite(str(target), x, [cv2.IMWRITE_PNG_COMPRESSION, 2]):
+                raise OSError("Cannot write RGB frame")
+        n += 1
+    if n < 3:
+        raise ValueError("Supply at least three frames")
+    put(
+        args.output / "clip.json",
+        {"count": n, "roi": roi, "fps": rate, "geometry": "local", "reopen_video": reopen},
+    )
 
 
 def geometry(args):
@@ -63,9 +183,22 @@ def geometry(args):
     n = clip["count"]
     w, h = output_shape(clip["roi"], args.long_side)
     frames_out = root / "input"
-    frames_out.mkdir()
+    local = args.geometry == "local"
+    if not local:
+        frames_out.mkdir()
 
     def sequence():
+        if clip.get("reopen_video"):
+            for img in video_images(args.video, n, (w, h)):
+                yield img, clip["fps"]
+            return
+        if local:
+            for i in range(n):
+                img = cv2.imread(str(frames_out / f"{i + 1:05}.png"))
+                if img is None or img.shape[:2] != (h, w):
+                    raise ValueError("Invalid working RGB")
+                yield img, clip["fps"]
+            return
         for i, (image, fps) in enumerate(frames(args.video)):
             if i >= n:
                 break
@@ -79,17 +212,36 @@ def geometry(args):
     from src.ff_subject import SubjectSelection
 
     choice = SubjectSelection(args.point, whole=True) if args.whole_subject else None
-    mask = subject_track(
-        root, clip, args.point, args.sam, root / "sam-source", sequence(), (w, h), selection=choice
-    )
+    with ExitStack() as resources:
+        track_dir = root / "sam-source"
+        if local:
+            track_dir = (
+                Path(resources.enter_context(tempfile.TemporaryDirectory(dir=root, prefix="sam-"))) / "frames"
+            )
+        mask = subject_track(root, clip, args.point, args.sam, track_dir, sequence(), (w, h), selection=choice)
     if choice is not None:
         put(root / "selection.json", choice.info)
     masks = np.stack([mask[i] for i in range(n)])
     if not masks.any():
         raise ValueError("No subject was located at the selected point")
-    np.savez(root / "track.npz", masks=masks)
+    np.savez_compressed(root / "track.npz", masks=masks)
     torch.cuda.empty_cache()
-    subprocess.run([str(args.vda_python), str(Path(__file__).resolve()), str(root), "--vda-worker"], check=True)
+    vda_cmd = [str(args.vda_python), str(Path(__file__).resolve()), str(root), "--vda-worker"]
+    if args.defer_vda:
+        vda_cmd.append("--defer-vda")
+    if clip.get("reopen_video"):
+        # The external VDA environment need not use the same OpenCV build.
+        # Feed it the exact RGB pixels used by tracking and the renderer.
+        with subprocess.Popen(vda_cmd, stdin=subprocess.PIPE) as worker:
+            with worker.stdin:
+                for bgr in video_images(args.video, n, (w, h)):
+                    worker.stdin.write(np.ascontiguousarray(bgr[..., ::-1]))
+            if worker.wait():
+                raise subprocess.CalledProcessError(worker.returncode, vda_cmd)
+    else:
+        subprocess.run(vda_cmd, check=True)
+    if local:
+        return
     for i, _, _ in estimate(root, args.layers):
         if (i + 1) % 10 == 0:
             print("Geometry", i + 1, "/", n, flush=True)
@@ -129,7 +281,7 @@ def render(args):
     from route3_ff_motion.render import Render
     from route3_ff_visuals import writer
 
-    root = args.reuse or args.output
+    root = args.reuse or getattr(args, "input_root", args.output)
     clip = load(root)
     n = clip["count"]
     with np.load(root / "track.npz") as z:
@@ -152,12 +304,19 @@ def render(args):
     fps = args.fps or clip.get("fps", 24.0)
     arm = VERSIONS[args.version]
     stop = args.f_number
+    strength = RADIUS * max(w, h) / 1280
+    lens_setting = None
+    if args.background_radius is not None:
+        from src.ff_disparity import background_gain
+
+        lens_setting = background_gain(q, focus, masks, strength, args.background_radius)
+        strength *= lens_setting["gain"]
     weights = {"weights": args.r1, "shutter": args.r2, "alpha": args.alpha}
     transfer = args.neighbor_background and np.isfinite(stop)
     if transfer:
         weights["reveal"] = args.neighbor_weights
     net = Render(
-        args.output / "kernel",
+        (root if args.no_cache else args.output) / "kernel",
         weights,
         (arm,),
         not args.no_fast,
@@ -169,10 +328,15 @@ def render(args):
         (args.output / "frames").mkdir()
     start = time.monotonic()
     with writer(args.output / "bokeh.mp4", fps) as film, ExitStack() as resources:
+        video = None
+        if clip.get("reopen_video"):
+            video = video_images(args.video, n, (w, h))
+            resources.callback(video.close)
         if transfer:
             sequence = neighbors(root, masks, resources.enter_context(ThreadPoolExecutor(max_workers=3)))
-        for i, small, f in from_cache(root, n):
-            bgr = cv2.imread(str(root / f"input/{i + 1:05d}.png"))
+        inputs = from_cache(root, n) if args.geometry == "da3" else ((i, None, None) for i in range(n))
+        for i, small, f in inputs:
+            bgr = next(video) if video is not None else cv2.imread(str(root / f"input/{i + 1:05d}.png"))
             if bgr is None or bgr.shape[:2] != (h, w):
                 raise ValueError("Invalid cached source")
             y = net(
@@ -183,10 +347,12 @@ def render(args):
                 q[i].astype("f") / 255.0,
                 float(focus[i]),
                 roi=clip["roi"],
-                strength=RADIUS * max(w, h) / 1280,
+                strength=strength,
                 stop=stop,
                 adjacent=pair(masks, i, distances) if arm == "adaptive" else None,
                 observation=next(sequence) if transfer else None,
+                samples=args.samples,
+                scheme=args.pupil,
             )[arm]
             if np.isinf(stop):
                 np.testing.assert_array_equal(y, bgr[:, :, ::-1])
@@ -204,11 +370,39 @@ def render(args):
         "shape": [w, h],
         "f_number": "closed" if np.isinf(stop) else stop,
         "version": args.version,
+        "preset": args.preset,
+        "geometry": args.geometry,
+        "reopened_video": bool(clip.get("reopen_video")),
+        "samples": args.samples,
+        "pupil": args.pupil,
+        "deferred_vda": None if args.reuse else args.defer_vda,
+        "r1_weights": str(args.r1) if arm not in {"base", "plain"} else None,
+        "background_radius": lens_setting,
+        "camera_coordinates": "virtual"
+        if args.geometry == "local"
+        else clip.get("camera_coordinates", "as_cached"),
         "cached": bool(args.reuse),
         "gpu_controls": args.gpu_controls,
         "prune": args.prune,
         "neighbor_background": bool(transfer),
     }
+
+
+def set_render_defaults(args):
+    """A preset selects defaults. Explicit renderer or checkpoint arguments win."""
+    local = args.preset is not None
+    fast = args.preset == "local32"
+    args.version = args.version or ("R3" if local else "A")
+    args.samples = args.samples or (32 if fast else 96)
+    args.pupil = args.pupil or ("split" if fast else "legacy")
+    if local:
+        args.geometry = args.geometry or "local"
+        args.r1 = args.r1 or RUN.parent / "route3-ff-camera-2026-12-17/matched/net.pt"
+        args.gpu_controls = True
+        args.prune = True
+        if not args.reuse:
+            args.defer_vda = True
+    args.r1 = args.r1 or RUN / "shutter/weights/net.pt"
 
 
 def main():
@@ -228,17 +422,40 @@ def main():
     )
     p.add_argument("--limit", type=int)
     p.add_argument("--fps", type=float)
-    p.add_argument("--version", choices=VERSIONS, default="A")
+    p.add_argument(
+        "--preset",
+        choices=("local32", "local96"),
+        help="Local R3 with matched R1. Defaults stay unchanged when omitted.",
+    )
+    p.add_argument(
+        "--version", choices=VERSIONS, help="Explicit network version (default A unless using a preset)"
+    )
+    p.add_argument(
+        "--geometry",
+        choices=["da3", "local"],
+        help="Camera path (default: da3 for new input, stored geometry for reuse)",
+    )
+    p.add_argument("--samples", type=int, choices=[16, 32, 48, 64, 96], help="Pupil samples per frame")
+    p.add_argument("--pupil", choices=["legacy", "disk", "split"], help="Aperture point distribution")
+    p.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Keep only the rendered files and run.json. Temporary working files stay on the output volume",
+    )
     p.add_argument(
         "--long-side", type=int, default=1280, help="Even input long side, 512 to 1280, before caching"
     )
     p.add_argument("--f-number", type=float, default=1.4, help="Reference f-number. inf closes the aperture")
+    p.add_argument(
+        "--background-radius", type=float, help="Median requested far-side radius in px at f/1.4 (optional)"
+    )
     p.add_argument("--png", action="store_true", help="Also save uncompressed outputs as lossless PNGs")
     p.add_argument(
         "--prune",
         action="store_true",
         help="Cull background splats outside the active correction area (R2, R2J or R3)",
     )
+    p.add_argument("--defer-vda", action="store_true", help="Lower VDA memory with the full temporal window")
     p.add_argument("--gpu-controls", action="store_true", help="Move dense image statistics to the GPU")
     p.add_argument("--no-fast", action="store_true", help="Use gsplat for both surfaces")
     p.add_argument("--vda-python", type=Path, default=ROOT.parent / "envs/conda-magicbokeh/bin/python")
@@ -247,7 +464,7 @@ def main():
     p.add_argument("--sam", type=Path, default=ROOT.parent / "ext-sam2-20261216/sam2.1_hiera_large.pt")
     p.add_argument("--layers", type=Path, default=DEFAULT / "layers-v3/step-2400.pt")
     p.add_argument("--alpha", type=Path, default=ROOT / "outputs/route3-ff-alpha-2026-12-16/fit/alpha.pt")
-    p.add_argument("--r1", type=Path, default=RUN / "shutter/weights/net.pt")
+    p.add_argument("--r1", type=Path, help="Override the contour network checkpoint")
     p.add_argument("--r2", type=Path, default=RUN / "shutter/plates/fit/net.pt")
     p.add_argument(
         "--neighbor-background",
@@ -260,6 +477,7 @@ def main():
     p.add_argument("--vda-worker", action="store_true", help=argparse.SUPPRESS)
     p.set_defaults(bridge=False, window=11, resolution=392)
     args = p.parse_args()
+    set_render_defaults(args)
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         p.error("Set CUDA_VISIBLE_DEVICES to your allocated GPU")
     cv2.setNumThreads(1)
@@ -267,6 +485,14 @@ def main():
         return controls(args)
     if not args.reuse and (args.video is None or not args.point or not all(0 <= v <= 1 for v in args.point)):
         p.error("Pass --source with a normalized --point, or --reuse")
+    if args.reuse and args.defer_vda:
+        p.error("--reuse reads existing disparity. No VDA pass is made.")
+    if args.reuse and args.no_cache:
+        p.error("--reuse creates no new input cache. The original cache is always read-only.")
+    if args.geometry is None:
+        args.geometry = load(args.reuse).get("geometry", "da3") if args.reuse else "da3"
+    if args.reuse and args.geometry == "da3" and not (args.reuse / "gaussians").is_dir():
+        p.error("A local cache contains no DA3 geometry. Use --geometry local.")
     if args.reuse and (args.point or args.limit is not None or args.whole_subject):
         p.error("Reused clips keep the full original track")
     if args.neighbor_background and args.version != "R3":
@@ -275,6 +501,8 @@ def main():
         p.error("Unsupported output size")
     if not args.f_number >= 1 or (args.fps is not None and (not np.isfinite(args.fps) or args.fps <= 0)):
         p.error("Expected f-number >= 1 and positive FPS")
+    if args.background_radius is not None and not 0 < args.background_radius < float("inf"):
+        p.error("--background-radius expects a finite positive radius")
     if args.limit is not None and args.limit < 3:
         p.error("At least three frames are required")
     import torch
@@ -282,13 +510,24 @@ def main():
     torch.set_num_threads(2)
     start = time.monotonic()
     args.output.mkdir(exist_ok=False, parents=True)
-    if not args.reuse:
-        extract(args)
-        geometry(args)
-        torch.cuda.empty_cache()
-    report = render(args)
+    with ExitStack() as resources:
+        if not args.reuse:
+            inputs = argparse.Namespace(**vars(args))
+            if args.no_cache:
+                inputs.output = resources.enter_context(transient_input(args.output))
+            if inputs.geometry == "local":
+                prepare_local(inputs)
+            else:
+                extract(inputs)
+            geometry(inputs)
+            args.input_root = inputs.output
+            torch.cuda.empty_cache()
+        report = render(args)
     report.update(
-        total_s=time.monotonic() - start, point=args.point, prior_seed=None if args.reuse else args.prior_seed
+        total_s=time.monotonic() - start,
+        point=args.point,
+        cache_saved=not args.no_cache and not args.reuse,
+        prior_seed=None if args.reuse or args.geometry == "local" else args.prior_seed,
     )
     put(args.output / "run.json", report)
     print(json.dumps(report), flush=True)

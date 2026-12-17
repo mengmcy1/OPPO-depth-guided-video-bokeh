@@ -104,3 +104,74 @@ def temporal_near(fields, mask, source, focus, lens_px, neighbours):
     front = z.copy()
     front[y[selected], x[selected]] = 1.0 / (revised[selected] / lens_px + 1.0 / focus)
     return dict(fields, z=front, z2=np.maximum(front, fields["z2"])), int(selected.sum())
+
+
+def focal_backing(back, focus, distance):
+    """Diagnostic prior. Outside the tracked subject put rear depth at least at focus.
+
+    If the visible surface is farther than focus, z2 >= z already satisfies
+    the bound. Leave the colour fixed to measure the depth effect separately.
+    This is a hypothesis about occluders, not measured hidden geometry.
+    """
+    if isinstance(back, np.ndarray):
+        return np.where(distance < 0, np.maximum(back, focus), back)
+    import torch
+
+    return torch.where(distance < 0, back.clamp_min(float(focus)), back)
+
+
+def near_support(signed, d):
+    """Near-side exclusion used by the shutter model.
+
+    The tracked subject need not be foremost. Use signed disparity before
+    subject protection and allow only exterior samples to flag an occluder.
+    """
+    import torch
+    from torch.nn import functional as F
+
+    from .ff_defocus import smooth
+
+    near = torch.where(d < 0, signed, torch.zeros_like(signed))
+    return smooth((F.max_pool2d(near, 17, 1, 8) - 1.0) / 2.0)
+
+
+def keep_optical(prediction, base, signed, d):
+    """Trust the physical image near occluders, with a smooth radius transition."""
+    import torch
+
+    return torch.lerp(prediction, base, near_support(signed, d))
+
+
+def extend_focus(rgb, z, back, rear, d, focus, lens):
+    """Add the focused layer underneath a closer occluder.
+
+    For a front splat a radius r in front of focus, only a strip of roughly
+    r pixels can be uncovered. Use the first supported neighbourhood in the
+    tracked region as a colour donor. The new points have zero nominal CoC.
+    All fields except rear depth and radiance remain frozen. No GT labels
+    or future frames are used. z and lens are at the actual aperture.
+    """
+    import torch
+
+    from .ff_defocus import box, smooth
+
+    r = (z.reciprocal() - 1.0 / float(focus)) * lens
+    # Signed distance is measured between pixel centres.
+    band = (d < 0) & (r > 0.5) & (r + d > -1.0)
+    confidence = smooth(r - 0.5) * smooth(r + d + 1.0)
+    supported = (d > 1).float()
+    values = torch.cat((supported[None], (rgb * supported[..., None]).movedim(2, 0)), 0)[None]
+    colour = torch.zeros_like(rgb)
+    mass = torch.zeros_like(r)
+    for width in (7, 15, 31, 63):
+        stats = box(values, width)[0]
+        w = stats[0]
+        choose = band & (mass < 0.08) & (w > mass)
+        mass = torch.where(choose, w, mass)
+        colour = torch.where(
+            choose[..., None], stats[1:].movedim(0, 2) / w.clamp_min(1.0e-6)[..., None], colour
+        )
+    g = confidence * smooth(mass / 0.08)
+    rho = torch.lerp(back.reciprocal(), torch.full_like(back, 1.0 / float(focus)), g)
+    new_depth = torch.where(g > 0, torch.maximum(z, rho.reciprocal()), back)
+    return new_depth, torch.lerp(rear, colour, g[..., None])

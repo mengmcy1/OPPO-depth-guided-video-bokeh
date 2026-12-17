@@ -14,7 +14,7 @@ from route3_ff_video import DEFAULT
 from route3_ovg_data import srgb_to_linear
 
 from src.aperture_renderer import aperture_disk, linear_to_srgb
-from src.ff_detail import lift
+from src.ff_detail import lift, window_intrinsics
 from src.ff_disparity import disparity_surfaces
 from src.ff_pupil import prefilter, step_backing
 from src.ff_splat import build_frame, integrate
@@ -34,7 +34,7 @@ def fields(net, name, number):
     else:
         images = [np.load(folder / f"inputs/{j:06d}.npy") for j in range(start, stop)]
     images = [srgb_to_linear(i.astype("f") / 255.0) for i in images]
-    intr = np.repeat(np.median(data["predicted_K"], axis=0)[None], len(images), axis=0)
+    intr = window_intrinsics(data["predicted_K"], part["native_shape"], images[0].shape[:2])
     inp = window(images, data, number - start, intr)
     frozen, tear, head = net
     feat, _, t = encode(frozen, tear, inp)
