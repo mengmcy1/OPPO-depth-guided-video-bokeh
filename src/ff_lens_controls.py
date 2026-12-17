@@ -126,7 +126,7 @@ def nearest(seed, device):
     return torch.as_tensor(dist, device=device), torch.as_tensor(table[lab], device=device)
 
 
-def backed(rgb, fields, mask, focus, lens_px, *, resolve):
+def backed(rgb, fields, mask, focus, lens_px, *, resolve, refine=None):
     """Project the same classified near and far strips as step_backing."""
     z = fields["z"]
     coc0 = (1 / z - 1 / float(focus)) * lens_px
@@ -171,6 +171,8 @@ def backed(rgb, fields, mask, focus, lens_px, *, resolve):
         prior = ((coc - fr) / gap.clamp_min(0.01)).clamp(0, 1)
         alpha = (((dc * (rgb - fcol)).sum(-1) + 0.01 * prior) / (norm + 0.01)).clamp(0, 1)
         edited = valid & tensor(hi - lo > 1.25) & (dn <= 7) & (df <= 7) & (norm > 0.015)
+        if refine is not None:
+            alpha = refine(alpha=alpha, prior=prior, edited=edited, coc=coc, nr=nr, fr=fr, fcol=fcol, rgb=rgb)
         coc = torch.where(edited, torch.where(alpha > 0.5, nr, fr), coc)
         front = torch.where(edited, 1 / (1 / float(focus) + coc / lens_px), front)
         visible = torch.where((edited & (alpha <= 0.5) & (alpha > 0.1))[..., None], fcol, rgb)

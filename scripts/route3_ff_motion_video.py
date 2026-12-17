@@ -27,6 +27,9 @@ full-resolution PNG files. Keep the source unchanged until completion.
 --pupil split also shares the antialias filter between the source and sensor.
 --preset local32 selects R3, the retrained local rim, split disk, deferred
 VDA, GPU controls and pruning. Use local96 for the quality comparison.
+For local fixed focus, --guard-steps checks disconnected colour-based
+depth changes and integrates untracked edge pixels. --filter-plate
+prefilters the shutter background before the pupil sum. Both are opt-in.
 For a video-only run, add --no-cache explicitly:
   python scripts/route3_ff_motion_video.py NEW_DIR --source VIDEO --point .4 .66 --preset local32 --no-cache
 
@@ -474,6 +477,8 @@ def render(args):
                 samples=args.samples,
                 scheme=args.pupil,
                 response=response,
+                guard_steps=args.guard_steps,
+                filter_plate=args.filter_plate,
             )
             y = net(*frame, stop=frame_stop, **lens)[arm]
             if edge_blend == "single":
@@ -515,6 +520,8 @@ def render(args):
         "gpu_controls": args.gpu_controls,
         "prune": args.prune,
         "neighbor_background": bool(transfer),
+        "guard_steps": args.guard_steps,
+        "filter_plate": args.filter_plate,
         **response_info,
         **compensation,
     }
@@ -658,6 +665,16 @@ def main():
         const="dual",
         help="Single local pass or two aperture renders (default for this flag) at depth transitions. Implies --input-aperture-ratio auto if omitted.",
     )
+    p.add_argument(
+        "--guard-steps",
+        action="store_true",
+        help="Check connected components of untracked foreground edits and antialias their edges",
+    )
+    p.add_argument(
+        "--filter-plate",
+        action="store_true",
+        help="Filter the shutter background for finite pupil sampling before exposing it",
+    )
     p.add_argument("--aperture-weights", type=Path, help="Optional auto input aperture checkpoint")
     p.add_argument("--response-weights", type=Path, help="Matching supervised spatial or angular checkpoint")
     p.add_argument("--png", action="store_true", help="Also save uncompressed outputs as lossless PNGs")
@@ -717,9 +734,12 @@ def main():
             p.error(str(exc))
     if args.aperture_edges and args.input_aperture_ratio is None:
         args.input_aperture_ratio = "auto"
-    if (args.near_response or args.input_aperture_ratio == "auto") and not args.preset:
+    clean_edges = args.guard_steps or args.filter_plate
+    if (args.near_response or args.input_aperture_ratio == "auto" or clean_edges) and not args.preset:
         args.preset = "local32"
     set_render_defaults(args)
+    if clean_edges and (args.rack_focus or args.geometry != "local" or args.version != "R3"):
+        p.error("--guard-steps and --filter-plate require fixed-focus local R3. Use --preset local32.")
     try:
         set_response(args)
         if args.input_aperture_ratio is not None or args.aperture_weights:

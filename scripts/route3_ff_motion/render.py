@@ -134,7 +134,18 @@ class Render:
         occluder="off",
         inspect_rays=None,
         response=None,
+        step_refiner=None,
+        guard_steps=False,
+        filter_plate=False,
     ):
+        if guard_steps:
+            if step_refiner is not None or "adaptive" not in self.variants or fields is not None:
+                raise ValueError("Step protection requires the local adaptive renderer and its own refiner")
+            from src.ff_edge_step import StepFilter
+
+            step_refiner = StepFilter()
+        if filter_plate and not self.variants & {"adaptive", "offset"}:
+            raise ValueError("A filtered plate requires the joint lens path")
         if response is not None:
             if "adaptive" not in self.variants or fields is not None or inspect_rays is not None:
                 raise ValueError("Expected one fixed-focus local response observer")
@@ -175,6 +186,12 @@ class Render:
         opts = {"front_raster": self.fast, "refine_depth": self.fast.subdivide} if self.fast is not None else {}
         if self.device_controls:
             opts["backing_fn"] = controls.backed
+        if step_refiner is not None:
+            from functools import partial
+
+            if not self.device_controls:
+                raise ValueError("Use device controls to refine step assignments")
+            opts["backing_fn"] = partial(controls.backed, refine=step_refiner)
         if samples < 2:
             raise ValueError("Choose at least two aperture samples")
         samples = 1 if np.isinf(stop) else samples
@@ -310,6 +327,7 @@ class Render:
                         samples=samples,
                         scheme=scheme,
                         prune=self.prune,
+                        filter_plate=filter_plate,
                     )
                 else:
                     first = compose_plate(
@@ -342,6 +360,12 @@ class Render:
             from src.ff_aperture_response import features
 
             outputs["adaptive"] = response(features(outputs, x, inspect_rays))
+        if guard_steps and step_refiner.data is not None:
+            # One sensor frame, one resolved map. The learned plate and
+            # motion branch remain unchanged inside the tracked subject.
+            frame = outputs["adaptive"][0].movedim(0, -1)
+            rear = x[0, 9:12].movedim(0, -1)
+            outputs["adaptive"] = step_refiner.composite(frame, rear).movedim(-1, 0)[None]
         result = {}
         for key in self.variants:
             y = outputs[key]

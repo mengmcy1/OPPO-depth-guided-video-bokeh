@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,">
+<title>轮廓复核 · 逐帧对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1116;color:#f4f8f9;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1400px,100%);padding:18px 24px 28px;margin:auto}
+h1{font-size:clamp(19px,2.4vw,25px);margin:0}button,select{min-height:40px;cursor:pointer;color:inherit;background:#18232c;border:1px solid #354553;border-radius:8px;font:inherit;padding:6px 10px}
+button[aria-pressed=true],button:hover,select:hover,#play{background:#163a35;border-color:#68d3ba;color:#dcfff8}
+a{color:#82e4cb;text-underline-offset:3px}span,small,p{color:#b8cdd9}p{margin:7px 0}
+header,nav,aside,.row,.group,figure div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+main>header,.row,aside,figure div{justify-content:space-between}header{margin-bottom:12px}nav{margin:12px 0}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:8px auto}
+figure{margin:0;min-width:0}figure div{padding:4px 0 8px}figure b{font-size:14px;color:#81dbc4}
+canvas{display:block;width:100%;max-height:clamp(200px,calc(100vh - 330px),680px);object-fit:contain;background:#101922;cursor:crosshair;touch-action:manipulation}
+.pixels canvas{image-rendering:pixelated}
+#slide{width:100%;margin:10px 0;accent-color:#70d8bd}#count{font-variant-numeric:tabular-nums;min-width:67px}
+#message{color:#8be7cb;font-size:14px;min-height:22px}
+footer{padding-top:8px;border-top:1px solid #243038;margin-top:13px;font-size:14px}
+dialog{background:#0d171c;width:min(1280px,97vw);padding:8px;border:1px solid #28574a;border-radius:8px}
+dialog::backdrop{background:#000d}video{width:100%;max-height:80vh;display:block}
+@media(max-width:760px){main{padding:10px}button,select{padding:5px 8px;font-size:14px}section{gap:4px}figure div{gap:4px}
+small{font-size:12px}header,.group,nav,.row{gap:5px}figure b{display:none}section.stack{grid-template-columns:1fr}canvas{max-height:40vh}}
+</style></head>
+<body>
+<main>
+<header><h1>轮廓复核 · 逐帧对照</h1><div class="group"><button id="film">看修正整段</button><a id="download" download>下载 MP4</a><a id="back" href="../motion-full/">原对比页</a></div></header>
+<nav id="tabs" aria-label="裁块"></nav>
+<div class="row"><span id="tip"></span><span id="message" aria-live="polite"></span></div>
+<section id="pair">
+<figure><div><b>左侧</b><select id="l" aria-label="左侧版本"></select><span id="ls"></span></div><canvas id="a"></canvas></figure>
+<figure><div><b>右侧</b><select id="r" aria-label="右侧版本"></select><span id="rs"></span></div><canvas id="b"></canvas></figure>
+</section>
+<input id="slide" type="range" min="1" max="33" step="1" value="12" aria-label="帧号">
+<div class="row"><div class="group"><button id="play">播放</button><button id="prev" aria-label="上一帧">‹</button><span id="count"></span><button id="next" aria-label="下一帧">›</button><div class="group" id="pins"></div></div>
+<div class="group"><select id="speed" aria-label="速度"><option value="1">原速</option><option value=".5" selected>0.5 倍</option><option value=".25">0.25 倍</option></select><button id="loop">短循环</button><button id="zoom">放大 2 倍</button><button id="pixels">像素显示</button></div></div>
+<footer>
+<p>两栏同步，无损裁块。点画面可在同一位置放大，按空格播放或暂停，左右键逐帧。左栏默认是你刚看到的新版，右栏是本次修正候选。</p>
+<p id="desc"></p>
+</footer>
+<dialog id="overlay"><header><b id="movieLabel"></b><button id="close">关闭</button></header><video id="movie" muted playsinline loop controls></video></dialog>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const sets={
+ jump:["山羊 · 跳点放大",172,176,"留意左石边右侧。第 12 和 13 帧的亮点出现在不同高度。",[9,10,12,13,14]],
+ left:["左侧石头",376,276,"看顶边和右侧斜面，也可以放大靠画面最左的几块。",[12,13,19,26,29]],
+ middle:["中间石头",424,256,"看独立石块的上沿，尤其左上方与草地交界处。",[10,12,13,14,19]],
+ right:["右侧山坡",560,304,"留意山羊脚下和画面右侧的层层石块。",[14,19,22,26,29]],
+ swan:["天鹅头顶",224,116,"跟随头顶裁切。看绿色背景里的斜纹，同时留意羽毛轮廓。",[11,13,16,22,27]]
+}
+const labels={single:"上次新版",fix:"第二版修正",first:"第一版修正",raw:"原片",ATB:"ATB",reference:"背景 256 次采样"}
+const [init,f]=location.hash.slice(1).split("-")
+let mode=Object.hasOwn(sets,init)?init:"jump",i=Number(f)||12,play=!f,small=false,zoom=1,px=.5,py=.5,busy=true
+let images=[],serial=0,clock=0
+const cache=new Map(), n=()=>mode==="swan"?50:33, scene=()=>mode==="swan"?"swan":"goat"
+function button(parent,text,handler){const b=document.createElement("button");b.textContent=text;b.onclick=handler;parent.append(b);return b}
+const tabs={}
+for(const k of Object.keys(sets))tabs[k]=button($("tabs"),sets[k][0],()=>{if(k===mode)return
+ const changed=mode==="swan"||k==="swan";mode=k
+ if(changed){i=k==="swan"?16:12;small=false}zoom=1;load()})
+function source(id){
+ const key=mode+"-"+id
+ if(cache.has(key)){const x=cache.get(key);cache.delete(key);cache.set(key,x);return x}
+ const x=new Image();x.decoding="async";x.src=key+".webp"
+ const promise=x.decode().then(()=>x)
+ cache.set(key,promise);if(cache.size>5)cache.delete(cache.keys().next().value)
+ return promise
+}
+function pressed(button,value){button.setAttribute("aria-pressed",String(value))}
+function status(){
+ $("slide").max=n();$("slide").value=i;$("count").textContent=i+" / "+n()
+ $("play").textContent=play?"暂停":"播放";pressed($("loop"),small)
+ $("zoom").textContent=zoom===1?"放大 2 倍":"恢复全幅";pressed($("zoom"),zoom>1)
+ for(const b of $("pins").children)pressed(b,Number(b.dataset.index)===i)
+}
+function draw(){
+ status();if(busy)return
+ const [,w,h]=sets[mode],cols=mode==="swan"?8:6
+ const u=((i-1)%cols)*w,v=Math.floor((i-1)/cols)*h
+ const cropW=w/zoom,cropH=h/zoom,x=Math.min(w-cropW,Math.max(0,Math.round(px*w-cropW/2))),y=Math.min(h-cropH,Math.max(0,Math.round(py*h-cropH/2)))
+ for(let j=0;j<2;j++){
+   const canvas=$(j?"b":"a");if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   const ctx=canvas.getContext("2d",{alpha:false});ctx.imageSmoothingEnabled=!$("pair").classList.contains("pixels")
+   ctx.drawImage(images[j],u+x,v+y,cropW,cropH,0,0,w,h)
+ }
+}
+function seek(frame){play=false;i=(frame+n()-1)%n()+1;draw()}
+function range(){const a=sets[mode][4];return small?[Math.max(1,a[0]-1),Math.min(n(),a.at(-1)+1)]:[1,n()]}
+function toggle(){play=!play;clock=performance.now();status()}
+function tick(now){
+ if(play&&!busy){
+   const step=1000/(24*Number($("speed").value))
+   if(now-clock>=step){const [lo,hi]=range();i=i<lo||i>=hi?lo:i+1;clock=Math.max(now-step,clock+step);draw()}
+ }
+ requestAnimationFrame(tick)
+}
+async function load(){
+ const request=++serial;busy=true
+ for(const k of Object.keys(tabs))pressed(tabs[k],k===mode)
+ $("message").textContent="正在准备无损帧…"
+ const [,w,h,tip,pins]=sets[mode];$("tip").textContent=tip
+ i=Math.max(1,Math.min(i,n()))
+ $("pins").replaceChildren()
+ for(const num of pins){button($("pins"),num,()=>seek(num)).dataset.index=num}
+ for(const k of ["l","r"]){
+   const s=$(k),prior=s.value|| (k==="l"?"single":"fix")
+   s.replaceChildren()
+   for(const [key,label] of Object.entries(labels)){
+    if((key==="reference"&&mode!=="swan")||(key==="first"&&mode==="swan"))continue
+    s.add(new Option(key==="fix"&&mode==="swan"?"背景预滤波":label,key))
+   }
+   s.value=[...s.options].some(o=>o.value===prior)?prior:(k==="l"?"single":"fix")
+ }
+ $("download").href=scene()+".mp4";$("download").download="OPPO-"+scene()+"-candidate.mp4"
+ $("back").href="../motion-full/#"+scene()+"-single"
+ $("desc").textContent=mode==="swan"?"天鹅完整 50 帧。候选只预滤轮廓附近的背景层，仍用 32 次光圈采样。256 次仅作数值参照。":"山羊沿用同一片段的 33 帧。第一版检查由颜色新划入前景的小块。第二版再剔除分层后残留的小点，并在相邻像素间补足缺失的边缘过渡。未对视频做时间平均。"
+ $("pair").classList.toggle("stack",mode!=="jump")
+ status()
+ try{
+   const data=await Promise.all([source($("l").value),source($("r").value)])
+   if(request!==serial)return
+   const cols=mode==="swan"?8:6
+   if(data.some(img=>img.width!==w*cols||img.height!==h*Math.ceil(n()/cols)))throw Error("size")
+   images=data;busy=false;clock=performance.now()
+   $("message").textContent=w+" × "+h+" 原始像素";draw()
+ }catch(err){if(request===serial){$("message").textContent="未能读入裁块，可先看整段 MP4";play=false;status()}}
+}
+$("l").onchange=$("r").onchange=load
+$("prev").onclick=()=>seek(i-1);$("next").onclick=()=>seek(i+1)
+$("slide").oninput=e=>seek(Number(e.target.value));$("play").onclick=toggle
+$("pixels").onclick=()=>{pressed($("pixels"),$("pair").classList.toggle("pixels"));draw()}
+$("loop").onclick=()=>{small=!small;const [lo,hi]=range();if(i<lo||i>hi)i=lo;draw()}
+function enlarge(x,y){zoom=zoom===1?2:1;px=x;py=y;draw()}
+$("zoom").onclick=()=>enlarge(.5,.5)
+for(const id of ["a","b"])$(id).onclick=e=>{
+ if(busy)return;const rect=e.target.getBoundingClientRect(),[,w,h]=sets[mode]
+ const s=Math.min(rect.width/w,rect.height/h)
+ enlarge((e.clientX-rect.left-rect.width/2)/(w*s)+.5,(e.clientY-rect.top-rect.height/2)/(h*s)+.5)
+}
+$("film").onclick=()=>{
+ play=false;status();$("movieLabel").textContent=(scene()==="goat"?"山羊 · 33 帧":"天鹅 · 50 帧")+" · 本次修正候选"
+ const v=$("movie");v.replaceChildren()
+ for(const [ext,mime] of [["mp4","video/mp4"],["webm","video/webm"]]){
+    const src=document.createElement("source");src.type=mime;src.src=scene()+"."+ext;v.append(src)
+ }
+ $("overlay").showModal();v.load();v.play().catch(()=>{})
+}
+$("close").onclick=()=>$("overlay").close()
+$("overlay").onclose=()=>$("movie").pause()
+window.onkeydown=e=>{if($("overlay").open||["INPUT","SELECT"].includes(e.target.tagName))return
+ if(e.code==="Space"){e.preventDefault();toggle()}
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();seek(i+(e.key==="ArrowLeft"?-1:1))}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden){play=false;status()}})
+load();requestAnimationFrame(tick)
+</script></body></html>

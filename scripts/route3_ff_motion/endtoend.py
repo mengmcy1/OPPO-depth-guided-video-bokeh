@@ -84,6 +84,7 @@ def driver(args):
                         step,
                         *(["--defer-vda"] if args.defer_vda else []),
                         *(["--matched"] if args.matched else []),
+                        *(["--edge-arm", args.edge_arm] if args.edge_arm else []),
                         *(["--active-windows"] if args.active_windows else []),
                         *(["--compact-splat"] if args.compact_splat else []),
                     ],
@@ -127,6 +128,7 @@ def driver(args):
     }
     stats = {
         "version": args.version,
+        "edge_arm": args.edge_arm,
         "defer_vda": args.defer_vda,
         "matched": args.matched,
         "active_windows": args.active_windows,
@@ -329,7 +331,8 @@ def worker(args):
         from src.ff_subject import distance_at, pair
 
         with np.load(folder / "controls.npz") as c:
-            q = c["q"].astype("f") / 255.0
+            native = c["q"]
+            q = native.astype("f") / 255.0
             fd = c["focus"]
         masks = np.load(dest / "track.npz")["masks"]
         m = np.stack(
@@ -351,6 +354,25 @@ def worker(args):
             HOME.parent / "route3-ff-stability-2026-12-17/raster" if args.active_windows else HOME / "kernel"
         )
         method = Render(cache, params, (arm,), device_controls=True, prune=True, compact=args.compact_splat)
+        if args.edge_arm:
+            from types import SimpleNamespace
+
+            from route3_ff_motion.input_aperture import calibrate, check
+            from src.ff_disparity import background_gain
+            from src.ff_input_aperture import adjusted, discontinuity, single
+
+            calibration = SimpleNamespace(
+                input_aperture_ratio="auto",
+                geometry="local",
+                f_number=1.4,
+                aperture_weights=None,
+                rack_focus=None,
+            )
+            check(calibration)
+            _, state = calibrate(calibration, dest, {}, native, fd, masks, RADIUS, None)
+            radius = background_gain(native, fd, masks, RADIUS, 8)["native_px"] * 0.8
+            info.update(input_variance=state["used"], calibration_s=state["seconds"], core_s=0.0)
+        del native
 
         def sequence():
             geometry = (
@@ -359,9 +381,13 @@ def worker(args):
                 else estimate(dest, DEFAULT / "layers-v3/step-2400.pt", save=False)
             )
             for (bgr, _), (i, small, f) in zip(source(), geometry, strict=True):
+                tic = time.monotonic()
                 disparity = cv2.resize(q[i], (1024, 576), interpolation=cv2.INTER_AREA)
                 neighbors = pair(m, i, dist) if arm == "adaptive" else None
-                yield method(
+                if args.edge_arm:
+                    gate = discontinuity((disparity - float(fd[i])) * (RADIUS * 0.8), m[i], radius)
+                    disparity = adjusted(disparity, float(fd[i]), state["used"], gate)
+                image = method(
                     bgr,
                     small,
                     f,
@@ -372,11 +398,22 @@ def worker(args):
                     adjacent=neighbors,
                     samples=LOCAL.get(args.version, 96),
                     scheme={"disk32": "disk", "split32": "split"}.get(args.version, "legacy"),
+                    guard_steps=args.edge_arm in ("steps", "both"),
+                    filter_plate=args.edge_arm in ("plate", "both"),
                 )[arm]
+                if args.edge_arm:
+                    raw = cv2.resize(bgr, (1024, 576), interpolation=cv2.INTER_AREA)[:, :, ::-1]
+                    image = single(raw, image, state["used"], gate)
+                    info["core_s"] += time.monotonic() - tic
+                yield image
 
         encode(sequence())
         info.update(fallbacks=method.fast.fallbacks, dense_retries=method.fast.dense_retries)
     torch.cuda.synchronize()
+    if sys.platform == "linux":
+        import resource
+
+        info["worker_peak_rss_mib"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     info["reserved"] = max(info.get("reserved", 0.0), torch.cuda.max_memory_reserved() / 2**30)
     put(dest / ("prior-worker.json" if stage == "prior" else stage + ".json"), info)
 
@@ -396,11 +433,18 @@ if __name__ == "__main__":
     parser.add_argument("--atb-python", type=Path, default=ROOT.parent / "envs/conda-any2bokeh/bin/python")
     parser.add_argument("--defer-vda", action="store_true")
     parser.add_argument("--active-windows", action="store_true")
+    parser.add_argument(
+        "--edge-arm",
+        choices=["single", "steps", "plate", "both"],
+        help="Measure one matched single-pass input-aperture setting",
+    )
     parser.add_argument("--compact-splat", action="store_true")
     parser.add_argument("--matched", action="store_true", help="Use retrained local R1")
     args = parser.parse_args()
     if args.matched and args.version not in LOCAL:
         parser.error("Matched R1 is for the local camera")
+    if args.edge_arm and (args.version != "split32" or not args.matched):
+        parser.error("--edge-arm matches the split32 --matched preset")
     if args.stage:
         import torch
 

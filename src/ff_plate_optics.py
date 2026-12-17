@@ -152,6 +152,7 @@ def joint_lens(
     rear_field=None,
     discrete=True,
     scheme="legacy",
+    filter_plate=False,
 ):
     """Return the focused-layer control and the additional local-DoF experiment."""
     if samples == 1:
@@ -172,8 +173,17 @@ def joint_lens(
             radius, far = radius.clamp_max(limit), far.clamp_max(limit)
         fill = hidden, far
     foreground = interior_radius(signed, dist, radius)
+    emitters = plate
+    if filter_plate:
+        # Match the finite pupil footprint on this *second* background layer.
+        # Keep the unfiltered pinhole estimate in layer_change. Applying the
+        # blur there as well would leave input texture on the exposed side.
+        from .ff_pupil import prefilter
+
+        emitters = prefilter(plate[0].movedim(0, -1), -radius[0, 0], samples, 1.35)
+        emitters = emitters.movedim(-1, 0)[None]
     rear, delta = camera_lens(
-        plate,
+        emitters,
         radius,
         samples,
         camera=camera,

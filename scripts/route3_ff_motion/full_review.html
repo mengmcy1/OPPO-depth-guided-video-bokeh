@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>完整视频 · 虚化对照</title>
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1116;color:#edf5f6;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1328px;margin:auto;padding:18px 24px 34px}
+header,.tools,.line,.group,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.tools,.line{justify-content:space-between}header{padding-bottom:12px} h1{font-size:clamp(19px,2.4vw,25px);margin:0}
+small,p,footer,span{color:#b2c6d1}small,footer{font-size:13px}p{margin:8px 0}a{color:#86e2ce;text-underline-offset:3px}
+button,select{min-height:41px;padding:7px 13px;border-radius:7px;border:1px solid #354955;background:#17222b;color:inherit;font:inherit;cursor:pointer}
+button:hover,button:focus-visible,select:focus-visible{border-color:#77d3c4}
+button[aria-pressed=true],#toggle{background:#103b35;border-color:#64c4ad;color:#d6fff5}#toggle{min-width:75px}
+.stage{position:relative;background:#101c21;overflow:hidden;margin-top:14px;border-radius:7px;width:100%;aspect-ratio:16/9;max-height:calc(100vh - 290px);min-height:220px}
+.stage.wide{aspect-ratio:1600/976}
+.stage video,.stage img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+#status{position:absolute;top:10px;left:12px;font-size:14px;color:#d5efe8;background:#0b161dcf;border-radius:5px;padding:5px 12px}#status:empty{display:none}
+#position{accent-color:#88dec5;width:100%;cursor:pointer;margin:11px 0 7px}
+#count{font-variant-numeric:tabular-nums;min-width:74px;text-align:center}
+#download{margin-left:6px}footer{border-top:1px solid #263944;padding-top:10px;margin-top:13px}
+#note{color:#dce7e9}#stage:fullscreen{background:black;max-height:none;cursor:pointer}
+#stage:fullscreen video{height:100%;width:100%}
+@media(max-width:760px){main{padding:12px}.group,nav{gap:5px}button,select{padding:7px 10px;min-height:42px;font-size:14px}.stage{max-height:none;min-height:0}header{gap:4px}small{font-size:12px}}
+</style></head>
+<body><main>
+<header><h1>完整视频 · 虚化对照</h1><small id="meta"></small></header>
+<div class="tools"><nav id="scenes" aria-label="片段"></nav><nav id="modes" aria-label="版本"></nav></div>
+<div class="stage" id="stage"><img id="poster" alt=""><div id="status" role="status">准备视频…</div></div>
+<input type="range" min="1" value="1" id="position" aria-label="帧号" step="1">
+<div class="line">
+<div class="group"><button id="toggle">播放</button><button id="prev" aria-label="上一帧">‹</button><span id="count"></span><button id="next" aria-label="下一帧">›</button><button id="mark"></button></div>
+<div class="group"><select id="speed" aria-label="播放速度"><option value="1">原速</option><option value="0.5">0.5 倍</option><option value="0.25">0.25 倍</option></select><button id="loop" aria-pressed="true">循环</button><button id="expand">全屏</button><a id="download" download>下载 MP4</a></div>
+</div>
+<p id="note"></p>
+<footer id="legend">点视频或按空格播放、暂停，左右键逐帧查看。切换版本保留当前帧。四格依次为左上原片、右上 ATB、左下原固定跟焦、右下新版。<br>标准档 K16。ATB 原生 576p，放大至 720p。新旧高斯均为 720p，采用相同跟踪和视差。山羊展示此前的前 33 帧。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const scenes={dog:["跑犬",60,34,"先看奔跑和转身是否自然，再慢放第 23–25 帧的身侧和第 33–35 帧的白爪。"],swan:["天鹅",50,16,"先看完整游动过程，再看第 15–17 帧头顶和绿叶交界处。"],goat:["山羊",33,10,"看左下石头的右边缘。第 10 帧的亮点很小，下载高清版或全屏查看。"]}
+const modes={single:"新版",compare:"四格同步",raw:"原片",ATB:"ATB",S32:"原版"}
+if(document.body.hasAttribute("data-full-goat")){
+  delete scenes.dog;delete scenes.swan
+  scenes.goat=["山羊全片",90,12,"先按原速观看。点「第 12 帧」后可用左右键逐帧，切换版本保留当前位置。"]
+  modes.single="第二版修正";modes.S32="修正前"
+  $("legend").textContent="四格左上原片、右上 ATB、左下修正前、右下第二版。整段重新跟踪和估深，前 33 帧与短片可能有差别。ATB 原生 576p 放大，两个高斯版本均为 720p。"
+}
+const [init,view,frame]=location.hash.slice(1).split("-")
+let scene=Object.hasOwn(scenes,init)?init:Object.keys(scenes)[0],mode=Object.hasOwn(modes,view)?view:"single"
+let index=Math.max(1,Math.min(scenes[scene][1],parseInt(frame)||1)),loop=true,play=!frame,video=null,busy=false,serial=0
+const n=()=>scenes[scene][1],fps=24
+for(const [host,names] of [["scenes",scenes],["modes",modes]]){
+ for(const [id,label] of Object.entries(names)){
+  const b=document.createElement("button");b.dataset.key=id;b.textContent=Array.isArray(label)?label[0]:label
+  b.onclick=()=>{if(host==="scenes"){if(scene===id)return;scene=id;index=1}else{if(mode===id)return;mode=id}loadVideo()}
+  $(host).append(b)
+ }
+}
+function controls(){
+ for(const [host,v] of [["scenes",scene],["modes",mode]])for(const b of $(host).children)b.setAttribute("aria-pressed",b.dataset.key===v)
+ $("count").textContent=index+" / "+n();$("position").max=n();$("position").value=index
+ $("toggle").textContent=play?"暂停":"播放";$("loop").setAttribute("aria-pressed",loop)
+}
+function show(){if(!video||busy)return;controls();if(play)video.play().catch(e=>{if(e.name!=="AbortError"){play=false;controls()}});else video.pause()}
+function seek(j){play=false;index=(j+n()-1)%n()+1;show();if(video&&!busy)video.currentTime=(index-.6)/fps;controls()}
+function toggle(){play=!play;if(play&&video?.ended)video.currentTime=0;show()}
+function loadVideo(){
+ const request=++serial,path=scene+"/"+mode
+ busy=true;if(video)video.pause()
+ $("status").textContent="正在切换…"
+ if(!video)$("poster").src=path+".webp"
+ $("meta").textContent=scenes[scene][0]+"　·　"+n()+" 帧　·　24 帧/秒　·　"+(n()/fps).toFixed(2)+" 秒"
+ $("mark").textContent="第 "+scenes[scene][2]+" 帧";$("download").href=path+".mp4";$("download").download=scene+"-"+mode+".mp4";$("note").textContent=scenes[scene][3];controls()
+ history.replaceState(null,"","#"+scene+"-"+mode)
+ const codec=document.createElement("video").canPlayType('video/mp4; codecs="avc1.640029"')?["mp4","webm"]:["webm","mp4"]
+ function load(j){
+  const v=document.createElement("video");v.preload="auto";v.muted=true;v.loop=loop;v.playsInline=true
+  let committed=false
+  function swap(){
+   if(committed||v.readyState<2||v.seeking)return
+   if(request!==serial){v.removeAttribute("src");v.load();return}
+   committed=true;const old=video;video=v;busy=false
+   $("stage").classList.toggle("wide",mode==="compare")
+   $("stage").insertBefore(v,$("status"));$("poster").hidden=true;$("poster").style.display="none"
+   if(old){old.remove();old.removeAttribute("src");old.load()}
+   $("status").textContent="";v.playbackRate=Number($("speed").value);v.loop=loop
+   v.onended=()=>{if(video===v&&!busy){play=false;index=n();controls()}}
+   v.onpause=()=>{if(video===v&&!busy&&!v.loop&&v.ended){play=false;controls()}}
+   v.onclick=toggle
+   show()
+  }
+  v.onloadedmetadata=()=>{if(index>1)v.currentTime=(index-.6)/fps}
+  v.onloadeddata=swap;v.onseeked=swap;v.oncanplay=swap
+  v.onerror=()=>{if(request!==serial)return;if(j+1<codec.length){load(j+1)}else{$("status").textContent="此浏览器无法解码，可下载 MP4 查看";play=false;controls()}}
+  v.src=path+"."+codec[j];v.load()
+ }
+ load(0)
+}
+function update(){
+ if(video&&play&&!busy&&!video.seeking){
+   const actual=Math.min(n(),Math.floor(video.currentTime*fps+1e-5)+1)
+   if(index!==actual){index=actual;$("position").value=index;$("count").textContent=index+" / "+n()}
+ }
+ requestAnimationFrame(update)
+}
+$("prev").onclick=()=>seek(index-1);$("next").onclick=()=>seek(index+1)
+$("mark").onclick=()=>seek(scenes[scene][2]);$("toggle").onclick=toggle;$("position").oninput=e=>seek(Number(e.target.value))
+$("loop").onclick=()=>{loop=!loop;if(video)video.loop=loop;controls()}
+$("speed").onchange=e=>{if(video)video.playbackRate=Number(e.target.value)}
+$("expand").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if($("stage").requestFullscreen)$("stage").requestFullscreen().catch(()=>{});else if(video?.webkitEnterFullscreen)video.webkitEnterFullscreen()}
+document.addEventListener("keydown",e=>{if(["INPUT","SELECT"].includes(e.target.tagName))return
+ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();seek(index+(e.key==="ArrowLeft"?-1:1))}
+ if(e.code==="Space"){e.preventDefault();toggle()}
+})
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&video&&!busy){play=false;show()}})
+loadVideo();update()
+</script>
+</body></html>
