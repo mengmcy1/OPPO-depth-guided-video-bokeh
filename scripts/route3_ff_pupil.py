@@ -66,6 +66,7 @@ def render_frame(
     exported=None,
     backing_fn=step_backing,
     scheme="legacy",
+    inspect_rays=None,
 ):
     k = fields["K"].copy()
     lens = float(k[0, 0]) * 0.025 / stop
@@ -121,6 +122,7 @@ def render_frame(
             pupil_offsets=part,
             front_raster=front_raster,
             export_layers=exported is not None,
+            inspect_rays=inspect_rays,
         )
         if exported is not None:
             for key in ("before_silhouette", "rear_image"):

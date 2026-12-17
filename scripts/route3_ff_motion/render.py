@@ -132,7 +132,16 @@ class Render:
         samples=96,
         scheme="legacy",
         occluder="off",
+        inspect_rays=None,
+        response=None,
     ):
+        if response is not None:
+            if "adaptive" not in self.variants or fields is not None or inspect_rays is not None:
+                raise ValueError("Expected one fixed-focus local response observer")
+            if response.angular and np.isfinite(stop):
+                from src.ff_aperture_response import ApertureStats
+
+                inspect_rays = ApertureStats()
         rgb, f, focus, sil, lens = dense_controls(
             source, small, fields, mask, q, fd, roi, strength, self.device_controls
         )
@@ -170,7 +179,17 @@ class Render:
             raise ValueError("Choose at least two aperture samples")
         samples = 1 if np.isinf(stop) else samples
         rendered, _ = render_frame(
-            rgb, f, focus, mask, sil, stop=stop, samples=samples, scheme=scheme, exported=export, **opts
+            rgb,
+            f,
+            focus,
+            mask,
+            sil,
+            stop=stop,
+            samples=samples,
+            scheme=scheme,
+            exported=export,
+            inspect_rays=inspect_rays,
+            **opts,
         )
 
         def tensor(x):
@@ -319,6 +338,10 @@ class Render:
 
                 for name in self.variants & {"joint", "adaptive"}:
                     outputs[name] = keep_optical(outputs[name], base, signed, dist)
+        if response is not None and np.isfinite(stop):
+            from src.ff_aperture_response import features
+
+            outputs["adaptive"] = response(features(outputs, x, inspect_rays))
         result = {}
         for key in self.variants:
             y = outputs[key]

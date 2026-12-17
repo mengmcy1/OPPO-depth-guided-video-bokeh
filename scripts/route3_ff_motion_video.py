@@ -39,6 +39,11 @@ The equivalent full 2026-12-17 invocation is
 outputs have zero weight. Kept windows always contain all 32 inputs.
 --background-radius specifies a typical far-side radius in output pixels at
 f/1.4. The clip-wide multiplier is capped at 2x. The f-number still applies.
+For a fixed-focus shot with a nearby obstruction, optionally try
+--preset local32 --near-response angular. This measures light at the
+inner and outer pupil on the existing rays. The spatial control uses only
+the conventional images. Both use the same shot-level test for an occluder.
+Neither mode changes the focus or copies colour from adjacent frames.
 
 Optional focus pull (uses a separate two-surface lens, not the single-focus rim model):
   python scripts/route3_ff_motion_video.py NEW_DIR --reuse CACHE --rack-focus 8 32 --rack-radius 8
@@ -378,6 +383,23 @@ def render(args):
     transfer = args.neighbor_background and np.isfinite(stop)
     if transfer:
         weights["reveal"] = args.neighbor_weights
+    response = None
+    response_info = {}
+    if args.near_response:
+        from route3_ff_motion.render import restore
+
+        from src.ff_aperture_response import Response
+        from src.ff_rack_near import use_blocker
+
+        supported, counts = use_blocker(q, masks, focus)
+        if supported and np.isfinite(stop):
+            response = restore(Response(args.near_response == "angular", normalize=True), args.response_weights)
+        response_info["near_response"] = {
+            "request": args.near_response,
+            "active": response is not None,
+            "crossing_cells": counts,
+            "weights": str(args.response_weights) if response is not None else None,
+        }
     net = Render(
         (root if args.no_cache else args.output) / "kernel",
         weights,
@@ -417,6 +439,7 @@ def render(args):
                 observation=next(sequence) if transfer else None,
                 samples=args.samples,
                 scheme=args.pupil,
+                response=response,
             )[arm]
             if np.isinf(stop):
                 np.testing.assert_array_equal(y, bgr[:, :, ::-1])
@@ -452,6 +475,7 @@ def render(args):
         "gpu_controls": args.gpu_controls,
         "prune": args.prune,
         "neighbor_background": bool(transfer),
+        **response_info,
     }
 
 
@@ -474,6 +498,21 @@ def set_render_defaults(args):
         if not args.reuse:
             args.defer_vda = True
     args.r1 = args.r1 or RUN / "shutter/weights/net.pt"
+
+
+def set_response(args):
+    """A requested response operates on local fixed-focus R3 only."""
+    if not args.near_response:
+        if args.response_weights:
+            raise ValueError("--response-weights requires --near-response")
+        return
+    if args.rack_focus or args.geometry != "local" or args.version != "R3":
+        raise ValueError("--near-response requires fixed-focus local R3. Use --preset local32.")
+    args.response_weights = args.response_weights or (
+        RUN.parent / "route3-ff-post-2026-12-17" / "supervised" / args.near_response / "net.pt"
+    )
+    if np.isfinite(args.f_number) and not args.response_weights.is_file():
+        raise ValueError("Missing fixed-focus response weights. Supply --response-weights.")
 
 
 def main():
@@ -561,6 +600,12 @@ def main():
     p.add_argument(
         "--background-radius", type=float, help="Median requested far-side radius in px at f/1.4 (optional)"
     )
+    p.add_argument(
+        "--near-response",
+        choices=("spatial", "angular"),
+        help="Experimental fixed-focus mixture at nearer occluding surfaces",
+    )
+    p.add_argument("--response-weights", type=Path, help="Matching supervised spatial or angular checkpoint")
     p.add_argument("--png", action="store_true", help="Also save uncompressed outputs as lossless PNGs")
     p.add_argument(
         "--prune",
@@ -616,7 +661,13 @@ def main():
             check_focus_request(args)
         except ValueError as exc:
             p.error(str(exc))
+    if args.near_response and not args.preset:
+        args.preset = "local32"
     set_render_defaults(args)
+    try:
+        set_response(args)
+    except ValueError as exc:
+        p.error(str(exc))
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         p.error("Set CUDA_VISIBLE_DEVICES to your allocated GPU")
     cv2.setNumThreads(1)
