@@ -1,0 +1,157 @@
+{
+ "date": "2026-12-20",
+ "run": "route3-ff-query-flow",
+ "base_commit": "7db0757",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "code": "scripts/route3_ff_query/",
+ "status": "开发验证，保留原来的默认入口和历史基线",
+ "archive": "outputs/route3-query-gs-2026-12-20",
+ "report": "outputs/route3-query-gs-2026-12-20/汇总.md",
+ "scope": "Supplemental measurements only. No change to predictions, scoring regions, PSNR or already archived FD. Full-frame MSE checked for each new condition. Give a positive foreground point for auto, auto-mix, mv and ATB-vda. rgb-vda and cluster-vda infer points from RGB.",
+ "question": "48 段辅助对照的光流差是否与主表质量指标的方向一致？",
+ "condition": "1280×720 in, 1024×576 out. Same RAFT-Large C_T_SKHT_V2 transforms, pairwise RGB8 reference + result, adjacent-frame flow difference, 24 pairs/clip. Lower is better.",
+ "completed_arms": [
+  "auto-mix",
+  "rgb-vda-rack",
+  "cluster-vda-rack"
+ ],
+ "metrics": {
+  "auto": {
+   "n": 48,
+   "mean": 0.0331577,
+   "median": 0.02756334
+  },
+  "ATB-vda": {
+   "n": 48,
+   "mean": 0.06320089,
+   "median": 0.03965033
+  },
+  "mv": {
+   "n": 48,
+   "mean": 0.03107399,
+   "median": 0.02537082
+  },
+  "auto-mix": {
+   "n": 48,
+   "mean": 0.03355843,
+   "median": 0.02878079
+  },
+  "rgb-vda-rack": {
+   "n": 48,
+   "mean": 0.03653954,
+   "median": 0.03006388
+  },
+  "rgb-vda-query": {
+   "n": 48,
+   "mean": 0.03449686,
+   "median": 0.02853274
+  },
+  "cluster-vda-rack": {
+   "n": 48,
+   "mean": 0.03305002,
+   "median": 0.02688748
+  },
+  "cluster-vda-query": {
+   "n": 48,
+   "mean": 0.03058576,
+   "median": 0.02472858
+  }
+ },
+ "differences": {
+  "cluster-vda-rack minus rgb-vda-rack": {
+   "n": 48,
+   "mean": -0.00348951,
+   "median": -3.793e-05,
+   "mad0": 0.00010012,
+   "greater": 17,
+   "less": 27,
+   "tie": 4,
+   "ci95_mean": [
+    -0.00683674,
+    -0.00099576
+   ]
+  },
+  "cluster-vda-query minus rgb-vda-query": {
+   "n": 48,
+   "mean": -0.0039111,
+   "median": -1.263e-05,
+   "mad0": 0.00015281,
+   "greater": 22,
+   "less": 25,
+   "tie": 1,
+   "ci95_mean": [
+    -0.00729511,
+    -0.00132112
+   ]
+  },
+  "cluster-vda-query minus cluster-vda-rack": {
+   "n": 48,
+   "mean": -0.00246426,
+   "median": -0.00153791,
+   "mad0": 0.00162898,
+   "greater": 5,
+   "less": 43,
+   "tie": 0,
+   "ci95_mean": [
+    -0.00357212,
+    -0.00160211
+   ]
+  },
+  "rgb-vda-query minus rgb-vda-rack": {
+   "n": 48,
+   "mean": -0.00204268,
+   "median": -0.00084506,
+   "mad0": 0.00107077,
+   "greater": 8,
+   "less": 38,
+   "tie": 2,
+   "ci95_mean": [
+    -0.00296983,
+    -0.00126107
+   ]
+  },
+  "auto-mix minus auto": {
+   "n": 48,
+   "mean": 0.00040072,
+   "median": -0.00039192,
+   "mad0": 0.00130919,
+   "greater": 20,
+   "less": 28,
+   "tie": 0,
+   "ci95_mean": [
+    -0.00087984,
+    0.00183533
+   ]
+  },
+  "mv minus auto": {
+   "n": 48,
+   "mean": -0.00208371,
+   "median": -0.00130105,
+   "mad0": 0.00138592,
+   "greater": 6,
+   "less": 41,
+   "tie": 1,
+   "ci95_mean": [
+    -0.00286359,
+    -0.00139171
+   ]
+  },
+  "mv minus ATB-vda": {
+   "n": 48,
+   "mean": -0.0321269,
+   "median": -0.00852414,
+   "mad0": 0.00852414,
+   "greater": 0,
+   "less": 48,
+   "tie": 0,
+   "ci95_mean": [
+    -0.07263349,
+    -0.01042825
+   ]
+  }
+ },
+ "artifacts": [
+  "extra-flow/",
+  "analysis/motion48.csv"
+ ]
+}

@@ -1,0 +1,961 @@
+{
+ "date": "2026-12-20",
+ "run": "route3-ff-query-real",
+ "base_commit": "7db0757",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "code": "scripts/route3_ff_query/",
+ "status": "开发验证，保留原来的默认入口和历史基线",
+ "archive": "outputs/route3-query-gs-2026-12-20",
+ "report": "outputs/route3-query-gs-2026-12-20/汇总.md",
+ "scope": "无独立封存测试场景。表中数值来自本地运行或已标明的历史归档。逐帧和逐案例原始记录保留在 outputs。",
+ "question": "去掉给定焦点，使用相同的自动跟焦控制时，实拍主体、轮廓和背景纹理保留如何？",
+ "controls": {
+  "input": "Four preselected DAVIS 2016 examples, 25 frames each, native dimensions as in the DAVIS archive. All methods use the original RGB frames, with method-specific resize and 1024x576 output.",
+  "depth": "VDA from 1280x720, no test mask or supplied focus. Shared 8-bit disparity and focus trajectory from the same predicted masks after the frozen automatic multiple-point fallback. K16.",
+  "methods": "fixed reuses the guarded fixed-focus archive, autoRack uses the exposure layers before motion correction. autoQuery and autoPush project the same motion Query scene with GS or an inference-only 2D control. autoATB uses the W4/O2/D2 configuration and seed zero.",
+  "units": "Per-clip mean. Public MP4 VEPI at 20 fps and original PNG VEPI. Temporal change uses 8-bit luma after compensation by optical flow on input. Texture relative to input from mean absolute 3x3 high-pass. True foreground mask used only for evaluation. Interior >4 px, exterior >20 px, boundary +/-4 px.",
+  "scope": "No reference bokeh. No PSNR interpretation. Texture retention and residual changes are complementary diagnostics. Foreground selection was developed on these clips, no held-out claim."
+ },
+ "results": {
+  "multi_count": 4,
+  "mean_iou": 0.95050369,
+  "mean": {
+   "fixed": {
+    "VEPI_public_mp4": 0.96620288,
+    "VEPI_png": 0.97159564,
+    "core_texture": 0.95709795,
+    "core_change": 0.29358472,
+    "boundary_texture": 0.7037729,
+    "boundary_change": 3.63621193,
+    "exterior_texture": 0.32126724,
+    "exterior_change": 2.61550168
+   },
+   "autoATB": {
+    "VEPI_public_mp4": 0.9273932,
+    "VEPI_png": 0.93420342,
+    "core_texture": 0.60038948,
+    "core_change": 2.00078646,
+    "boundary_texture": 0.49316207,
+    "boundary_change": 4.93790746,
+    "exterior_texture": 0.27782463,
+    "exterior_change": 2.70667271
+   },
+   "autoRack": {
+    "VEPI_public_mp4": 0.96683384,
+    "VEPI_png": 0.97198615,
+    "core_texture": 0.99591782,
+    "core_change": 0.09359618,
+    "boundary_texture": 0.73465469,
+    "boundary_change": 3.51265751,
+    "exterior_texture": 0.29982503,
+    "exterior_change": 2.651967
+   },
+   "autoQuery": {
+    "VEPI_public_mp4": 0.96835185,
+    "VEPI_png": 0.9735105,
+    "core_texture": 0.99535092,
+    "core_change": 0.11390705,
+    "boundary_texture": 0.75027842,
+    "boundary_change": 3.63918394,
+    "exterior_texture": 0.2998238,
+    "exterior_change": 2.65193441
+   },
+   "autoPush": {
+    "VEPI_public_mp4": 0.96810206,
+    "VEPI_png": 0.97320327,
+    "core_texture": 0.99632967,
+    "core_change": 0.10718099,
+    "boundary_texture": 0.75363046,
+    "boundary_change": 3.67719545,
+    "exterior_texture": 0.28389395,
+    "exterior_change": 2.68162307
+   }
+  },
+  "pairs": {
+   "autoQuery minus autoATB": {
+    "VEPI_public_mp4": {
+     "n": 4,
+     "mean": 0.04095865,
+     "median": 0.04631519,
+     "mad0": 0.04631519,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.01808699,
+      0.05870146
+     ]
+    },
+    "VEPI_png": {
+     "n": 4,
+     "mean": 0.03930709,
+     "median": 0.04553481,
+     "mad0": 0.04553481,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.01753044,
+      0.05665651
+     ]
+    },
+    "core_texture": {
+     "n": 4,
+     "mean": 0.39496144,
+     "median": 0.41768509,
+     "mad0": 0.41768509,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.33507894,
+      0.44368834
+     ]
+    },
+    "core_change": {
+     "n": 4,
+     "mean": -1.88687941,
+     "median": -1.45417293,
+     "mad0": 1.45417293,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -2.85674606,
+      -1.33255709
+     ]
+    },
+    "boundary_texture": {
+     "n": 4,
+     "mean": 0.25711635,
+     "median": 0.27568674,
+     "mad0": 0.27568674,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.16846821,
+      0.3271941
+     ]
+    },
+    "boundary_change": {
+     "n": 4,
+     "mean": -1.29872353,
+     "median": -1.2571743,
+     "mad0": 1.2571743,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -1.66404685,
+      -0.96209112
+     ]
+    },
+    "exterior_texture": {
+     "n": 4,
+     "mean": 0.02199916,
+     "median": 0.01498849,
+     "mad0": 0.01498849,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      0.00201754,
+      0.04899146
+     ]
+    },
+    "exterior_change": {
+     "n": 4,
+     "mean": -0.0547383,
+     "median": -0.07698211,
+     "mad0": 0.1080175,
+     "greater": 1,
+     "less": 3,
+     "tie": 0,
+     "ci95_mean": [
+      -0.14051199,
+      0.04977099
+     ]
+    }
+   },
+   "autoQuery minus autoRack": {
+    "VEPI_public_mp4": {
+     "n": 4,
+     "mean": 0.00151801,
+     "median": 0.00146151,
+     "mad0": 0.00334046,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00187895,
+      0.00491496
+     ]
+    },
+    "VEPI_png": {
+     "n": 4,
+     "mean": 0.00152435,
+     "median": 0.00136302,
+     "mad0": 0.00324793,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00188492,
+      0.00493363
+     ]
+    },
+    "core_texture": {
+     "n": 4,
+     "mean": -0.00056689,
+     "median": 0.00040325,
+     "mad0": 0.00080394,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00308612,
+      0.00098219
+     ]
+    },
+    "core_change": {
+     "n": 4,
+     "mean": 0.02031087,
+     "median": 0.01754094,
+     "mad0": 0.01754094,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.00646618,
+      0.0369255
+     ]
+    },
+    "boundary_texture": {
+     "n": 4,
+     "mean": 0.01562373,
+     "median": 0.02997014,
+     "mad0": 0.03750453,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      -0.02220939,
+      0.03911044
+     ]
+    },
+    "boundary_change": {
+     "n": 4,
+     "mean": 0.12652643,
+     "median": 0.173978,
+     "mad0": 0.20271415,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      -0.05087184,
+      0.28178901
+     ]
+    },
+    "exterior_texture": {
+     "n": 4,
+     "mean": -1.23e-06,
+     "median": -1.2e-07,
+     "mad0": 1.5e-06,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -5.14e-06,
+      1.57e-06
+     ]
+    },
+    "exterior_change": {
+     "n": 4,
+     "mean": -3.259e-05,
+     "median": 4.85e-06,
+     "mad0": 5.144e-05,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00016962,
+      6.699e-05
+     ]
+    }
+   },
+   "autoQuery minus autoPush": {
+    "VEPI_public_mp4": {
+     "n": 4,
+     "mean": 0.00024979,
+     "median": 0.00019057,
+     "mad0": 0.00035075,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00016018,
+      0.00069715
+     ]
+    },
+    "VEPI_png": {
+     "n": 4,
+     "mean": 0.00030723,
+     "median": 0.00025205,
+     "mad0": 0.00038459,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00013254,
+      0.00074699
+     ]
+    },
+    "core_texture": {
+     "n": 4,
+     "mean": -0.00097875,
+     "median": -0.00059861,
+     "mad0": 0.00059861,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00181583,
+      -0.0004716
+     ]
+    },
+    "core_change": {
+     "n": 4,
+     "mean": 0.00672606,
+     "median": 0.00421189,
+     "mad0": 0.00421189,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.00172161,
+      0.01423085
+     ]
+    },
+    "boundary_texture": {
+     "n": 4,
+     "mean": -0.00335204,
+     "median": -0.00469957,
+     "mad0": 0.00629287,
+     "greater": 1,
+     "less": 3,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00911777,
+      0.00376122
+     ]
+    },
+    "boundary_change": {
+     "n": 4,
+     "mean": -0.03801151,
+     "median": -0.01937156,
+     "mad0": 0.02045032,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.08582752,
+      0.00107876
+     ]
+    },
+    "exterior_texture": {
+     "n": 4,
+     "mean": 0.01592985,
+     "median": 0.01658928,
+     "mad0": 0.01658928,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.0070578,
+      0.02414247
+     ]
+    },
+    "exterior_change": {
+     "n": 4,
+     "mean": -0.02968866,
+     "median": -0.03458832,
+     "mad0": 0.03458832,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -0.04378119,
+      -0.01158923
+     ]
+    }
+   },
+   "fixed minus autoATB": {
+    "VEPI_public_mp4": {
+     "n": 4,
+     "mean": 0.03880969,
+     "median": 0.04142968,
+     "mad0": 0.04142968,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.01976927,
+      0.05551024
+     ]
+    },
+    "VEPI_png": {
+     "n": 4,
+     "mean": 0.03739222,
+     "median": 0.04091157,
+     "mad0": 0.04091157,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.0194347,
+      0.05378777
+     ]
+    },
+    "core_texture": {
+     "n": 4,
+     "mean": 0.35670847,
+     "median": 0.37081786,
+     "mad0": 0.37081786,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.31826747,
+      0.39102741
+     ]
+    },
+    "core_change": {
+     "n": 4,
+     "mean": -1.70720174,
+     "median": -1.36593422,
+     "mad0": 1.36593422,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -2.49708217,
+      -1.18372445
+     ]
+    },
+    "boundary_texture": {
+     "n": 4,
+     "mean": 0.21061083,
+     "median": 0.22822241,
+     "mad0": 0.22822241,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.1669508,
+      0.23665929
+     ]
+    },
+    "boundary_change": {
+     "n": 4,
+     "mean": -1.30169554,
+     "median": -1.26909068,
+     "mad0": 1.26909068,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -1.69366893,
+      -0.942327
+     ]
+    },
+    "exterior_texture": {
+     "n": 4,
+     "mean": 0.04344261,
+     "median": 0.02899196,
+     "mad0": 0.02899196,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      0.00521119,
+      0.09612467
+     ]
+    },
+    "exterior_change": {
+     "n": 4,
+     "mean": -0.09117103,
+     "median": -0.08838867,
+     "mad0": 0.12027566,
+     "greater": 1,
+     "less": 3,
+     "tie": 0,
+     "ci95_mean": [
+      -0.23376118,
+      0.04863676
+     ]
+    }
+   },
+   "autoQuery minus fixed": {
+    "VEPI_public_mp4": {
+     "n": 4,
+     "mean": 0.00214897,
+     "median": 0.00319122,
+     "mad0": 0.0037788,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00168228,
+      0.00493795
+     ]
+    },
+    "VEPI_png": {
+     "n": 4,
+     "mean": 0.00191487,
+     "median": 0.00286874,
+     "mad0": 0.00366225,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      -0.00190426,
+      0.00478012
+     ]
+    },
+    "core_texture": {
+     "n": 4,
+     "mean": 0.03825297,
+     "median": 0.04686723,
+     "mad0": 0.04686723,
+     "greater": 4,
+     "less": 0,
+     "tie": 0,
+     "ci95_mean": [
+      0.01681146,
+      0.05266093
+     ]
+    },
+    "core_change": {
+     "n": 4,
+     "mean": -0.17967767,
+     "median": -0.14883265,
+     "mad0": 0.14883265,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -0.34596125,
+      -0.04423911
+     ]
+    },
+    "boundary_texture": {
+     "n": 4,
+     "mean": 0.04650552,
+     "median": 0.04018869,
+     "mad0": 0.04018869,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      0.00151741,
+      0.09781045
+     ]
+    },
+    "boundary_change": {
+     "n": 4,
+     "mean": 0.00297201,
+     "median": -0.00597236,
+     "mad0": 0.08707929,
+     "greater": 2,
+     "less": 2,
+     "tie": 0,
+     "ci95_mean": [
+      -0.11952868,
+      0.13441707
+     ]
+    },
+    "exterior_texture": {
+     "n": 4,
+     "mean": -0.02144344,
+     "median": -0.01400347,
+     "mad0": 0.01400347,
+     "greater": 0,
+     "less": 4,
+     "tie": 0,
+     "ci95_mean": [
+      -0.0459763,
+      -0.00435056
+     ]
+    },
+    "exterior_change": {
+     "n": 4,
+     "mean": 0.03643273,
+     "median": 0.01140656,
+     "mad0": 0.01225816,
+     "greater": 3,
+     "less": 1,
+     "tie": 0,
+     "ci95_mean": [
+      -0.0008516,
+      0.0967574
+     ]
+    }
+   }
+  },
+  "clips": {
+   "blackswan": {
+    "motion_iou": 0.96804334,
+    "track": "cluster",
+    "methods": {
+     "fixed": {
+      "VEPI_public_mp4": 0.97421996,
+      "VEPI_png": 0.97821291,
+      "core_texture": 0.95538545,
+      "core_change": 0.1955118,
+      "boundary_texture": 0.76467941,
+      "boundary_change": 3.08113134,
+      "exterior_texture": 0.13025228,
+      "exterior_change": 3.25130216
+     },
+     "autoATB": {
+      "VEPI_public_mp4": 0.94011068,
+      "VEPI_png": 0.94569682,
+      "core_texture": 0.6046597,
+      "core_change": 1.39547676,
+      "boundary_texture": 0.53398042,
+      "boundary_change": 3.9106709,
+      "exterior_texture": 0.13414829,
+      "exterior_change": 3.14252757
+     },
+     "autoRack": {
+      "VEPI_public_mp4": 0.97550137,
+      "VEPI_png": 0.97938311,
+      "core_texture": 0.99734977,
+      "core_change": 0.0182787,
+      "boundary_texture": 0.77218601,
+      "boundary_change": 2.98850644,
+      "exterior_texture": 0.12988832,
+      "exterior_change": 3.24629472
+     },
+     "autoQuery": {
+      "VEPI_public_mp4": 0.98000505,
+      "VEPI_png": 0.98387028,
+      "core_texture": 0.99777512,
+      "core_change": 0.01927388,
+      "boundary_texture": 0.8157023,
+      "boundary_change": 3.08326306,
+      "exterior_texture": 0.12989063,
+      "exterior_change": 3.24630732
+     },
+     "autoPush": {
+      "VEPI_public_mp4": 0.98031877,
+      "VEPI_png": 0.9841019,
+      "core_texture": 0.99823342,
+      "core_change": 0.01632096,
+      "boundary_texture": 0.82661897,
+      "boundary_change": 3.08249527,
+      "exterior_texture": 0.12653113,
+      "exterior_change": 3.24840045
+     }
+    }
+   },
+   "goat": {
+    "motion_iou": 0.93389005,
+    "track": "cluster",
+    "methods": {
+     "fixed": {
+      "VEPI_public_mp4": 0.92843803,
+      "VEPI_png": 0.93244519,
+      "core_texture": 0.93576522,
+      "core_change": 0.72300235,
+      "boundary_texture": 0.59577691,
+      "boundary_change": 7.14510024,
+      "exterior_texture": 0.23053499,
+      "exterior_change": 2.52617639
+     },
+     "autoATB": {
+      "VEPI_public_mp4": 0.86616764,
+      "VEPI_png": 0.8741767,
+      "core_texture": 0.54462036,
+      "core_change": 3.65245693,
+      "boundary_texture": 0.3554798,
+      "boundary_change": 8.98416147,
+      "exterior_texture": 0.20508386,
+      "exterior_change": 2.65795312
+     },
+     "autoRack": {
+      "VEPI_public_mp4": 0.92550831,
+      "VEPI_png": 0.92921348,
+      "core_texture": 0.98936113,
+      "core_change": 0.25703005,
+      "boundary_texture": 0.59108401,
+      "boundary_change": 7.28325272,
+      "exterior_texture": 0.21421838,
+      "exterior_change": 2.54570077
+     },
+     "autoQuery": {
+      "VEPI_public_mp4": 0.93083455,
+      "VEPI_png": 0.93459356,
+      "core_texture": 0.98974229,
+      "core_change": 0.30219648,
+      "boundary_texture": 0.62513141,
+      "boundary_change": 7.13102381,
+      "exterior_texture": 0.2142177,
+      "exterior_change": 2.54569787
+     },
+     "autoPush": {
+      "VEPI_public_mp4": 0.93084118,
+      "VEPI_png": 0.93462701,
+      "core_texture": 0.99200176,
+      "core_change": 0.28420631,
+      "boundary_texture": 0.6308095,
+      "boundary_change": 7.12963408,
+      "exterior_texture": 0.19919183,
+      "exterior_change": 2.57479701
+     }
+    }
+   },
+   "dog": {
+    "motion_iou": 0.96053032,
+    "track": "cluster",
+    "methods": {
+     "fixed": {
+      "VEPI_public_mp4": 0.9717424,
+      "VEPI_png": 0.98151849,
+      "core_texture": 0.94644988,
+      "core_change": 0.18172123,
+      "boundary_texture": 0.63379376,
+      "boundary_change": 2.62570571,
+      "exterior_texture": 0.35460338,
+      "exterior_change": 3.17941347
+     },
+     "autoATB": {
+      "VEPI_public_mp4": 0.92299231,
+      "VEPI_png": 0.93221144,
+      "core_texture": 0.55553992,
+      "core_change": 1.34920517,
+      "boundary_texture": 0.40804793,
+      "boundary_change": 3.88319776,
+      "exterior_texture": 0.32207059,
+      "exterior_change": 3.22441408
+     },
+     "autoRack": {
+      "VEPI_public_mp4": 0.97730897,
+      "VEPI_png": 0.98686875,
+      "core_texture": 0.99661214,
+      "core_change": 0.04809113,
+      "boundary_texture": 0.72852997,
+      "boundary_change": 2.21242418,
+      "exterior_texture": 0.34291329,
+      "exterior_change": 3.18293547
+     },
+     "autoQuery": {
+      "VEPI_public_mp4": 0.97572831,
+      "VEPI_png": 0.98510761,
+      "core_texture": 0.99779467,
+      "core_change": 0.06029386,
+      "boundary_texture": 0.75442285,
+      "boundary_change": 2.46562356,
+      "exterior_texture": 0.34291372,
+      "exterior_change": 3.1827051
+     },
+     "autoPush": {
+      "VEPI_public_mp4": 0.97534054,
+      "VEPI_png": 0.98457005,
+      "core_texture": 0.99827957,
+      "core_change": 0.05980357,
+      "boundary_texture": 0.75814391,
+      "boundary_change": 2.50513448,
+      "exterior_texture": 0.32476104,
+      "exterior_change": 3.2227826
+     }
+    }
+   },
+   "libby": {
+    "motion_iou": 0.93955103,
+    "track": "cluster",
+    "methods": {
+     "fixed": {
+      "VEPI_public_mp4": 0.99041115,
+      "VEPI_png": 0.99420595,
+      "core_texture": 0.99079125,
+      "core_change": 0.07410349,
+      "boundary_texture": 0.82084153,
+      "boundary_change": 1.69291042,
+      "exterior_texture": 0.5696783,
+      "exterior_change": 1.50511469
+     },
+     "autoATB": {
+      "VEPI_public_mp4": 0.98030215,
+      "VEPI_png": 0.9847287,
+      "core_texture": 0.69673794,
+      "core_change": 1.60600697,
+      "boundary_texture": 0.67514012,
+      "boundary_change": 2.97359973,
+      "exterior_texture": 0.44999579,
+      "exterior_change": 1.80179605
+     },
+     "autoRack": {
+      "VEPI_public_mp4": 0.98901672,
+      "VEPI_png": 0.99247925,
+      "core_texture": 1.00034822,
+      "core_change": 0.05098482,
+      "boundary_texture": 0.84681877,
+      "boundary_change": 1.56644668,
+      "exterior_texture": 0.51228011,
+      "exterior_change": 1.63293705
+     },
+     "autoQuery": {
+      "VEPI_public_mp4": 0.98683948,
+      "VEPI_png": 0.99047056,
+      "core_texture": 0.99609161,
+      "core_change": 0.07386398,
+      "boundary_texture": 0.80585711,
+      "boundary_change": 1.87682532,
+      "exterior_texture": 0.51227312,
+      "exterior_change": 1.63302734
+     },
+     "autoPush": {
+      "VEPI_public_mp4": 0.98590773,
+      "VEPI_png": 0.98951413,
+      "core_texture": 0.99680393,
+      "core_change": 0.06839313,
+      "boundary_texture": 0.79894945,
+      "boundary_change": 1.99151795,
+      "exterior_texture": 0.48509179,
+      "exterior_change": 1.68051221
+     }
+    }
+   }
+  }
+ },
+ "replay": {
+  "blackswan": {
+   "name": "blackswan",
+   "frame": 13,
+   "dimensions": [
+    1024,
+    576
+   ],
+   "layers": 2,
+   "anchor": 0.85545,
+   "far": 0.26666667,
+   "focus_start": 1.0,
+   "focus_end": 0.41121667,
+   "unit_radius": 19.98047402,
+   "separation_px": 11.7641701,
+   "samples": 32,
+   "focal_steps": 17,
+   "levels": [
+    0.5,
+    1.0,
+    1.5
+   ],
+   "gaussians": 1179648,
+   "pinhole_max": 0,
+   "normal": {
+    "max": 0,
+    "mean": 0.0
+   },
+   "npz_bytes": 18975142
+  },
+  "goat": {
+   "name": "goat",
+   "frame": 13,
+   "dimensions": [
+    1024,
+    576
+   ],
+   "layers": 2,
+   "anchor": 0.4756,
+   "far": 0.04705882,
+   "focus_start": 1.0,
+   "focus_end": 0.57145882,
+   "unit_radius": 19.98047402,
+   "separation_px": 8.56245584,
+   "samples": 32,
+   "focal_steps": 17,
+   "levels": [
+    0.5,
+    1.0,
+    1.5
+   ],
+   "gaussians": 1179648,
+   "pinhole_max": 0,
+   "normal": {
+    "max": 0,
+    "mean": 0.0
+   },
+   "npz_bytes": 16252621
+  },
+  "dog": {
+   "name": "dog",
+   "frame": 13,
+   "dimensions": [
+    1024,
+    576
+   ],
+   "layers": 2,
+   "anchor": 0.66999,
+   "far": 0.42352941,
+   "focus_start": 1.0,
+   "focus_end": 0.75353941,
+   "unit_radius": 19.98047402,
+   "separation_px": 4.92439938,
+   "samples": 32,
+   "focal_steps": 17,
+   "levels": [
+    0.5,
+    1.0,
+    1.5
+   ],
+   "gaussians": 1179648,
+   "pinhole_max": 0,
+   "normal": {
+    "max": 0,
+    "mean": 0.0
+   },
+   "npz_bytes": 18254303
+  },
+  "libby": {
+   "name": "libby",
+   "frame": 13,
+   "dimensions": [
+    1024,
+    576
+   ],
+   "layers": 3,
+   "anchor": 0.30896,
+   "far": 0.20784314,
+   "focus_start": 1.0,
+   "focus_end": 0.89888314,
+   "unit_radius": 19.98047402,
+   "separation_px": 2.02036285,
+   "samples": 32,
+   "focal_steps": 17,
+   "levels": [
+    0.5,
+    1.0,
+    1.5
+   ],
+   "gaussians": 1769472,
+   "pinhole_max": 0,
+   "normal": {
+    "max": 0,
+    "mean": 0.0
+   },
+   "npz_bytes": 27383671
+  }
+ },
+ "replay_scope": "Frame 13 of four DAVIS clips. Store the automatic scene once, verify source at radius zero and match the original output at the tracked focus. Independently re-render 17 focus steps x 3 apertures from this single NPZ file. User-controlled preview only, no extra samples or bokeh references.",
+ "artifacts": [
+  "lens/natural.html",
+  "lens/real/",
+  "davis/renders/",
+  "davis/metrics/",
+  "statistics/davis-matched.json",
+  "review/real-matched.html",
+  "analysis/davis-matched.csv"
+ ]
+}

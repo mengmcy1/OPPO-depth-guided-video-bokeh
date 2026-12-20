@@ -1,0 +1,96 @@
+<section id="pair-view" aria-label="逐段对照" lang="zh-CN">
+<style>
+#pair-view{border:1px solid #d4e1e6;border-radius:11px;background:#fafcfd;padding:18px 20px;font-size:14px;margin:22px 0;color:#193648}
+#pair-view .choices,#pair-view .totals{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}
+#pair-view select{background:white;border:1px solid #cad7dd;border-radius:6px;font:inherit;color:#193648;padding:8px;width:100%;margin-top:3px}
+#pair-view label{display:block;min-width:0;font-size:13px}
+#pair-view p{font-size:13px;line-height:1.65;color:#526b7b}
+#pair-view .totals{grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #dde6ec;border-bottom:1px solid #dde6ec;padding:9px 0 10px;gap:12px;margin:11px 0}
+#pair-view .totals b{font-size:20px;display:block;letter-spacing:-.012em;color:#152d42;line-height:1.36}
+#pair-view .totals span{font-size:12px;color:#526b7b}
+#pair-view .rows{max-height:330px;overflow:auto;background:#fff;border-radius:7px;border:1px solid #d6e1e6;scrollbar-width:thin}
+#pair-view .pairline{display:grid;align-items:center;grid-template-columns:122px repeat(3,82px) minmax(72px,1fr);padding:6px 12px;gap:6px;text-align:right;font-size:13px;background:white;border-bottom:1px solid #e6ebe9;font-variant-numeric:tabular-nums}
+#pair-view .pairline span:first-child{text-align:left;overflow-wrap:anywhere}
+#pair-view .titleband{position:sticky;top:0;background:#e4f1ec;color:#155c50;z-index:1;font-weight:600}
+#pair-view .pairline:not(.titleband):hover{background:#f1f7fa}
+#pair-view .axis{position:relative;background:linear-gradient(to right,transparent 49.7%,#b6c8d1 49.7% 50.3%,transparent 50.3%);height:21px}
+#pair-view .axis i{position:absolute;bottom:5px;height:11px;border-radius:2px}
+#pair-view .sorter{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;margin-bottom:10px;flex-wrap:wrap}
+#pair-view .sorter select{width:auto;font-size:13px;margin:0}
+#pair-view h3{margin:0 0 13px;font-size:18px}
+#pair-view .mobile-only{display:none}
+@media(max-width:700px){
+#pair-view{padding:13px 9px}#pair-view .choices{gap:8px}
+#pair-view .totals{grid-template-columns:1fr 1fr}#pair-view .pairline{grid-template-columns:minmax(62px,1.3fr) repeat(3,minmax(52px,1fr));padding:5px;gap:3px;font-size:12px}
+#pair-view .pairline span:last-child{display:none}
+#pair-view select{font-size:12px;padding:6px}#pair-view .totals b{font-size:17px}
+}
+@media print{#pair-view{display:none}}
+</style>
+<h3>逐段比较</h3>
+<div class="choices">
+<label>数据与输入<select id="pa-data"></select></label>
+<label>指标<select id="pa-metric"></select></label>
+<label>方法 A<select id="pa-left"></select></label>
+<label>方法 B<select id="pa-right"></select></label>
+</div>
+<p id="pa-note"></p>
+<div id="pa-stats" role="status" class="totals"></div>
+<div class="sorter"><div><span style="color:#11735e">● A 较好</span>　<span style="color:#b34f28">● B 较好</span>　差值按 A − B</div>
+<select aria-label="排序" id="pa-sort"><option value="magnitude">差异最大在前</option><option value="a">A 优先</option><option value="b">B 优先</option><option value="name">片段顺序</option></select></div>
+<div class="rows" id="pa-rows" tabindex="0"></div>
+<p style="margin-bottom:0">每段等权。图中每列取逐段平均，边界结果与正文按像素合并的数值可能不同。相同颜色表示相同的优势方向，条长按当前配对的最大差异缩放。仅两种方法都已测量的指标可选。</p>
+<script>
+(()=>{
+const data=__CLIP_PAIRS__;
+const node=id=>document.querySelector("#pa-"+id);
+const s=node("data"),m=node("metric"),a=node("left"),b=node("right"),order=node("sort");
+const list=x=>{x.replaceChildren()};
+const isHigh=k=>k.includes("PSNR")||k==="SSIM"||k.indexOf("VEPI")===0;
+let info,available;
+function plot(){
+ const key=m.value, av=info.arms[a.value][key], bv=info.arms[b.value][key];
+ const digits=key.includes("PSNR")?3:5,flat=x=>Math.abs(x)<(key.includes("PSNR")?1e-5:1e-8);
+ const text=v=>(Math.abs(v)<.5*10**(-digits)?0:v).toFixed(digits);
+ const signed=v=>(v>=.5*10**(-digits)?"+":"")+text(v);
+ const rows=info.ids.map((id,i)=>({id,x:av[i],y:bv[i],d:av[i]-bv[i],gain:(av[i]-bv[i])*(isHigh(key)?1:-1)}));
+ const sorted=rows.map(z=>z.d).sort((x,y)=>x-y),n=rows.length;
+ const med=(sorted[Math.floor(n/2)]+sorted[Math.floor((n-1)/2)])/2;
+ const wins=rows.filter(z=>!flat(z.d)&&z.gain>0).length;
+ const losses=rows.filter(z=>!flat(z.d)&&z.gain<0).length;
+ const size=Math.max(...sorted.map(Math.abs),1e-10);
+ const avg=v=>v.reduce((x,y)=>x+y)/v.length;
+ const stats=[["A 平均",text(avg(av))],["B 平均",text(avg(bv))],["配对中位差",signed(med)],["A 胜 / 负 / 平",wins+" / "+losses+" / "+(n-wins-losses)]];
+ node("stats").innerHTML=stats.map(z=>"<div><span>"+z[0]+"</span><b>"+z[1]+"</b></div>").join("");
+ if(order.value!=="name")rows.sort((u,v)=>order.value==="a"?v.gain-u.gain:order.value==="b"?u.gain-v.gain:Math.abs(v.d)-Math.abs(u.d));
+ let markup='<div class="pairline titleband"><span>片段</span><span>A</span><span>B</span><span>差值</span><span>每段变化</span></div>';
+ for(const r of rows){
+  const color=flat(r.d)?"#526b7b":r.gain>0?"#11735e":"#b34f28";
+  const w=(50*Math.abs(r.d)/size).toFixed(3)+"%";
+  const edge=r.gain>0?"left":"right";
+  markup+='<div class="pairline"><span>'+r.id+'</span><span>'+text(r.x)+'</span><span>'+text(r.y)+'</span><span style="color:'+color+'">'+signed(r.d)+'</span><span class="axis"><i style="'+edge+':50%;width:'+w+';background:'+color+'"></i></span></div>';
+ }
+ node("rows").innerHTML=markup;node("rows").scrollTop=0;
+}
+function metric(){
+ const value=m.value;list(m);
+ available=[...new Set([info.first,"PSNR","SSIM","LPIPS","FD","RM","边界 PSNR","焦内 PSNR","离焦 PSNR","VEPI MP4","VEPI PNG",...Object.keys(info.arms[a.value])])].filter(k=>info.arms[a.value][k]&&info.arms[b.value][k]);
+ for(const k of available)m.add(new Option(k+" "+(isHigh(k)?"↑":"↓"),k));
+ m.value=available.includes(value)?value:info.first;plot();
+}
+function pick(){
+ info=data[Number(s.value)];
+ node("note").textContent=info.note;
+ for (const [i,obj] of [a,b].entries()){
+  list(obj);
+  for (const k of Object.keys(info.arms))obj.add(new Option(k,k));
+  obj.value=info.defaults[i];
+ }
+ m.replaceChildren();
+ metric();
+}
+data.forEach((d,i)=>s.add(new Option(d.label,i)));
+s.onchange=pick;a.onchange=b.onchange=metric;m.onchange=order.onchange=plot;pick();
+})();
+</script>
+</section>

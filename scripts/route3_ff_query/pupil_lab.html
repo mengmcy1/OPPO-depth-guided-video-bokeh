@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从光圈两侧看遮挡 · 前馈高斯实验</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color-scheme:dark;--page:#0d141a;--ink:#eaf2f7;--line:#2a3944;--dim:#adc0ca;--sea:#75e2c3;--dark:#142129}
+body{margin:0;background:var(--page);color:var(--ink);font-variant-numeric:tabular-nums}
+main{width:min(1380px,100%);padding:16px 24px 24px;margin:0 auto}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+h1{font-size:21px;letter-spacing:.05em;font-weight:600;margin:0 auto 0 0}
+h1 small{font-size:13px;font-weight:500;color:var(--sea);margin-right:12px}
+button,select{font:inherit;font-size:14px;color:inherit;border:1px solid #38505c;background:#192831;border-radius:7px;padding:.52em .85em;cursor:pointer;white-space:nowrap}
+button:focus-visible,select:focus-visible,svg [role=button]:focus{outline:2px solid var(--sea);outline-offset:2px}
+button:hover,select:hover{border-color:#95b5c7}
+button[aria-pressed=true]{background:var(--sea);color:#08362f;font-weight:600;border-color:transparent}
+button:disabled{opacity:.52;cursor:progress}
+label{font-size:13px;color:var(--dim)}label select{margin-left:6px;color:var(--ink)}
+.work{display:flex;justify-content:center;align-items:start;gap:25px}
+.plates{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(calc(100% - 369px),max(505px,calc(100vh - 177px)))}
+figure{margin:0;background:#17242e;border-radius:8px;overflow:hidden;min-width:0;border:1px solid var(--line)}
+figcaption{font-size:14px;line-height:32px;height:32px;display:flex;align-items:center;gap:6px;padding:0 10px;white-space:nowrap}
+figcaption b{font-size:12px;color:var(--sea);font-weight:600}
+figcaption span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+output{margin-left:auto;color:#c7d6df;font-size:13px}
+canvas{display:block;width:100%;aspect-ratio:1;cursor:crosshair;touch-action:none}
+aside{width:339px;flex-shrink:0;padding:16px 18px 13px;border:1px solid var(--line);border-radius:12px;background:var(--dark)}
+h2{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:16px;font-weight:550;margin:0}
+#count{color:var(--sea);font-weight:600}
+#iris{width:min(240px,100%,max(182px,27vh));margin:7px auto;display:block;user-select:none;touch-action:manipulation}
+[role=button]{cursor:pointer}
+#iris text{font:500 11px inherit;pointer-events:none}
+#iris .ray:hover circle{stroke-width:2;stroke:#effff4}
+p{color:var(--dim);font-size:13px;line-height:1.72;margin:7px 0}
+.bar{display:flex;gap:6px;margin:7px 0;flex-wrap:wrap}
+.bar button{flex:1;padding:.5em .7em}
+.block{border-top:1px solid var(--line);padding-top:12px;margin-top:13px}
+.info{font-size:13px;line-height:1.7;color:var(--dim)}
+#status{min-height:1.7em;color:var(--sea)}
+#crop{display:flex;gap:9px;align-items:center;margin-top:6px}
+#crop svg{width:88px;flex-shrink:0;height:auto;border-radius:4px}
+#crop span{font-size:12px;color:var(--dim);line-height:1.6}
+#help{font-size:13px;color:#acbec6;line-height:1.8;background:#15222d;border-radius:8px;padding:7px 12px;margin:14px auto;max-width:1110px}
+details{font-size:13px;color:var(--dim)}summary{cursor:pointer}
+#alert{color:#fbab8c}
+#banner{padding:7px 10px;background:#20463b;margin-bottom:14px;border-radius:4px;color:#c4f8e8;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:890px){
+main{padding:12px 14px}.work{flex-direction:column;gap:11px}.plates{width:100%}aside{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px}
+h1{width:100%;font-size:18px}h1 small{font-size:12px}#iris{max-height:182px;margin:4px auto}.bar{gap:4px}.bar button{font-size:13px;padding:.48em .62em}
+header{gap:7px;margin-bottom:11px;padding-bottom:11px}label{font-size:0}label select{font-size:13px;padding:.46em .54em;margin-left:0}
+.block{margin-top:4px;padding-top:6px;border-top:0}.plates{gap:6px}figcaption{font-size:13px;height:29px;line-height:29px;padding:0 6px;gap:3px}
+}
+@media(max-width:515px){h1 small,figcaption b{display:none}h1{font-size:16px}
+main{padding:10px}aside{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 8px;gap:8px}
+#crop{flex-direction:column;align-items:start;gap:4px}#crop svg{width:70px}
+figcaption{font-size:11px;padding:0 4px;line-height:26px;height:26px}output{font-size:11px}
+p,.info,details{font-size:12px}.bar button{font-size:12px;padding:6px}h2{font-size:13px}
+#iris{max-width:170px}button,select{font-size:12px}#help{font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1><small>视频虚化　/　光学验证</small>从光圈两侧看遮挡</h1>
+<label>场景<select id="scene" aria-label="场景"></select></label>
+<label>镜头<select id="lens" aria-label="镜头"><option value="0">近焦 · f/1.4</option><option value="2">中间焦点 · f/1.0</option><option value="1">远焦 · f/1.4</option></select></label></header>
+<noscript>请在浏览器中启用 JavaScript 后打开本地文件。</noscript>
+<div id="banner" role="status">正在解码 16 个光圈位置。已有的画面会保留到下一组载入完成。</div>
+<div id="alert" role="alert"></div>
+<div class="work">
+<section class="plates" id="plates" aria-label="同一时刻的四种成像结果"></section>
+<aside>
+<section>
+<h2>光圈采样位置<span id="count">16 / 16</span></h2>
+<svg id="iris" viewBox="-131 -131 262 262" role="group" aria-label="选择参与成像的光圈位置">
+<circle cx="0" cy="0" r="116" fill="#0d181e" stroke="#55717b" stroke-width="1.1"/>
+<circle cx="0" cy="0" r="58" fill="none" stroke="#30424c" stroke-dasharray="4 4"/>
+<path d="M -116 0 H116 M0 -116 V116" stroke="#344853"/>
+<g id="spots"></g></svg>
+<div class="bar" id="halves"><button data-choice="all">全部</button><button data-choice="left">左半</button><button data-choice="right">右半</button></div>
+<div class="bar"><button id="single" aria-pressed="false">单点查看</button><button id="pair">相反位置</button></div>
+<p>点击圆点可开关对应观察位置。开启单点查看后，点选任意位置，可观察杆后露出的背景。</p>
+</section>
+<section>
+<div class="block"><h2>画面控制</h2>
+<div class="bar"><button id="zoom">放大 1×</button><button id="pin" aria-pressed="false">看输入</button></div>
+<div class="bar"><button id="residual" aria-pressed="false">误差 ×4</button><button id="area" aria-pressed="false">轮廓区</button></div>
+<p>点击画面同步放大，拖动平移，双击复位。使用方向键可逐个查看光圈位置。</p>
+</div>
+<div class="block info">
+<div id="status" aria-live="polite"></div>
+<div id="crop" hidden><svg viewBox="0 0 512 512" role="img" aria-label="裁块在原片中的位置"><image id="overview" width="512" height="512"/><rect id="rect" fill="none" stroke="#fa6527" stroke-width="10"/></svg><span id="crop-note"></span></div>
+<div id="readout">读数为线性 RGB 均方根误差 ×1000，越低越好。</div>
+<details><summary>如何理解这项验证</summary><p>从同一帧预测一次场景。A 用独立的 Cycles 虚拟相机生成参考。B 为单帧双层高斯。C 与 D 都读取真实邻帧，分别用二维前投和三维高斯独立训练。B 和 D 直接从导出的场景文件重放。</p><p>任意选择多个点时，在浏览器内按线性光等权合成，焦点改变时使用对应的成像数据。图像预览从 8 位 sRGB 还原，数字用原始浮点颜色的误差计算。这里是合成光圈的离散采样，未模拟手机实际双像素电路。中间焦点与 f/1.0 未用于训练。</p></details>
+</div>
+</section></aside>
+</div>
+<div id="help">建议先选金属方格的远焦，在左半和右半之间切换。再打开轮廓区和误差图，比较单帧补色、跨帧取色和不同投影。场景固定在第 30 帧。画幅为 512 × 512。</div>
+</main>
+<script id="source" type="application/json">__PUPIL_LAB__</script>
+<script>
+"use strict";
+const $=k=>document.getElementById(k);
+const data=JSON.parse($("source").textContent);
+$("source").remove();
+const names=["Cycles 参考","单帧高斯","跨帧 · 二维前投","跨帧 · 高斯"];
+const methods=["truth","base","push_joint","coherent"];
+const detail=data[0].detail;
+const panes=[],dots=[],side=detail?detail[2]:512,N=side*side;
+if(detail){
+ $("help").textContent="画面显示原图中橙框内的区域。取远焦参考中左右半光圈差异最大的方形区域，所有镜头与方法共用。右上角的读数按原始 512 × 512 全图或全图轮廓统计。建议先切换左半、右半，再选单点查看。";
+}
+let active=null,seq=0,focus=1,scene=0,shown=[],sel=Array(16).fill(true),solo=false,referenceOnly=false,errMode=false,region="image",zoom=1,centre=[.5,.5],last=0;
+const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+const toLinear=new Float32Array(256),toByte=new Uint8ClampedArray(65536);
+for(let i=0;i<256;i++){let x=i/255;toLinear[i]=x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4);}
+for(let i=0;i<65536;i++){let x=i/65535;toByte[i]=Math.round(255*(x<=.0031308?12.92*x:1.055*Math.pow(x,1/2.4)-.055));}
+data.forEach((v,i)=>$("scene").add(new Option(v.title,i)));
+$("lens").value="1";
+const initButton=(b,flag)=>b.setAttribute("aria-pressed",String(flag));
+for(let i=0;i<4;i++){
+ const figure=document.createElement("figure"),cap=document.createElement("figcaption"),id=document.createElement("b"),name=document.createElement("span"),value=document.createElement("output"),c=document.createElement("canvas"),off=document.createElement("canvas");
+ id.textContent="ABCD"[i];name.textContent=names[i];cap.append(id,name,value);
+ c.width=c.height=off.width=off.height=side;
+ figure.append(cap,c);$("plates").append(figure);
+ const screen=c.getContext("2d",{alpha:false});
+ const back=off.getContext("2d",{alpha:false});
+ panes.push({c,screen,off,back,value,name,image:back.createImageData(side,side)});
+ const pos=e=>{const rect=c.getBoundingClientRect();return [(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height]};
+ c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);let [u,v]=pos(e);
+  const [x,y,d]=windowRect();centre=[x+d*u,y+d*v];if(zoom===1)zoom=2;
+  c.base=[...centre,u,v];draw()};
+ c.onpointermove=e=>{if(!c.hasPointerCapture(e.pointerId)||!c.base||!e.buttons)return;
+  const [u,v]=pos(e),[x,y,a,b]=c.base;
+  centre=[x+(a-u)/zoom,y+(b-v)/zoom];draw()};
+ c.ondblclick=()=>{centre=[.5,.5];zoom=1;draw()};
+}
+const ids=()=>sel.map((v,i)=>v?i:-1).filter(i=>i>=0);
+const selected=(pattern,k)=>pattern==="all"||(data[scene].points[k][0]<0)===(pattern==="left");
+const svg=(kind,attributes)=>{let q=document.createElementNS("http://www.w3.org/2000/svg",kind);
+ for(let [k,v] of Object.entries(attributes))q.setAttribute(k,v);return q;};
+data[0].points.forEach(([x,y],i)=>{
+ let dot=svg("g",{transform:"translate("+(x*112)+" "+(y*112)+")","class":"ray",tabindex:0,role:"button","aria-label":"位置 "+(i+1)});
+ let ring=svg("circle",{r:12.7,stroke:"#708e98"}),label=svg("text",{x:0,y:4,"text-anchor":"middle","font-size":12});
+ label.textContent=i+1;dot.append(ring,label);$("spots").append(dot);dots.push([dot,ring,label]);
+ const toggle=()=>{if(solo)sel=sel.map((_,j)=>j===i);else if(sel[i]&&ids().length===1)sel=sel.map(()=>true);else sel[i]=!sel[i];
+  last=i;refresh();};
+ dot.onclick=toggle;dot.onkeydown=e=>{if(["Enter"," "].includes(e.key)){e.preventDefault();toggle()}};
+});
+function windowRect(){const d=1/zoom;return [clamp(centre[0]-d/2,0,1-d),clamp(centre[1]-d/2,0,1-d),d]}
+function draw(){let [x,y,d]=windowRect();
+ for(const {screen,off} of panes){
+  screen.imageSmoothingEnabled=zoom<4;
+  screen.drawImage(off,side*x,side*y,side*d,side*d,0,0,side,side);
+ }
+ $("zoom").textContent="放大 "+zoom+"×";
+}
+function errorFor(method,selection){
+ const a=active.row.grams[method][region];let e=0;
+ for(const k of selection)for(const j of selection)e+=a[16*k+j];
+ return Math.sqrt(Math.max(0,e))/selection.length*1000;
+}
+function metrics(){
+ const selectedIds=ids();
+ for(let p=0;p<4;p++){
+  panes[p].value.textContent=referenceOnly?"":(p===0?"基准":errorFor(methods[p],selectedIds).toFixed(2));
+  panes[p].name.textContent=referenceOnly?"原始输入":names[p];
+ }
+ $("readout").textContent=(region==="image"?"全图":"轮廓区")+"线性 RGB 均方根误差 ×1000，越低越好。";
+}
+function refresh(){
+ if(!active)return;
+ let indices=ids(),n=indices.length;
+ dots.forEach(([g,c,t],i)=>{
+  c.setAttribute("fill",sel[i]?"#76dec0":"#263841");t.setAttribute("fill",sel[i]?"#11362f":"#c2d4db");initButton(g,sel[i]);});
+ document.querySelectorAll("#halves button").forEach(el=>initButton(el,sel.every((v,i)=>v===selected(el.dataset.choice,i))));
+ $("count").textContent=n+" / 16";
+ initButton($("single"),solo);initButton($("residual"),errMode);initButton($("pin"),referenceOnly);
+ initButton($("area"),region==="edge");
+ $("status").textContent=active.group.title+"　对焦距离 "+active.row.focus_m.toFixed(2)+" m";
+ metrics();
+ for(let p=0;p<4;p++){
+  const pane=panes[p],out=pane.image.data;
+  if(referenceOnly){out.set(active.pin)}
+  else{
+   const stack=active.stack[p],v=new Float32Array(N*3);
+   for(const j of indices){
+    let rgb=stack[j];
+    for(let i=0,h=0;i<rgb.length;i+=4){
+     v[h++]+=toLinear[rgb[i]];v[h++]+=toLinear[rgb[i+1]];v[h++]+=toLinear[rgb[i+2]];
+    }
+   }
+   const ref=panes[0].image.data;
+   for(let i=0,h=0;i<out.length;i+=4){
+    for(let k=0;k<3;k++){
+     let b=toByte[Math.round(clamp(v[h++]/n,0,1)*65535)];
+     out[i+k]=(p!==0&&errMode)?4*Math.abs(b-ref[i+k]):b;
+    }
+    out[i+3]=255;
+   }
+  }
+  pane.back.putImageData(pane.image,0,0);
+ }
+ draw();
+}
+async function pixels(buffer){
+ const im=new Image();im.src="data:image/webp;base64,"+buffer;await im.decode();
+ if(im.naturalWidth!==side||im.naturalHeight!==side)throw Error("画幅异常");
+ const c=document.createElement("canvas");c.width=c.height=side;
+ let ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(im,0,0);
+ const b=ctx.getImageData(0,0,side,side).data;c.width=1;im.src="";return b;
+}
+async function load(){
+ const ticket=++seq;
+ const selectedScene=Number($("scene").value),idx=Number($("lens").value);
+ $("banner").hidden=false;$("alert").textContent="";
+ const group=data[selectedScene],row=group.conditions[idx],stack=[];
+ try{
+  const pin=await pixels(group.pin);
+  for(const panel of row.pictures){
+    if(ticket!==seq)return;
+    stack.push(await Promise.all(panel.map(pixels)));
+  }
+  if(ticket!==seq)return;
+  if(scene!==selectedScene){zoom=1;centre=[.5,.5]}
+  active={group,row,pin,stack};scene=selectedScene;focus=idx;
+  if(detail){
+   const [x,y,w]=group.detail;
+   $("overview").setAttribute("href","data:image/webp;base64,"+group.overview);
+   Object.entries({x,y,width:w,height:w}).forEach(([k,v])=>$("rect").setAttribute(k,v));
+   $("crop-note").textContent="局部 "+w+" × "+w+" 像素，数值按原图统计。";
+   $("crop").hidden=false;
+  }
+  $("banner").hidden=true;refresh();
+ }catch(error){
+  if(ticket!==seq)return;
+  $("alert").textContent="读取图像失败，请将完整 HTML 保存到本地并使用新版浏览器打开。"+error.message;
+  $("banner").hidden=true;
+ }
+}
+$("scene").onchange=$("lens").onchange=load;
+$("single").onclick=()=>{solo=!solo;if(solo)sel=sel.map((_,i)=>i===last);refresh()};
+$("halves").onclick=e=>{let key=e.target.dataset.choice;if(!key)return;solo=false;sel=sel.map((_,k)=>selected(key,k));refresh()};
+$("pair").onclick=()=>{sel=sel.slice(8).concat(sel.slice(0,8));last=(last+8)%16;refresh()};
+$("area").onclick=()=>{region=region==="image"?"edge":"image";initButton($("area"),region==="edge");if(active)metrics()};
+$("residual").onclick=()=>{referenceOnly=false;errMode=!errMode;refresh()};
+$("pin").onclick=()=>{referenceOnly=!referenceOnly;refresh()};
+$("zoom").onclick=()=>{zoom=zoom===4?1:zoom*2;if(zoom===1)centre=[.5,.5];draw()};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="SELECT")return;
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();solo=true;last=(last+(e.key==="ArrowRight"?1:15))%16;sel=sel.map((_,i)=>last===i);refresh()}});
+load();
+</script></body></html>

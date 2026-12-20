@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化 · 邻帧颜色与隐藏表面</title>
+<style>
+:root{color-scheme:light;--ink:#162d40;--slate:#567084;--sea:#0f725f;--warn:#ad4d20;--line:#d9e2e6}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:25px 24px 36px;color:var(--ink);background:#f6f8f9;font:15px/1.55 "PingFang SC","Microsoft Yahei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums;max-width:1220px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,2.35vw,31px);font-weight:640;letter-spacing:.018em}h2{font-size:17px}
+header,.row,.menu,nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.row,header{justify-content:space-between}
+.lead{color:var(--slate);font-size:14px;margin:6px 0 18px}
+.hint{color:var(--slate);font-size:13px}
+nav{margin:0 0 16px}
+main{display:grid;grid-template-columns:minmax(390px,1fr) minmax(455px,1fr);gap:16px}
+section{min-width:0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:19px}
+button,select{cursor:pointer;color:var(--ink);background:white;border:1px solid #c9d6db;font:inherit;border-radius:7px;padding:7px 14px}
+button:hover{border-color:var(--sea)}button.on{color:#fff;background:var(--sea);border-color:var(--sea)}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #f7bd59;outline-offset:2px}
+button:disabled{color:#9aabb7;cursor:default}.menu button{font-size:13px;padding:5px 11px}
+canvas{display:block;width:100%;aspect-ratio:1;cursor:crosshair;border-radius:7px;margin:13px 0;touch-action:manipulation}
+small{font-size:12px;color:var(--slate)}#stat{font-size:14px}
+table{border-collapse:collapse;width:100%;margin-top:11px;font-size:14px}
+tr{border-bottom:1px solid #edf1f3}td,th{padding:5px 4px;text-align:right;white-space:nowrap}th{font-weight:500;font-size:12.5px;color:var(--slate)}
+td:first-child,th:first-child{text-align:left}.stripe{background:#f0f9f6}td.color,th.color{text-align:center}.green{color:var(--sea);font-weight:600}.minus{color:var(--warn)}.not{color:#90a2b1}
+.chip{display:block;border-radius:4px;background:white;box-shadow:inset 0 0 0 1px #081e371c}
+.color .chip{width:40px;height:19px;margin:auto}
+.track{height:8px;background:#e6eef0;display:block;border-radius:3px;width:100%;overflow:hidden;min-width:70px}
+.bar{display:block;background:var(--sea);height:100%}
+#status{min-height:2rem;margin-top:10px;font-size:14px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:12px;background:#f4f7f8;border-radius:7px;margin-top:13px;font-size:13px}
+.metrics b{font-size:17px;display:block;font-weight:600}
+#colors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;margin:10px 0 8px}
+#colors .chip{width:100%;height:45px;margin:5px 0}
+#colors small{font-family:Consolas,monospace;letter-spacing:.01em}
+.explain{margin-top:15px;color:var(--slate);line-height:1.8;font-size:14px}.explain p{margin:5px 0}
+input{vertical-align:middle;accent-color:var(--sea)}
+@media(max-width:940px){body{padding:18px 12px}main{grid-template-columns:1fr}canvas{max-width:544px;margin:12px auto}section{padding:14px}nav,button,select{font-size:14px}}
+@media(max-width:500px){table{font-size:13px}td,th{padding:5px 2px}.track{min-width:35px}button,select,.menu button{padding:6px 9px}#colors{font-size:13px;gap:4px}#colors small{font-size:11px}#colors .chip{height:32px}.metrics b{font-size:15px}.hint{font-size:12px}}
+</style></head>
+<body>
+<header><h1>前景背后，网络取了什么颜色？</h1><select aria-label="场景" id="scene"></select></header>
+<p class="lead">在左图点选高亮边界，查看 4 个邻帧的 8 次采样。也可以从三个例子开始，观察还原是否准确。</p>
+<nav><button id="gain">颜色还原改善</button><button id="reject">有候选仍变差</button><button id="missing">缺少匹配色</button><button id="next">下一个位置 →</button></nav>
+<main>
+<section>
+<div class="row"><h2>目标帧 030</h2><span id="coord" class="hint"></span></div>
+<div class="menu" id="modes" style="margin-top:10px"></div>
+<canvas id="frame" tabindex="0" aria-label="点击检查边缘，方向键沿边移动" width="1024" height="1024"></canvas>
+<div class="row"><label class="hint"><input id="mark" type="checkbox" checked> 标出评价区</label><label class="hint"><input id="zoom" type="checkbox"> 局部放大 3 倍</label></div>
+<div class="hint" id="counts" style="margin-top:8px"></div>
+</section>
+<section>
+<div class="row"><h2>跨帧查询权重</h2><span id="stat"></span></div>
+<table><thead><tr><th>来源 · 假设</th><th class="color">颜色</th><th style="width:26%">权重</th><th>占比</th><th>与参考比较</th></tr></thead><tbody id="entries"></tbody></table>
+<div class="metrics"><div>前景覆盖率<b id="coverage"></b></div><div>邻帧颜色混入系数<b id="mix"></b></div></div>
+<div id="colors"></div><p id="status" aria-live="polite"></p>
+</section></main>
+<section class="explain">
+<h2>如何解释这些数值</h2>
+<p>四个来源都给出两种预测位置。局部假设保留邻近的运动差异，全局假设使用整幅图的运动和视差。网络同时考虑八个候选与原来的单帧预测。无效或与当前像素完全相同的颜色不参与竞争。</p>
+<p>权重与回退概率相加为 100%，显示值有四舍五入。网络还会根据前景覆盖和可靠性调整后层的混入系数，并限制颜色以保证中心针孔重建。光圈打开后还要经过三维投影和遮挡，因此这里的权重不能直接当作成片中的占比。</p>
+<p>合成渲染器移除前景后的颜色作为参考。评价区仅取前景覆盖率超过 98%、后方还有表面的边缘像素。橙色点缺少匹配色，绿色点有匹配色。匹配要求显示色 RGB 的均方根误差小于 0.05，颜色相似也可能来自不同表面。网络推理不使用这些标注。示例取本场相应差异的第 90 百分位附近，频率由全场统计判断。</p>
+</section>
+<script>
+"use strict";
+const all=__READERS__;
+const $=id=>document.getElementById(id), canvas=$("frame"), ctx=canvas.getContext("2d");
+let scene=null,data=null,at=0,mode=0,view=[0,0,512],images=[],marks=null,lock=0;
+const field=(r,i)=>data[r*60+i], now=i=>field(at,i),pct=p=>(p/100).toFixed(2)+"%";
+const rgb=(i)=>[now(i),now(i+1),now(i+2)];
+const css=c=>"rgb("+c.join(",")+")";
+const chip=c=>'<span class="chip" style="background:'+css(c)+'"></span>';
+const hex=c=>"#"+c.map(x=>x.toString(16).padStart(2,'0')).join("").toUpperCase();
+const variants=["原画面","原后层","查询后层","参考后层"];
+function draw(){
+ if (!data||!images[mode])return;
+ const x=now(0)+.5,y=now(1)+.5;
+ const side=$("zoom").checked?512/3:512;
+ const bound=u=>Math.min(512-side,Math.max(0,u-side/2));
+ view=[bound(x),bound(y),side];
+ ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(images[mode],...view,side,0,0,1024,1024);
+ if ($("mark").checked)ctx.drawImage(marks,...view,side,0,0,1024,1024);
+ const px=(x-view[0])*1024/side,py=(y-view[1])*1024/side;
+ for(const [color,width] of [["#101f31",7],["#fff",3]]){
+  ctx.strokeStyle=color;ctx.lineWidth=width;
+  ctx.beginPath();ctx.arc(px,py,16,0,2*Math.PI);
+  for (const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]){
+   ctx.moveTo(px+dx*21,py+dy*21);
+   ctx.lineTo(px+dx*36,py+dy*36)
+  }
+  ctx.stroke();
+ }
+}
+function select(index,kind=""){
+ at=index;
+ $("coord").textContent="像素 ("+now(0)+", "+now(1)+")";
+ for(const k of ["gain","missing","reject"])$(k).classList.toggle("on",k===kind);
+ let rows="",good=0;
+ const weights = Array.from({length:8},(_,i)=>now(18+i)).concat(now(17));
+ const mx = Math.max(...weights);
+ for(let i=0;i<9;i++){
+  const p=weights[i], flag=i===8?0:now(50+i);
+  if(flag===2)good++;
+  const name=i===8?"单帧回退":"f"+["001","011","050","060"][i>>1]+" · "+(i%2?"全局":"局部");
+  const state=i===8?"—":(flag===2?"匹配":(flag?"色差大":"未参与"));
+  const cl=i===8?"":(flag===2?"green":(flag?"":"not"));
+  rows+='<tr class="'+(p===mx?'stripe':'')+'"><td>'+name+'</td><td class="color">'+(i===8?"—":chip(rgb(26+3*i)))+'</td><td><span class="track"><span class="bar" style="width:'+pct(p)+'"></span></span></td><td>'+pct(p)+'</td><td class="'+cl+'">'+state+'</td></tr>';
+ }
+ $("entries").innerHTML=rows;
+ $("stat").textContent="匹配 "+good+" / 8";
+ $("mix").textContent=pct(now(16));$("coverage").textContent=pct(now(14))+" → "+pct(now(15));
+ $("colors").innerHTML=[2,5,8,11].map((j,i)=>'<div>'+variants[i]+chip(rgb(j))+'<small>'+hex(rgb(j))+'</small></div>').join("");
+ const b=now(58),a=now(59);
+ const status=a===b?"几乎不变":a<b?"减小":"增大";
+ $("status").innerHTML='后层颜色误差 <b>'+(b/10000).toFixed(4)+' → '+(a/10000).toFixed(4)+'</b>，<b class="'+(a===b?"":a<b?"green":"minus")+'">'+status+'</b>。';
+ draw();
+}
+function nearest(x,y){
+ if(!scene)return;
+ let d=Infinity,ix=0;
+ for(let i=0;i<scene.count;i++){
+  const z=(x-field(i,0)-.5)**2+(y-field(i,1)-.5)**2;
+  if(z<d){d=z;ix=i}
+ }
+ select(ix)
+}
+async function init(k){
+ const next=all[k],thisLock=++lock;
+ const list=await Promise.all(next.images.map(async u=>{const im=new Image();im.src=u;await im.decode();return im;}));
+ if(thisLock!==lock)return;
+ scene=next;images=list;const str=atob(scene.bytes);
+ const u8=Uint8Array.from(str,c=>c.charCodeAt(0));
+ data=new Uint16Array(u8.buffer);
+ if(data.length!==60*scene.count)throw Error('像素记录不完整');
+ $("counts").textContent="本场 "+scene.count.toLocaleString("zh-CN")+" 个被遮挡的边界像素，其中 "+(100*scene.hits/scene.count).toFixed(1)+"% 至少有一个匹配色。";
+ marks=document.createElement("canvas");marks.width=512;marks.height=512;
+ const c=marks.getContext("2d"),mask=c.createImageData(512,512);
+ for(let i=0;i<scene.count;i++){
+  let hit=false;
+  for(let j=0;j<8;j++){if(field(i,50+j)===2){hit=true;break}}
+  mask.data.set(hit?[32,245,175,149]:[255,125,38,166],(field(i,0)+field(i,1)*512)*4);
+ }
+ c.putImageData(mask,0,0);
+ for(const name of ["gain","reject","missing"]){
+  $(name).disabled=scene.examples[name]===undefined;
+  $(name).onclick=()=>select(scene.examples[name],name);
+ }
+ select(scene.examples.gain??0,"gain");
+}
+$("next").onclick=()=>{if(scene)select((at+97)%scene.count)};
+$("scene").onchange=e=>init(+e.target.value);
+$("mark").onchange=$("zoom").onchange=draw;
+canvas.onclick=e=>{
+ const rect=canvas.getBoundingClientRect();
+ nearest(view[0]+view[2]*(e.clientX-rect.left)/rect.width,view[1]+view[2]*(e.clientY-rect.top)/rect.height)
+};
+canvas.onkeydown=e=>{
+ const step=({ArrowRight:1,ArrowLeft:-1,ArrowUp:-97,ArrowDown:97})[e.key];
+ if (scene&&step){e.preventDefault();select((at+step+scene.count)%scene.count)}
+};
+all.forEach((s,i)=>$("scene").add(new Option(String(s.code).padStart(3,'0')+" · "+s.title,i)));
+variants.forEach((name,i)=>{
+ const b=document.createElement("button");b.textContent=name;
+ b.classList.toggle("on",mode===i);
+ b.onclick=()=>{mode=i;for(let key of $("modes").children)key.classList.toggle("on",key===b);draw()};
+ $("modes").append(b)
+});
+init(0);
+</script></body></html>

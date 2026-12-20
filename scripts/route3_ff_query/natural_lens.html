@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一帧视频的对焦与光圈 · 局部三维高斯</title>
+<style>
+:root{font-family:"PingFang SC","Microsoft YaHei",sans-serif;color-scheme:dark;--bg:#0a1218;--line:#2a3844;--mute:#abbdc9;--hi:#70e2bb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf3f6;font-variant-numeric:tabular-nums}
+main{margin:auto;padding:20px 27px 26px;max-width:1450px}
+header,nav,.flex,.rail{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:17px}
+h1{margin:0 auto 0 0;font-size:22px;letter-spacing:.035em}h1 small{color:var(--hi);font-weight:400;font-size:14px;margin-right:14px}
+button{background:#17232c;border:1px solid #334451;color:#ecf4f9;cursor:pointer;font:inherit;font-size:14px;line-height:1.45;padding:.5em .9em;border-radius:6px}
+button[aria-pressed=true]{background:var(--hi);color:#06251b;border-color:transparent;font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+button:hover{border-color:var(--hi)}
+.work{display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:21px;align-items:start}
+figure{margin:0;min-width:0}canvas{width:100%;height:auto;display:block;aspect-ratio:16/9;cursor:ew-resize;touch-action:pan-y}
+.photo{background:#17232c;position:relative;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+.photo span{position:absolute;padding:5px 9px;background:#0e151dd9;font-size:13px;top:11px;left:11px;border-radius:4px;pointer-events:none}
+.photo #after{left:auto;right:11px}.photo #busy{top:auto;bottom:8px;color:var(--hi)}
+[hidden]{display:none!important}aside{padding:17px;border:1px solid var(--line);background:#111e27;border-radius:9px}
+#layers{margin-top:15px}.rail{margin-top:8px;justify-content:space-between}
+.rail button,.flex button{flex:auto}input{display:block;accent-color:var(--hi);width:100%;margin:12px 0 4px;cursor:pointer}
+h2{font-size:16px;display:flex;justify-content:space-between;margin:0 0 11px;font-weight:600;align-items:center}
+h2 output{font-size:13px;color:var(--hi);font-weight:500}
+section+section{margin-top:17px;border-top:1px solid var(--line);padding-top:15px}
+p,.small,summary{font-size:13px;color:var(--mute);line-height:1.7;margin:5px 0}
+#details{color:#c8d9e2;min-height:26px;margin-top:12px}
+summary{cursor:pointer}#title{color:var(--hi)}
+#failure{background:#482515;padding:12px;line-height:1.6}
+.small{display:flex;justify-content:space-between;gap:8px}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:9px}
+@media(max-width:1040px){
+ .work{grid-template-columns:1fr;gap:10px}aside{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+ section+section{border:0;margin:0;padding:0}main{padding:15px}button{font-size:13px}h1{font-size:19px}}
+@media(max-width:620px){
+ header{gap:12px;margin-bottom:10px;padding-bottom:10px}h1 small{display:none}main{padding:12px}
+ header nav{width:100%}nav button{flex:auto;padding:.46em .53em}
+ aside{display:block;padding:13px}section+section{border-top:1px solid var(--line);margin-top:12px;padding-top:11px}
+ button{font-size:13px}#layers{gap:4px;margin-top:9px}#layers button{font-size:12px;padding:.47em .35em}
+ #details{margin:7px 0 2px;font-size:12px}h2{font-size:15px;margin-bottom:7px}
+ .photo span{font-size:11px;top:5px;left:5px}.photo #after{right:5px}}
+</style></head>
+<body>
+<main>
+<header><h1><small>前馈三维高斯　/　实拍</small>一帧视频的对焦与光圈</h1><nav id="samples" aria-label="选择场景"></nav></header>
+<div id="failure" role="alert" hidden></div>
+<div class="work">
+<figure>
+<div class="photo">
+<canvas id="image" width="1024" height="576" aria-label="左右拖动分界线比较原片与当前输出"></canvas>
+<span id="before">原片</span><span id="after">高斯成片</span><span id="busy" role="status">正在读取本地预览</span>
+</div>
+<nav id="layers" aria-label="查看中间层"><button data-layer="output">成片</button><button data-layer="depth">视差</button><button data-layer="track">跟踪掩码</button><button data-layer="opacity">前层覆盖率</button><button data-layer="backing">后层颜色</button></nav>
+<figcaption><p id="details"></p></figcaption>
+</figure>
+<aside>
+<section>
+<h2>焦点位置<output id="position" for="focus"></output></h2>
+<input type="range" min="0" max="16" step="1" value="0" id="focus" aria-label="从主体移焦到较远背景">
+<div class="rail"><button id="near">主体</button><button id="play" aria-pressed="false">自动移焦</button><button id="far">背景</button></div>
+</section>
+<section>
+<h2>光圈倍率<output id="radius"></output></h2>
+<div class="flex" id="levels"><button data-level="-1">针孔</button><button data-level="0">0.5×</button><button data-level="1">1×</button><button data-level="2">1.5×</button></div>
+<p>数值为焦点从主体移到背景时，主体的名义虚化半径。</p>
+</section>
+<section>
+<h2>原片对照<output id="ratio"></output></h2>
+<input type="range" min="0" max="100" value="0" step="1" id="split" aria-label="原片所占宽度">
+<div class="rail"><button id="result">只看结果</button><button id="half">左右对照</button><button id="original">原片</button></div>
+</section>
+<section>
+<h2 id="title">同一份局部场景</h2>
+<p id="source"></p>
+<details><summary>这些画面如何生成</summary>
+<p>每段视频先自动估深、选主体并跟踪，利用邻帧信息一次预测当前帧的高斯场景。保存三维位置、协方差、颜色、覆盖率等数据。重新加载后不再运行网络，每个焦点按 32 个光圈位置投影，再按层合成。</p>
+<p>主体用自动跟踪区域的平均视差，背景用整段中更远的区域估计。倍率相同的场景也会有不同的虚化范围。这里没有真实虚化参考。</p>
+</details></section>
+</aside>
+</div>
+<footer><p>画面固定在 DAVIS 片段第 13 帧。左右方向键逐档移焦，空格播放或暂停。可直接拖动画面上的分界线查看原片。</p>
+<p>每个非零光圈有 17 个独立渲染的对焦位置。网页切换压缩预览，不插帧，不调用远程服务。正式指标使用原始图像。</p></footer>
+</main>
+<script id="payload" type="application/json">__STILLS__</script>
+<script>
+"use strict";
+const $=x=>document.getElementById(x);
+const groups=JSON.parse($("payload").textContent);$("payload").remove();
+const description={
+ output:"比较同一帧中的主体轮廓、背景清晰度及虚化范围。",
+ depth:"白色表示较近，黑色表示较远。视差为 VDA 在这段视频中的相对预测。",
+ track:"白色是自动跟踪的主体。轨迹来自视频输入，未读取人工标注。",
+ opacity:"覆盖率由模型连续预测。灰色表示混合像素。这里显示主体层，另有前方遮挡时需单独合成。",
+ backing:"后层使用原本可见的背景和邻帧候选重建。在主体后的颜色仍可能有残影。"
+};
+const paper=$("image"),ctx=paper.getContext("2d",{alpha:false});
+const cache=new Map();
+let current=0,focusStep=0,level=1,layer="output",left=0,run=false,way=1,token=0,timer=null,shown=null;
+function read(page,key){
+ const id=page.name+":"+key;
+ if(!cache.has(id)){
+  const text=typeof key==="number"?page.views[key]:page.extra[key];
+  const picture=new Image();
+  picture.src="data:image/webp;base64,"+text;
+  cache.set(id,picture.decode().then(()=>picture));
+  if(cache.size>25)cache.delete(cache.keys().next().value);
+ }
+ return cache.get(id);
+}
+const mark=(el,v)=>el.setAttribute("aria-pressed",String(v));
+function composite(){
+ if(!shown)return;
+ const [source,after]=shown;
+ ctx.drawImage(after,0,0);
+ const x=Math.round(paper.width*left/100);
+ if(x){ctx.drawImage(source,0,0,x,paper.height,0,0,x,paper.height);}
+ if(x>0&&x<paper.width){
+  ctx.fillStyle="#111e27";ctx.fillRect(x-2,0,4,paper.height);
+  ctx.fillStyle="#ffffff";ctx.fillRect(x-1,0,2,paper.height);
+  ctx.beginPath();ctx.arc(x,288,11,0,Math.PI*2);ctx.fill();
+ }
+ $("before").hidden=left<15;
+ $("after").hidden=left>79;
+ $("ratio").textContent=left+"% 原片";
+}
+function stop(){run=false;clearTimeout(timer);$("play").textContent="自动移焦";mark($("play"),false)}
+function begin(){
+ if(run){stop();return}
+ if(level<0)level=1;
+ layer="output";run=true;mark($("play"),true);$("play").textContent="暂停";
+ if(left===100)divide(0);render()
+}
+async function render(){
+ clearTimeout(timer);
+ const ticket=++token, scene=groups[current], t=performance.now();
+ const mode=layer==="output"?(level<0?"pin":level*17+focusStep):layer;
+ const countdown=setTimeout(()=>{if(ticket===token)$("busy").hidden=false},100);
+ try{
+  const pair=await Promise.all([read(scene,"pin"),read(scene,mode)]);
+  if(ticket!==token)return;
+  shown=pair;$("failure").hidden=true;$("busy").hidden=true;
+  $("focus").value=focusStep;
+  $("position").textContent=focusStep===0?"主体":focusStep===16?"背景":Math.round(100*focusStep/16)+"%";
+  $("radius").textContent=((level<0?0:scene.levels[level])*scene.separation_px).toFixed(1)+" px";
+  document.querySelectorAll("#samples button").forEach((b,j)=>mark(b,j===current));
+  document.querySelectorAll("#levels button").forEach(b=>mark(b,+b.dataset.level===level));
+  document.querySelectorAll("#layers button").forEach(b=>mark(b,b.dataset.layer===layer));
+  $("after").textContent=layer==="output"?(level<0?"针孔":"高斯成片"):document.querySelector("[data-layer="+layer+"]").textContent;
+  $("title").textContent=scene.tag+"　·　"+scene.layers+" 层";
+  $("source").textContent=scene.gaussians.toLocaleString("zh-CN")+" 个高斯，1024 × 576。针孔与输入的最大灰阶差为 "+scene.pinhole_max+"。";
+  $("details").textContent=description[layer];
+  composite();
+  if(typeof mode==="number"){
+   for(let j=1;j<=3;j++){
+    let next=focusStep+j*way;
+    if(next>=0&&next<=16)read(scene,17*level+next).catch(()=>{});
+   }
+  }
+  if(run)timer=setTimeout(()=>{if(focusStep===16||focusStep===0)way=focusStep===0?1:-1;focusStep+=way;render()},Math.max(12,(focusStep===0||focusStep===16?420:98)-(performance.now()-t)));
+ }catch(err){if(ticket!==token)return;stop();$("busy").hidden=true;$("failure").hidden=false;$("failure").textContent="当前图片未能解码，请确认已下载完整 HTML 文件。"}
+ finally{clearTimeout(countdown)}
+}
+function divide(x){left=Math.round(Math.max(0,Math.min(100,x)));$("split").value=left;composite()}
+function setFocus(n){stop();layer="output";focusStep=Math.min(16,Math.max(0,n));if(level<0)level=1;if(left===100)divide(0);render()}
+groups.forEach((scene,i)=>{
+ const b=document.createElement("button");b.textContent=scene.tag;
+ b.onclick=()=>{current=i;render()};
+ $("samples").appendChild(b)
+});
+$("layers").onclick=e=>{const x=e.target.dataset.layer;if(x){stop();layer=x;if(left===100)divide(0);render()}};
+$("levels").onclick=e=>{const x=e.target.dataset.level;if(x){level=+x;layer="output";if(level<0)stop();if(left===100)divide(0);render()}};
+$("focus").oninput=e=>setFocus(+e.target.value);
+$("near").onclick=()=>setFocus(0);$("far").onclick=()=>setFocus(16);
+$("play").onclick=begin;$("split").oninput=e=>divide(+e.target.value);
+$("half").onclick=()=>divide(50);$("result").onclick=()=>divide(0);$("original").onclick=()=>divide(100);
+const scrub=e=>{const r=paper.getBoundingClientRect();divide((e.clientX-r.left)*100/r.width)};
+paper.onpointerdown=e=>{paper.setPointerCapture(e.pointerId);scrub(e)};
+paper.onpointermove=e=>{if(paper.hasPointerCapture(e.pointerId)&&e.buttons)scrub(e)};
+document.addEventListener("keydown",e=>{
+ if(e.target.type==="range"||e.target.tagName==="SELECT")return;
+ if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();setFocus(focusStep+(e.key==="ArrowRight"?1:-1))}
+ if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();begin()}
+});
+render();
+</script></body></html>

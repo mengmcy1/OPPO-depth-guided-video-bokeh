@@ -410,7 +410,7 @@ def pull_views(texture, d, points, targets):
     )
 
 
-def push_views(texture, d, points, targets, hole, params=None):
+def push_views(texture, d, points, targets, hole, params=None, *, offset_gain=None):
     """Bilinear forward splat with the same two layers, rays and empty-pixel fallback.
 
     No Gaussian kernels or sorting. Optional subpixel positions and weights
@@ -422,7 +422,10 @@ def push_views(texture, d, points, targets, hole, params=None):
     flow = torch.stack([x + u, y + v], 1)
     ramp = torch.ones_like(d)
     if params is not None:
-        flow = flow + 0.32 * params[:2]
+        offset = 0.32 * params[:2]
+        if offset_gain is not None:
+            offset = offset * offset_gain[:, None, None, None]
+        flow = flow + offset
         ramp = (0.8 * params[5]).exp()
     a = flow.floor()
     tx, ty = flow.unbind(1)

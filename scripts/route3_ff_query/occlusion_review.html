@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨帧 Query 开关对照</title>
+<style>
+:root{color-scheme:dark;--teal:#7de7c5;--ink:#ecf4f6;--sub:#a9bec9;--line:#283843}
+*{box-sizing:border-box}
+body{margin:0;background:#0b131a;color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1410px;margin:auto;padding:20px 30px}
+h1{font-size:22px;margin:0 auto 0 0;letter-spacing:.04em}h1 span{color:var(--teal);font-size:14px;font-weight:500;margin-right:12px}
+header,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid var(--line)}
+button, select{font:inherit;font-size:14px;padding:7px 13px;border:1px solid #344652;background:#17242e;color:inherit;cursor:pointer;border-radius:7px}
+button:hover,select:hover{border-color:var(--teal)}button[aria-pressed=true]{background:var(--teal);color:#071d18}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+figure{margin:0;min-width:0;background:#15222b;border:1px solid var(--line);overflow:hidden;border-radius:7px}
+figcaption{display:flex;justify-content:space-between;gap:6px;padding:7px 12px;color:var(--ink);font-size:14px}
+figcaption b{color:var(--teal);font-weight:500}
+img{display:block;width:100%;height:auto}
+.grid img{aspect-ratio:1;image-rendering:pixelated}
+img.smooth{image-rendering:auto}
+.lower{display:grid;grid-template-columns:minmax(200px,274px) 1fr;gap:16px;align-items:start}
+.small{color:var(--sub);font-size:13px;margin:6px 0}
+.side{padding:12px 16px;border:1px solid var(--line);border-radius:9px;background:#111f28}
+#metrics{font-size:17px;font-weight:500;color:var(--teal);line-height:1.7;margin:4px 0 12px}
+#blink{touch-action:none;user-select:none}#error{color:#ffd08d}
+strong{color:#eaf0f4}#area{font-size:13px}
+@media(max-width:860px){main{padding:11px}.grid{gap:5px}figcaption{font-size:12px;padding:5px}h1{width:100%;font-size:19px}select,button{padding:6px 10px;font-size:13px}.lower{grid-template-columns:180px 1fr}.side{padding:8px}}
+@media(max-width:630px){.grid{grid-template-columns:1fr 1fr}.lower{display:flex;flex-direction:column-reverse}.lower figure{width:65%}header{gap:6px}.grid figure:last-child{grid-column:1 / span 2;width:62%;margin:auto}.small{font-size:12px}h1 span{display:none}#metrics{font-size:14px}.row{gap:5px}}
+</style></head>
+<body><main>
+<header><h1><span>遮挡区域</span>同一渲染器中的 Query 开关</h1>
+<select id="group" aria-label="数据组"></select>
+<button id="prev" aria-label="上一项">‹</button><select id="sample" aria-label="场景与焦点"></select><button id="next" aria-label="下一项">›</button>
+<select id="order" aria-label="按分数排序"><option value="original">固定顺序</option><option value="best">提升优先</option><option value="worst">退步优先</option></select></header>
+<div class="grid">
+<figure><figcaption><span id="labOff">关 Query</span><b>A</b></figcaption><img id="off" alt="关闭查询的裁块"></figure>
+<figure><figcaption><span id="labOn">开 Query</span><b>B</b></figcaption><img id="on" alt="打开查询的裁块"></figure>
+<figure><figcaption><span id="labRef">参考</span><b>C</b></figcaption><img id="compare" alt="选定参照物的同位置裁块"></figure>
+</div>
+<div class="lower">
+<figure><figcaption id="area">取样位置</figcaption><img id="thumb" alt="原片上的取样位置"></figure>
+<div class="side">
+<div class="row">
+<button id="blink" aria-pressed="false">按住看关版</button>
+<label>右图 <select id="choice"></select></label>
+<button id="diff">差异 ×4</button><button id="smooth" aria-pressed="false">平滑缩放</button></div>
+<div id="metrics"></div><div id="error" role="alert"></div>
+<p class="small" id="detail"></p>
+<p class="small"><strong>看图方法</strong>　左、右方向键切换案例。按住空格或在 B 上按住鼠标，会将中图换成关版，松开恢复。差异图按绝对 RGB 差放大四倍，只表示改了哪里。</p>
+<p class="small">A、B 的深度输入、焦点与光圈相同，均用分层高斯投影。Query 可同时修改后层颜色、覆盖率、位置与高斯形状。图像为原始分辨率的 144 × 144 裁块，无损保存后放大。</p>
+</div></div>
+</main>
+<script id="packed" type="application/json">__INSPECTION__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),all=JSON.parse($("packed").textContent),groups=[...new Set(all.map(x=>x.group))];
+$("packed").remove();
+const titles={target:"合成参考",input:"原片",exposure:"可恢复权重",diff:"开关差异 ×4",mute:"禁用邻帧取色",local:"仅当前帧候选",atb:"ATB · 同控制"};
+const src=x=>"data:image/webp;base64,"+x;
+let clip,items=[];
+for(const g of groups)$("group").add(new Option(g,g));
+for(const id of ["off","on","compare","thumb"])$(id).onerror=()=>{$("error").textContent="画面未解码，请先把完整文件保存到本机。"};
+function group(){
+ const title=$("group").value;
+ items=all.filter(x=>x.group===title);
+ $("order").disabled=title.startsWith("实拍");
+ const sign=$("order").value==="best"?-1:1;
+ if($("order").value!=="original"&&!$("order").disabled)items.sort((a,b)=>a.gain===null?1:b.gain===null?-1:sign*(a.gain-b.gain));
+ $("sample").replaceChildren();items.forEach((x,i)=>$("sample").add(new Option(x.name,i)));display();
+}
+function display(){
+ clip=items[Number($("sample").value)];
+ const real=clip.group.startsWith("实拍");
+ $("thumb").src=src(clip.view);$("off").src=src(clip.crops.off);hold(false);
+ $("area").textContent="原片 · 裁块左上角 ("+clip.xy.join(", ")+")";
+ const prev=$("choice").value;$("choice").replaceChildren();
+ for(let [k,v] of Object.entries(titles))if(k in clip.crops&&!(real&&k==="target"))$("choice").add(new Option(v,k));
+ if(prev&&[...$("choice").options].some(o=>o.value===prev))$("choice").value=prev;
+ select();
+ $("metrics").textContent=(real?"无虚化真值":clip.gain===null?"无足够权重":("整帧露出加权 PSNR 增量　"+(clip.gain>=0?"+":"")+clip.gain.toFixed(2)+" dB"))+"　·　局部平均改动 "+clip.mean_abs.toFixed(2)+" 灰阶";
+ $("detail").textContent=clip.focus+"。"+(clip.group==="变化明显处"?"裁块按开关差异与露出权重选择，便于观察，不用于打分。整帧加权分数使用全部有效区域。":real?"用预测主体轮廓最密集的位置取样。实拍原片用于对照，没有作为成片真值。":"按真实露出权重总和最大的窗口取样。亮色代表从光圈露出、且在其他帧有证据的比例较大。增量按整帧权重计算，排序只对当前列表有效。");
+}
+function select(){const key=$("choice").value;$("labRef").textContent=titles[key];$("compare").src=src(clip.crops[key]);}
+function hold(v){$("on").src=src(clip.crops[v?"off":"on"]);$("labOn").textContent=v?"关 Query · 按住中":"开 Query";$("blink").setAttribute("aria-pressed",String(v))}
+function step(delta){$("sample").value=String((Number($("sample").value)+items.length+delta)%items.length);display()}
+$("choice").onchange=select;$("sample").onchange=display;$("order").onchange=$("group").onchange=group;
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+$("diff").onclick=()=>{$("choice").value="diff";select()};
+for(const node of [$("blink"),$("on")]){
+ node.onpointerdown=e=>{e.preventDefault();node.setPointerCapture(e.pointerId);hold(true)};
+ node.onpointerup=node.onpointercancel=node.onlostpointercapture=()=>hold(false);
+}
+window.onblur=()=>hold(false);
+$("smooth").onclick=()=>{const v=$("smooth").getAttribute("aria-pressed")!=="true";$("smooth").setAttribute("aria-pressed",String(v));document.querySelectorAll(".grid img").forEach(n=>n.classList.toggle("smooth",v))};
+document.addEventListener("keydown",e=>{if(e.target.tagName==="SELECT")return;
+ if(e.key===" "){e.preventDefault();if(!e.repeat)hold(true)}
+ if(["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowRight"?1:-1)}});
+document.addEventListener("keyup",e=>{if(e.key===" ")hold(false)});
+group();
+</script></body></html>

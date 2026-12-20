@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>固定高斯场景 · 光圈与对焦</title>
+<style>
+*{box-sizing:border-box} body{--bg:#0a121b;--line:#2d3f4d;--mint:#92dfca;--d:#a1b9cb;background:var(--bg);color:#eaf2f7;font:15px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;margin:0}
+main{width:min(1100px,95vw);margin:24px auto 60px}header,.line,.stops,.choice{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.line{justify-content:space-between}h1{font-size:clamp(22px,2.6vw,32px);line-height:1.3;margin:5px 0 4px;letter-spacing:.03em}h2{font-size:17px;font-weight:600;margin:0}
+.k{color:var(--mint);letter-spacing:.12em;font-size:13px;font-weight:600}p{color:var(--d);margin:7px 0 12px}
+button,select{font:inherit;border:1px solid #425768;background:#122434;color:inherit;padding:7px 14px;border-radius:8px;cursor:pointer}
+button[aria-pressed=true],button:enabled:hover{background:var(--mint);color:var(--bg);border-color:var(--mint)}button:disabled{opacity:.46;cursor:default}select:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:3px}button:active{transform:translateY(1px)}
+.panes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}figure{margin:0;min-width:0}figcaption{color:var(--d);margin-bottom:6px;font-size:15px}figcaption b{color:var(--mint)}
+canvas{display:block;width:100%;aspect-ratio:1;cursor:zoom-in;border-radius:6px;background:#162331;outline:1px solid var(--line)}
+.controls{background:#111e2a;padding:17px 18px;border:1px solid var(--line);border-radius:12px;margin:14px 0}
+.rail{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;margin:12px 0 18px;color:var(--d)}
+input{cursor:pointer;accent-color:var(--mint);width:100%}output{font-variant-numeric:tabular-nums;color:var(--mint)}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px}#help{font-size:14px}#error{color:#ffbf91}
+@media(max-width:640px){main{margin-top:14px}.bottom{grid-template-columns:1fr;gap:3px}.panes{gap:5px}.choice,.stops{gap:5px}.controls{padding:12px}button,select{padding:6px 11px}figcaption{font-size:14px}h2{font-size:16px}.stops button{padding:5px 10px}}
+</style>
+<main>
+<header><div><div class="k">视频虚化研究 · 静态场景验证</div><h1>同一帧的光圈与对焦</h1></div><div class="choice"><select id="case" aria-label="场景"></select><button id="zoom" aria-pressed="false">同步放大</button></div></header>
+<p>拖动对焦位置或切换光圈，观察遮挡后的背景。每列固定一份三维高斯，改变镜头时无需再次运行预测网络。</p>
+<div role="alert" id="error"></div>
+<section class="panes">
+  <figure><figcaption id="lt">双层高斯</figcaption><canvas width="512" height="512" aria-label="原双层高斯"></canvas></figure>
+  <figure><figcaption><b id="rt">双层高斯 + 跨帧 Query</b></figcaption><canvas width="512" height="512" aria-label="增加跨帧查询"></canvas></figure>
+</section>
+<div class="line" style="margin-top:12px"><div class="choice"><button id="ref" type="button" aria-pressed="false">左侧显示 Cycles</button><button id="diff" type="button" aria-pressed="false">右侧显示差异 × 6</button></div><small id="valid"></small></div>
+<section class="controls">
+<div class="line"><h2>对焦距离　<output id="meter"></output></h2><div class="choice"><button type="button" id="play">播放拉焦</button><button id="reset">复位</button></div></div>
+<div class="rail"><span>近</span><input aria-label="焦平面" type="range" id="z" step="1" min="0" max="16"><span>远</span></div>
+<div class="line"><div class="stops" id="stops"></div><output id="diam"></output></div>
+</section>
+<div class="bottom"><article><h2>观察位置</h2><p id="help"></p></article>
+<article><h2>验证范围</h2><p>每列 524,288 个高斯，512 × 512 像素。图像采用无损压缩。差异图越亮表示左右图变化越大。页面切换 17 个焦点上的离线渲染，采用 32 个光圈采样点。针孔对应零光圈。距离使用合成场景的镜头设定。中间焦点用于演示。</p></article></div>
+</main>
+<script>
+const db=__PACK__;
+const $=id=>document.getElementById(id);
+const notes=['留意方格之间的小块背景。网格逐渐失焦后，原来被盖住的背景颜色会进入成片。','重点看前景边缘。远焦时跨帧信息有帮助，近焦局部也可能出现退步。','放大查看玩具旁边的小缝。检查远近层是否分明，以及切换到针孔以后两列能否一致。'];
+const canvases=Array.from(document.querySelectorAll('canvas')), choose=$('case'), bar=$('z');
+let clip=0, aperture=4, shown=null, requested=0, direction=-1, timer=null, mark=0, zoom=1, cx=.5,cy=.5;
+let memo=new Map(), showRef=false, showDiff=false, shownRef=null;
+db.clips.forEach((x,i)=>choose.add(new Option(x.id+' · '+x.label,i)));
+bar.max=db.steps-1;bar.value=bar.max;
+const buttons=db.stops.map((f,i)=>{
+ let b=document.createElement('button');b.textContent=f?'f/'+f:'针孔';b.onclick=()=>{aperture=i;update()};
+ $('stops').append(b);return b
+});
+function paint(){
+ if(!shown)return;
+ const side=512/zoom;
+ const edge=(a)=>Math.max(0,Math.min(512-side,a*512-side/2));
+ canvases.forEach((c,i)=>{let x=c.getContext('2d');x.imageSmoothingEnabled=zoom==1;const leftRef=i===0 && shownRef;x.drawImage(leftRef||shown,512*i+edge(cx),edge(cy),side,side,0,0,512,512);c.style.cursor=zoom===1?'zoom-in':'crosshair'});
+ $('lt').textContent=shownRef?'Cycles 参考':'双层高斯';
+ $('rt').textContent=showDiff?(shownRef?'Query 与参考的绝对差 × 6':'Query 与双层高斯的绝对差 × 6'):'双层高斯 + 跨帧 Query';
+ if(showDiff){
+   const [left,right]=canvases.map(c=>c.getContext('2d'));
+   const x=left.getImageData(0,0,512,512), y=right.getImageData(0,0,512,512);
+   for(let i=0;i<y.data.length;i+=4){
+    for(let t=0;t<3;t++)y.data[i+t]=6*Math.abs(y.data[i+t]-x.data[i+t])
+   }
+   right.putImageData(y,0,0)
+ }
+}
+function frame(i){
+ const name=[clip,aperture,i].join('-');
+ if(!memo.has(name)){
+   const im=new Image();im.src='data:image/webp;base64,'+db.clips[clip].images[aperture][i];
+   memo.set(name,im);
+   if(memo.size>30)memo.delete(memo.keys().next().value)
+ }
+ return memo.get(name)
+}
+async function update(){
+ const token=++requested, item=db.clips[clip], j=+bar.value, t= j/(db.steps-1), f=db.stops[aperture];
+ const distance=1/((1-t)/item.focus[0]+t/item.focus[1]);
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===aperture));
+ $('meter').textContent=distance.toFixed(2)+' m';
+ $('diam').textContent=f?'两焦面对应半径 '+(item.strength*1.4/f).toFixed(1)+' px':'光圈关闭 · 原图核对';
+ $('help').textContent=notes[clip]+' 点击图像开启或退出 2 倍放大，移动指针可同步查看。';
+ const target=frame(f?j:0), exact=(j===0||j===db.steps-1)&&(f===2||f===1.4);
+ let ref=null;
+ if(!exact)showRef=false;
+ $('ref').disabled=!exact;
+ $('valid').textContent=exact?'当前设置有光学参考图':'Cycles 参考仅在近、远两端的 f/1.4 和 f/2 提供';
+ $('ref').setAttribute('aria-pressed',showRef);
+ if(showRef){
+   ref=new Image();
+   ref.src='data:image/webp;base64,'+item.ref[(j===0?0:2)+(f===2?1:0)]
+ }
+ try{await target.decode();if(ref)await ref.decode()}catch(e){if(token===requested)$('error').textContent='当前浏览器无法打开内嵌 WebP。请尝试 Chrome 或 Edge。';return}
+ if(token!==requested)return;
+ $('error').textContent='';shown=target;shownRef=ref;paint();mark=token;
+ if(f&&j+direction>=0&&j+direction<db.steps)frame(j+direction)
+}
+$('ref').onclick=()=>{stop();showRef=!showRef;update()};
+$('diff').onclick=()=>{showDiff=!showDiff;$('diff').setAttribute('aria-pressed',showDiff);paint()};
+function stop(){if(timer)clearInterval(timer);timer=null;$('play').textContent='播放拉焦'}
+function toggle(){zoom=zoom===1?2:1;$('zoom').textContent=zoom===1?'同步放大':'恢复原图';$('zoom').setAttribute('aria-pressed',zoom!==1);paint()}
+choose.onchange=()=>{clip=+choose.value;cx=cy=.5;update()};
+bar.oninput=()=>{stop();update()};
+$('play').onclick=()=>{
+ if(timer){stop();return}
+ $('play').textContent='暂停';
+ if(!aperture){aperture=4;update()}
+ timer=setInterval(()=>{if(mark!==requested)return;let v=+bar.value;if(v<=0)direction=1;if(v>=db.steps-1)direction=-1;bar.value=v+direction;update()},140)
+};
+$('reset').onclick=()=>{stop();showDiff=showRef=false;$('diff').setAttribute("aria-pressed",false);if(zoom!==1)toggle();bar.value=bar.max;aperture=4;direction=-1;update()};
+$('zoom').onclick=toggle;
+canvases.forEach(c=>{
+ function point(e){const r=c.getBoundingClientRect();cx=(e.clientX-r.x)/r.width;cy=(e.clientY-r.y)/r.height}
+ c.onclick=e=>{point(e);toggle()};
+ c.onpointermove=e=>{if(zoom!==1){point(e);paint()}}
+});
+update();
+</script></html>

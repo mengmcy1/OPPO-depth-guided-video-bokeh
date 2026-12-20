@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化 · 同帧对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fg:#f1f6f9;--dim:#a7bac4;--ground:#0a1014;--panel:#131d25;--line:#263640;--accent:#85daca;--h:100vh}
+body{margin:0;background:var(--ground);font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--fg)}
+main{max-width:1580px;padding:12px 22px 20px;margin:auto}
+header,.bar,.ctrl,.caption,.scene,.right,.banner{display:flex;gap:10px;align-items:center}
+header{justify-content:space-between;margin-bottom:11px;flex-wrap:wrap}
+h1{font-size:19px;margin:0;letter-spacing:.03em;line-height:1.4}
+h1 em{color:var(--accent);font-weight:550;font-style:normal}
+.banner span{color:var(--dim);font-size:13px}
+.bar{flex-wrap:wrap}
+button,select{font:inherit;line-height:1.25;padding:8px 12px;border:1px solid var(--line);color:inherit;background:var(--panel);border-radius:6px;min-height:35px;cursor:pointer;transition:background .14s}
+button:disabled{opacity:.4;cursor:default}
+select{padding-right:10px}
+button:hover:not(:disabled),select:hover{background:#223643;border-color:#406271}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button.main{background:var(--accent);color:#0a2722;border:0;min-width:70px;font-weight:650}
+button.main:hover{background:#b4f6e5}
+button.arrow{padding:4px 10px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:min(100%,calc((100vh - 236px)*var(--aspect,1.7778)));margin:0 auto}
+figure{padding:0;margin:0;background:#111c24;overflow:hidden;border-radius:5px}
+figcaption{height:27px;line-height:27px;padding-left:10px;color:#edf6fa;font-size:14px;font-weight:570;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+figcaption b{color:var(--accent);font-size:11px;font-weight:650;width:22px;display:inline-block}
+canvas{display:block;width:100%;height:auto;cursor:crosshair;touch-action:none}
+.ctrl{margin:11px 0 8px;justify-content:center;flex-wrap:wrap}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--accent);cursor:pointer;margin:0 6px}
+output{font-variant-numeric:tabular-nums;min-width:68px;text-align:center}
+.scene{flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.scene span{font-size:13px;color:var(--accent);font-variant-numeric:tabular-nums}
+#caption{font-size:14px;color:#ecf3f6}
+aside{font-size:13px;color:var(--dim);margin-top:6px}
+#error{color:#ffb192}
+#status{color:#c8dbe3;font-size:13px}
+#zoom{min-width:76px}
+@media(max-width:1030px){main{padding:15px}header{gap:8px}.grid{max-width:100%}.bar{gap:7px}select,button{font-size:14px}}
+@media(max-width:720px){#zoom{min-width:58px;font-size:12px}#speed{font-size:12px}.ctrl output{min-width:48px}.ctrl button,.ctrl select{padding:6px 7px}.ctrl .main{min-width:49px} main{padding:10px}.grid{gap:4px}figcaption{font-size:12px;height:24px;line-height:24px;padding:0 5px}figcaption b{display:none}.ctrl{gap:6px}#scrub{order:-1;flex-basis:95%}select,button{padding:7px 9px}.banner span{display:none}.bar{width:100%}#shot{max-width:52vw}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="banner"><h1><em>视频虚化</em> · 同帧对照</h1><span>开发集实验</span></div>
+<div class="bar">
+<select id="group" aria-label="实验分组"></select><select id="shot" aria-label="场景"></select>
+<button class="arrow" id="last" title="上一个场景" aria-label="上一个场景">‹</button>
+<button class="arrow" id="next" title="下一个场景" aria-label="下一个场景">›</button>
+</div>
+</header>
+<div id="error" role="alert"></div>
+<div class="grid" id="grid"></div>
+<div class="ctrl">
+<button id="play" class="main">播放</button><button class="arrow" id="prev" aria-label="前一帧" title="前一帧">‹</button>
+<output id="frame" aria-label="帧号"></output>
+<button class="arrow" id="step" title="后一帧" aria-label="后一帧">›</button>
+<input type="range" id="scrub" aria-label="帧位置" min="1" value="1">
+<select id="speed" aria-label="回放速度"><option value="4">4 帧/秒</option><option value="8">8 帧/秒</option><option selected value="12">12 帧/秒</option><option value="24">24 帧/秒</option></select>
+<button id="zoom">放大 1×</button>
+<select id="prior" hidden aria-label="对比组合"><option value="vda">对照 · VDA</option><option value="large">对照 · DP2 L</option><option value="ours">本方法换深度</option><option value="atb">ATB 换深度</option><option value="direct">四种成片</option></select>
+</div>
+<div class="scene"><span id="size"></span><span id="status" aria-live="polite"></span><div id="caption"></div></div>
+<aside>空格播放或暂停，方向键逐帧移动。点击任意画面可同步放大，拖动查看邻域，双击复位。回放使用离线 WebP 预览，评分使用未压缩的原始结果。</aside>
+</main>
+<script>
+"use strict";
+const clips=__CLIPS__;
+const embedded=__EMBEDDED__;
+const $=id=>document.getElementById(id);
+const groups=Array.from(new Set(clips.map(x=>x.group)));
+const boxes=[];
+for(let i=0;i<4;i++){
+  const q=document.createElement("figure");
+  const f=document.createElement("figcaption");
+  const b=document.createElement("b");b.textContent="ABCD"[i];f.appendChild(b);
+  const title=document.createElement("span");f.appendChild(title);
+  const c=document.createElement("canvas");c.width=640;c.height=360;
+  q.append(f,c);$("grid").append(q);boxes.push([c,title,c.getContext("2d",{alpha:false})]);
+  c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);locate(c,e,true)};
+  c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)&&e.buttons)locate(c,e,false)};
+  c.ondblclick=()=>zoomTo(1);
+}
+let clip=null,seq=0,num=0,active=false,timer=0,shown=null,zoom=1,center=[.5,.5],cache=new Map();
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+function setOptions(id,items){$(id).replaceChildren(...items.map(([k,v])=>new Option(v,k)));}
+function viewbox(){
+ const a=1/zoom;
+ return [clamp(center[0]-a/2,0,1-a),clamp(center[1]-a/2,0,1-a),a];
+}
+function locate(canvas,e,jump){
+ const rect=canvas.getBoundingClientRect(),p=[(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height];
+ if(jump){
+   const [x,y,a]=viewbox();
+   center=[x+p[0]*a,y+p[1]*a];if(zoom===1)zoom=2;
+   canvas.drag=[...center,...p];
+ }else if(canvas.drag){
+   const [x,y,u,v]=canvas.drag;center=[x-(p[0]-u)/zoom,y-(p[1]-v)/zoom];
+ }
+ zoomTo(zoom);
+}
+function zoomTo(k){zoom=k;if(k===1)center=[.5,.5];$("zoom").textContent="放大 "+k+"×";redraw()}
+function redraw(){
+ if(!shown||!clip)return;
+ const [x,y,w]=viewbox();
+ const a=shown.naturalWidth/2,b=shown.naturalHeight/(clip.labels.length/2);
+ const sets={vda:[0,1,2,3],large:[0,1,4,5],ours:[0,1,3,5],atb:[0,1,2,4],direct:[2,3,4,5]};
+ const slots=clip.labels.length===6?sets[$("prior").value]:sets.vda;
+ boxes.forEach(([c,title,ctx],i)=>{
+  if(c.width!==a||c.height!==b){c.width=a;c.height=b;}
+  const slot=slots[i];title.textContent=clip.labels[slot];ctx.imageSmoothingEnabled=zoom<=2;
+  ctx.drawImage(shown,((slot%2)+x)*a,(Math.floor(slot/2)+y)*b,a*w,b*w,0,0,a,b);
+ });
+}
+function load(q,k){
+ const url=q.slug+"/"+String(k).padStart(3,"0")+".webp";
+ if(cache.has(url))return cache.get(url);
+ const promise=new Promise((resolve,reject)=>{
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error(url));img.src=embedded?embedded[url]:url;
+ });
+ cache.set(url,promise);if(cache.size>11)cache.delete(cache.keys().next().value);
+ return promise;
+}
+function pause(){
+ active=false;clearTimeout(timer);$("play").textContent="播放";
+}
+const priorLabels=Array.from($("prior").options,option=>option.text);
+async function display(k,target=clip){
+ const key=++seq;clearTimeout(timer);const time=performance.now();
+ const n=(k+target.count)%target.count;
+ $("error").textContent="";
+ try {
+  let img=await load(target,n);if(key!==seq)return;
+  if(clip!==target){
+    zoom=1;center=[.5,.5];$("zoom").textContent="放大 1×";clip=target;
+    $("prior").hidden=target.labels.length!==6;
+    Array.from($("prior").options).forEach((option,i)=>{option.text=(target.options||priorLabels)[i]});
+    $("grid").style.setProperty("--aspect",img.naturalWidth*target.labels.length/(4*img.naturalHeight));
+    $("size").textContent=target.sensor;
+    $("caption").textContent=target.note;
+    $("scrub").max=target.count;
+    for (let id of ["play","step","prev","scrub","speed"])$(id).disabled=clip.count===1;
+  }
+  shown=img;num=n;redraw();
+  $("frame").textContent=(n+1)+" / "+clip.count;$("scrub").value=n+1;
+  $("status").textContent=clip.info?.[n]||"";
+  for(let i=1;i<=Math.min(target.count-1,4);i++)load(clip,(num+i)%clip.count).catch(()=>{});
+  if(active)timer=setTimeout(()=>display(num+1),Math.max(0,1000/Number($("speed").value)-performance.now()+time));
+ }catch(e){
+  if(key!==seq)return;
+  pause();$("error").textContent="未能载入 "+e.message+"。请解压整个目录，保留 index.html 旁的场景文件夹。";
+ }
+}
+function chooseShot(){pause();const q=clips[Number($("shot").value)];$("status").textContent="正在载入";display(q.start||0,q);}
+function chooseGroup(){setOptions("shot",clips.flatMap((x,i)=>x.group===$("group").value?[[i,x.title]]:[]));chooseShot();}
+function change(d){
+ let v=(Number($("shot").value)+d+clips.length)%clips.length;
+ $("group").value=clips[v].group;
+ setOptions("shot",clips.flatMap((x,i)=>x.group===clips[v].group?[[i,x.title]]:[]));
+ $("shot").value=v;chooseShot();
+}
+function play(){if(!clip||clip.count<2)return;if(active){pause();return;}active=true;$("play").textContent="暂停";display(num+1);}
+function step(d){if(clip){pause();display(num+d);}}
+$("prior").onchange=redraw;
+$("group").onchange=chooseGroup;$("shot").onchange=chooseShot;
+$("last").onclick=()=>change(-1);$("next").onclick=()=>change(1);
+$("zoom").onclick=()=>zoomTo(zoom===4?1:zoom*2);
+$("play").onclick=play;$("prev").onclick=()=>step(-1);$("step").onclick=()=>step(1);
+$("scrub").oninput=e=>{pause();display(Number(e.target.value)-1)};
+document.addEventListener("keydown",e=>{
+ if(e.target.tagName==="SELECT")return;
+ if(["ArrowLeft","ArrowRight"," "].includes(e.key)){
+   e.preventDefault();
+   if(e.key===" ")play();else step(e.key==="ArrowLeft"?-1:1);
+ }
+});
+setOptions("group",groups.map(g=>[g,g]));chooseGroup();
+</script>
+</body></html>

@@ -155,7 +155,7 @@ def init_model(query, seed):
     return m.cuda().to(memory_format=torch.channels_last)
 
 
-def train(args):
+def train(args, *, dataset_class=Data, output_root=OUT):
     seed = args.seed
     rng = random.Random(seed)
     torch.set_num_threads(2)
@@ -163,13 +163,13 @@ def train(args):
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     start = time.monotonic()
-    output = OUT / args.dest
+    output = output_root / args.dest
     output.mkdir(parents=True)
     method, query = MODES[args.arm]
     train_set, holdout = split()
     if args.observations != "short" and query not in ("delta", "select", "emit"):
         raise ValueError("Wide context variants expect residual queries")
-    data = {n: Data(n, args.observations) for n in train_set}
+    data = {n: dataset_class(n, args.observations) for n in train_set}
     if args.visibility:
         from route3_ff_optics.visibility import supervision
 

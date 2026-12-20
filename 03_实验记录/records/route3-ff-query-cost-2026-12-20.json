@@ -1,0 +1,625 @@
+{
+ "date": "2026-12-20",
+ "run": "route3-ff-query-cost",
+ "base_commit": "7db0757",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "code": "scripts/route3_ff_query/",
+ "status": "开发验证，保留原来的默认入口和历史基线",
+ "archive": "outputs/route3-query-gs-2026-12-20",
+ "report": "outputs/route3-query-gs-2026-12-20/汇总.md",
+ "scope": "无独立封存测试场景。表中数值来自本地运行或已标明的历史归档。逐帧和逐案例原始记录保留在 outputs。",
+ "question": "同一张 5090，给定输入之后，需要多少时间与显存？",
+ "sensors": "See depth record for isolated prior timings.",
+ "protocol": "configs/efficiency-track-a.json 4×25, 1 warmup and 5 repeats per clip. ATB this round W4/O2/D2. Paired input resolution 1024×576. Core plus complete given-input timing. No replacement of previous official results. GFLOPs for rasterization unmeasured.",
+ "timing25": {
+  "ordered": {
+   "runtime": {
+    "method": "ordered",
+    "pytorch": "2.7.1+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "tf32": true,
+    "threads": 4,
+    "cpu_quota": "2500000 100000",
+    "params_loaded": 41114,
+    "resolution": [
+     1024,
+     576
+    ],
+    "frames": 25,
+    "input": "efficiency-track-a.json",
+    "time": "sync + perf_counter, separate full 25 frames, CPU RGB8 conversion included in E2E",
+    "core": "ATB W4 overlap2 decode2 or Query and rendering; CPU registration in E2E only",
+    "memory": "GiB, PyTorch allocator, nvidia-smi samples approx 200ms",
+    "params_active": 41114
+   },
+   "byK": {
+    "4": {
+     "seconds": [
+      4.26008534,
+      0.03922132
+     ],
+     "core": [
+      2.64616723,
+      0.02382921
+     ],
+     "adaptation": [
+      0.82651063,
+      0.01543015
+     ]
+    },
+    "8": {
+     "seconds": [
+      4.3115025,
+      0.03249931
+     ],
+     "core": [
+      2.67517344,
+      0.00755235
+     ],
+     "adaptation": [
+      0.88726748,
+      0.02924063
+     ]
+    },
+    "16": {
+     "seconds": [
+      4.20687038,
+      0.03489854
+     ],
+     "core": [
+      2.72459265,
+      0.0102198
+     ],
+     "adaptation": [
+      0.80516627,
+      0.02670308
+     ]
+    },
+    "32": {
+     "seconds": [
+      4.43100895,
+      0.04639349
+     ],
+     "core": [
+      2.84660304,
+      0.01209397
+     ],
+     "adaptation": [
+      0.86082189,
+      0.01966511
+     ]
+    }
+   },
+   "mean": {
+    "seconds": 4.30236679,
+    "core": 2.72313409,
+    "adaptation": 0.84494157,
+    "fps": 5.81075515,
+    "core_ms_per_frame": 108.92536356,
+    "n": 20,
+    "allocated": 4.3977232,
+    "reserved": 6.98828125,
+    "device_sample": 7.57519531
+   }
+  },
+  "planar": {
+   "runtime": {
+    "method": "planar",
+    "pytorch": "2.7.1+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "tf32": true,
+    "threads": 4,
+    "cpu_quota": "2500000 100000",
+    "params_loaded": 41114,
+    "resolution": [
+     1024,
+     576
+    ],
+    "frames": 25,
+    "input": "efficiency-track-a.json",
+    "time": "sync + perf_counter, separate full 25 frames, CPU RGB8 conversion included in E2E",
+    "core": "ATB W4 overlap2 decode2 or Query and rendering; CPU registration in E2E only",
+    "memory": "GiB, PyTorch allocator, nvidia-smi samples approx 200ms",
+    "params_active": 41114
+   },
+   "byK": {
+    "4": {
+     "seconds": [
+      2.87913772,
+      0.05528974
+     ],
+     "core": [
+      1.26074614,
+      0.00441863
+     ],
+     "adaptation": [
+      0.8418474,
+      0.01792855
+     ]
+    },
+    "8": {
+     "seconds": [
+      2.9414799,
+      0.02306634
+     ],
+     "core": [
+      1.25929041,
+      0.00378168
+     ],
+     "adaptation": [
+      0.9217648,
+      0.0198918
+     ]
+    },
+    "16": {
+     "seconds": [
+      2.76239406,
+      0.03191448
+     ],
+     "core": [
+      1.25491207,
+      0.00320215
+     ],
+     "adaptation": [
+      0.81682877,
+      0.01108281
+     ]
+    },
+    "32": {
+     "seconds": [
+      2.7873786,
+      0.04071286
+     ],
+     "core": [
+      1.25554128,
+      0.00143031
+     ],
+     "adaptation": [
+      0.84672356,
+      0.0151874
+     ]
+    }
+   },
+   "mean": {
+    "seconds": 2.84259757,
+    "core": 1.25762248,
+    "adaptation": 0.85679113,
+    "fps": 8.79477287,
+    "core_ms_per_frame": 50.30489904,
+    "n": 20,
+    "allocated": 4.3977232,
+    "reserved": 6.98828125,
+    "device_sample": 7.57519531
+   }
+  },
+  "atb4": {
+   "runtime": {
+    "method": "atb4",
+    "pytorch": "2.8.0+cu128",
+    "cuda": "12.8",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "tf32": false,
+    "threads": 4,
+    "cpu_quota": "2500000 100000",
+    "params_loaded": 2606607241,
+    "resolution": [
+     1024,
+     576
+    ],
+    "frames": 25,
+    "input": "efficiency-track-a.json",
+    "time": "sync + perf_counter, separate full 25 frames, CPU RGB8 conversion included in E2E",
+    "core": "ATB W4 overlap2 decode2 or Query and rendering; CPU registration in E2E only",
+    "memory": "GiB, PyTorch allocator, nvidia-smi samples approx 200ms",
+    "params_active": 2457810121
+   },
+   "byK": {
+    "4": {
+     "seconds": [
+      16.91642251,
+      0.03680376
+     ],
+     "core": [
+      15.03634301,
+      0.04764217
+     ],
+     "adaptation": [
+      0.0,
+      0.0
+     ]
+    },
+    "8": {
+     "seconds": [
+      17.00770804,
+      0.04995011
+     ],
+     "core": [
+      15.13335461,
+      0.01073803
+     ],
+     "adaptation": [
+      0.0,
+      0.0
+     ]
+    },
+    "16": {
+     "seconds": [
+      16.86112132,
+      0.02016102
+     ],
+     "core": [
+      15.13510602,
+      0.00913785
+     ],
+     "adaptation": [
+      0.0,
+      0.0
+     ]
+    },
+    "32": {
+     "seconds": [
+      16.93966423,
+      0.04734517
+     ],
+     "core": [
+      15.14723882,
+      0.01228472
+     ],
+     "adaptation": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "mean": {
+    "seconds": 16.93122902,
+    "core": 15.11301061,
+    "adaptation": 0.0,
+    "fps": 1.47656145,
+    "core_ms_per_frame": 604.52042456,
+    "n": 20,
+    "allocated": 19.69231844,
+    "reserved": 23.56054688,
+    "device_sample": 24.15722656
+   }
+  }
+ },
+ "notes": [
+  "The previous run stopped during ATB loading. All three 4x25 timings were repeated on a single RTX 5090 after restart; previous readings are in profile-before-restart.",
+  "ATB motion evaluation resets the global RNG to 0 per clip, as in atb.py. Keeping only the per-chunk generator fixed gave a 1-grey-level mismatch after warmup and that run was excluded.",
+  "mv-reuse retains the reciprocal direction of each RAFT pair within the original 12-frame span. 60 calls instead of 100 at 25 frames. Peak 16 pending CPU pairs, each 2x576x1024x2 float32.",
+  "mv-compact uses the same reciprocal fields, skips the unused direct slot and forms the two required slots in a four-worker CPU pool. All 3 repetition outputs are verified against the same 25-frame motion reference.",
+  "Cold-start times use separate OS processes and include loading, video I/O and automatic controls as applicable. Samples are not directly comparable to given-input times."
+ ],
+ "motion25": {
+  "settings": "take-00 1280×720 → 1024×576, 25 frames, precomputed VDA/SAM/focus. RAFT included for mv, one warm-up and three repeats",
+  "arms": {
+   "auto": {
+    "method": "auto",
+    "clip": "take-00",
+    "frames": 25,
+    "condition": "Given VDA, track and focus. RAFT and donor lookup inside timing if used. CPU RGB8 output.",
+    "ms_per_frame": 122.34120985,
+    "seconds": 3.05853025,
+    "std": 0.02711248,
+    "fps": 8.17386064,
+    "peak_gib": 0.87476158,
+    "peak_reserved_gib": 1.3359375,
+    "max_rgb8": 0
+   },
+   "mv": {
+    "method": "mv",
+    "clip": "take-00",
+    "frames": 25,
+    "condition": "Given VDA, track and focus. RAFT and donor lookup inside timing if used. CPU RGB8 output.",
+    "ms_per_frame": 672.01582645,
+    "seconds": 16.80039566,
+    "std": 0.06411032,
+    "fps": 1.48806019,
+    "peak_gib": 3.0335741,
+    "peak_reserved_gib": 4.58789062,
+    "max_rgb8": 0
+   },
+   "mv-reuse": {
+    "method": "mv-reuse",
+    "clip": "take-00",
+    "frames": 25,
+    "condition": "Given VDA, track and focus. RAFT and donor lookup inside timing if used. CPU RGB8 output.",
+    "ms_per_frame": 626.64411192,
+    "seconds": 15.6661028,
+    "std": 0.09943264,
+    "fps": 1.59580212,
+    "peak_gib": 3.03386593,
+    "peak_reserved_gib": 5.22070312,
+    "max_rgb8": 0
+   },
+   "mv-compact": {
+    "method": "mv-compact",
+    "clip": "take-00",
+    "frames": 25,
+    "condition": "Given VDA, track and focus. RAFT and donor lookup inside timing if used. CPU RGB8 output.",
+    "ms_per_frame": 327.73789515,
+    "seconds": 8.19344738,
+    "std": 0.14547517,
+    "fps": 3.05121872,
+    "peak_gib": 3.03386593,
+    "peak_reserved_gib": 5.22070312,
+    "max_rgb8": 0
+   },
+   "ATB-vda": {
+    "method": "ATB-vda",
+    "clip": "take-00",
+    "frames": 25,
+    "condition": "Given VDA, track and focus. RAFT and donor lookup inside timing if used. CPU RGB8 output.",
+    "ms_per_frame": 750.70291882,
+    "seconds": 18.76757297,
+    "std": 0.03262675,
+    "fps": 1.33208487,
+    "peak_gib": 19.69534349,
+    "peak_reserved_gib": 23.54296875,
+    "max_rgb8": 0
+   }
+  }
+ },
+ "artifacts": [
+  "profile/",
+  "profile/motion/",
+  "analysis/cost.csv"
+ ],
+ "warmup_quality": {
+  "cases": {
+   "repro_004": {
+    "ordered": {
+     "PSNR": 47.12147957,
+     "RM": 0.00130768
+    },
+    "planar": {
+     "PSNR": 50.44648821,
+     "RM": 0.0007663
+    },
+    "atb4": {
+     "PSNR": 39.66352527,
+     "RM": 0.00633945,
+     "mae_vs_archive": 0.8953259
+    },
+    "legacy": {
+     "PSNR": 39.49235651,
+     "RM": 0.00608243
+    }
+   },
+   "repro_006": {
+    "ordered": {
+     "PSNR": 45.06297785,
+     "RM": 0.00154013
+    },
+    "planar": {
+     "PSNR": 46.22691534,
+     "RM": 0.00123198
+    },
+    "atb4": {
+     "PSNR": 41.77376352,
+     "RM": 0.00337876,
+     "mae_vs_archive": 0.80379611
+    },
+    "legacy": {
+     "PSNR": 41.5881703,
+     "RM": 0.00303208
+    }
+   },
+   "repro_003": {
+    "ordered": {
+     "PSNR": 48.49908248,
+     "RM": 0.00115912
+    },
+    "planar": {
+     "PSNR": 49.62437058,
+     "RM": 0.00094904
+    },
+    "atb4": {
+     "PSNR": 41.766473,
+     "RM": 0.00535008,
+     "mae_vs_archive": 1.13224423
+    },
+    "legacy": {
+     "PSNR": 41.39103805,
+     "RM": 0.00497397
+    }
+   },
+   "repro_000": {
+    "ordered": {
+     "PSNR": 41.77157859,
+     "RM": 0.00291494
+    },
+    "planar": {
+     "PSNR": 41.8942604,
+     "RM": 0.00275151
+    },
+    "atb4": {
+     "PSNR": 39.15940309,
+     "RM": 0.00840319,
+     "mae_vs_archive": 1.01898634
+    },
+    "legacy": {
+     "PSNR": 38.9991235,
+     "RM": 0.0083843
+    }
+   }
+  },
+  "averages": {
+   "ordered": {
+    "PSNR": 45.61377962,
+    "RM": 0.00173047
+   },
+   "planar": {
+    "PSNR": 47.04800863,
+    "RM": 0.00142471
+   },
+   "atb4": {
+    "PSNR": 40.59079122,
+    "RM": 0.00586787,
+    "mae_vs_archive": 0.96258815
+   },
+   "legacy": {
+    "PSNR": 40.36767209,
+    "RM": 0.00561819
+   }
+  }
+ },
+ "raw_single_runs": {
+  "auto-guard": {
+   "case": "auto-guard",
+   "clip": "take-00",
+   "requested": "vda",
+   "actual": "vda",
+   "manual": false,
+   "wall_s": 41.82440468,
+   "sampled_device_gib": 12.44433594,
+   "prompt": "conservative",
+   "reference": "cluster-vda-query",
+   "max_q": 0,
+   "mae_q": 0.0,
+   "changed_mask_pixels": 0,
+   "max_byte": 0,
+   "byte_mae": 0.0,
+   "decoded": 25,
+   "headline": "fresh process, one sample, includes CPU encoding + I/O. Not the warm protocol.",
+   "input_seconds": 20.72072563,
+   "elapsed": 39.2438935,
+   "peak_allocated_gib": 3.03372669,
+   "peak_reserved_gib": 4.6015625,
+   "misses": [],
+   "auto_strategy": "conservative",
+   "prior": "vda",
+   "foreground_mae_px": null
+  },
+  "auto-many": {
+   "case": "auto-many",
+   "clip": "take-00",
+   "requested": "vda",
+   "actual": "vda",
+   "manual": false,
+   "wall_s": 40.53055345,
+   "sampled_device_gib": 12.44433594,
+   "prompt": "multiple",
+   "reference": "cluster-vda-query",
+   "max_q": 0,
+   "mae_q": 0.0,
+   "changed_mask_pixels": 0,
+   "max_byte": 0,
+   "byte_mae": 0.0,
+   "decoded": 25,
+   "headline": "fresh process, one sample, includes CPU encoding + I/O. Not the warm protocol.",
+   "input_seconds": 19.1107293,
+   "elapsed": 38.07473176,
+   "peak_allocated_gib": 3.03372669,
+   "peak_reserved_gib": 4.6015625,
+   "misses": [],
+   "auto_strategy": "multiple",
+   "prior": "vda",
+   "foreground_mae_px": null
+  },
+  "clip-L": {
+   "case": "clip-L",
+   "clip": "take-00",
+   "requested": "dpL",
+   "actual": "dpL",
+   "manual": true,
+   "wall_s": 32.14222259,
+   "sampled_device_gib": 6.86621094,
+   "prompt": "--fallback-vda",
+   "reference": "point-dpL-query",
+   "max_q": 0,
+   "mae_q": 0.0,
+   "changed_mask_pixels": 0,
+   "max_byte": 0,
+   "byte_mae": 0.0,
+   "decoded": 25,
+   "headline": "fresh process, one sample, includes CPU encoding + I/O. Not the warm protocol.",
+   "input_seconds": 12.03097289,
+   "elapsed": 29.42493234,
+   "peak_allocated_gib": 5.09568977,
+   "peak_reserved_gib": 6.26953125,
+   "misses": [],
+   "auto_strategy": null,
+   "prior": "dpL",
+   "foreground_mae_px": 0.54652368
+  },
+  "clip-V": {
+   "case": "clip-V",
+   "clip": "take-19",
+   "requested": "dpL",
+   "actual": "vda",
+   "manual": true,
+   "wall_s": 44.0122612,
+   "sampled_device_gib": 13.125,
+   "prompt": "--fallback-vda",
+   "reference": "mv",
+   "max_q": 0,
+   "mae_q": 0.0,
+   "changed_mask_pixels": 0,
+   "max_byte": 0,
+   "byte_mae": 0.0,
+   "decoded": 25,
+   "headline": "fresh process, one sample, includes CPU encoding + I/O. Not the warm protocol.",
+   "input_seconds": 23.67387357,
+   "elapsed": 41.34584071,
+   "peak_allocated_gib": 5.09568977,
+   "peak_reserved_gib": 6.26953125,
+   "misses": [],
+   "auto_strategy": null,
+   "prior": "vda",
+   "foreground_mae_px": 7.76571688
+  },
+  "clip-align": {
+   "case": "clip-align",
+   "clip": "take-19",
+   "requested": "dpL",
+   "actual": "dpStable",
+   "manual": true,
+   "wall_s": 31.42754242,
+   "sampled_device_gib": 6.86621094,
+   "prompt": "--align-windows",
+   "reference": "point-dpStable-query",
+   "max_q": 0,
+   "mae_q": 0.0,
+   "changed_mask_pixels": 0,
+   "max_byte": 0,
+   "byte_mae": 0.0,
+   "decoded": 25,
+   "headline": "fresh process, one sample, includes CPU encoding + I/O. Not the warm protocol.",
+   "input_seconds": 11.39850127,
+   "elapsed": 28.78164671,
+   "peak_allocated_gib": 5.09440804,
+   "peak_reserved_gib": 6.26953125,
+   "misses": [],
+   "auto_strategy": null,
+   "prior": "dpL",
+   "foreground_mae_px": null
+  },
+  "raw-25": {
+   "case": "raw-25",
+   "clip": "take-00",
+   "requested": "dpL",
+   "actual": "dpL",
+   "manual": false,
+   "wall_s": 31.43847932,
+   "sampled_device_gib": 6.86621094,
+   "prompt": "semantic",
+   "reference": null,
+   "max_q": 0,
+   "mae_q": 0.0,
+   "decoded": 25,
+   "headline": "fresh process, one sample, includes CPU encoding + I/O. Not the warm protocol.",
+   "input_seconds": 11.75229768,
+   "elapsed": 28.72143986,
+   "peak_allocated_gib": 5.09568977,
+   "peak_reserved_gib": 6.26953125,
+   "misses": [],
+   "auto_strategy": "semantic",
+   "prior": "dpL",
+   "foreground_mae_px": null
+  }
+ }
+}
