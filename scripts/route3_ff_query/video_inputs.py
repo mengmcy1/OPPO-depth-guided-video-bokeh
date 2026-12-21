@@ -7,11 +7,6 @@ from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 import torch
-from route3_ff_motion.camera_report import CODES
-from route3_ff_motion.rack_atb import REAL, source
-from route3_ff_optics.data import dump
-from route3_ff_optics.flow_cases import load_raft
-from route3_ff_optics.motion import read_rgb
 
 from src.ff_query_observations import view
 
@@ -103,6 +98,9 @@ def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False):
 
 
 def states(code):
+    from route3_ff_motion.rack_atb import source
+    from route3_ff_optics.motion import read_rgb
+
     if code.startswith("take-"):
         root = DEST / "more" / code
         depth = np.load(root / "vda.npy", mmap_mode="r")
@@ -149,6 +147,9 @@ def assemble(rgb, q, mask, j, ids, motion, folder):
 
 @torch.inference_mode()
 def run(codes):
+    from route3_ff_optics.data import dump
+    from route3_ff_optics.flow_cases import load_raft
+
     torch.set_num_threads(2)
     cv2.setNumThreads(1)
     net, transform = load_raft()
@@ -187,6 +188,9 @@ def run(codes):
 
 
 if __name__ == "__main__":
+    from route3_ff_motion.camera_report import CODES
+    from route3_ff_motion.rack_atb import REAL
+
     p = argparse.ArgumentParser()
     p.add_argument("--codes", nargs="+", default=CODES + REAL)
     codes = p.parse_args().codes

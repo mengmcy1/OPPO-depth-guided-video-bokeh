@@ -6,6 +6,10 @@ normalized coordinates on the first frame. For example:
 
   python -m route3_ff_query.infer input.mp4 outputs/new-clip --point .5 .45 --scales 1 1.5
 
+Learned weights default to models/ours/query/portable. Use --weights to
+reproduce a particular export. The third-party bundles default to the
+project's sibling third_party directory. See --help for individual overrides.
+
 The motion path uses relative depth. The output aperture is specified relative
 to an 8 px separation in a 1280 x 720 control image. The same reconstructed
 scene is used for all scales. Precomputed q + masks can replace the RGB
@@ -27,33 +31,22 @@ import cv2
 import numpy as np
 import torch
 from route3_ff_atb import quantize
-from route3_ff_motion.rack_probe import resize
-from route3_ff_motion.rack_video import NEAR_WEIGHTS, predict
-from route3_ff_motion.render import restore
-from route3_ff_optics.data import ROOT, dump
-from route3_ff_optics.flow_cases import load_raft
+from route3_ff_optics.data import dump
 from route3_ff_optics.prepare import fields
-from route3_ff_optics.train import CHECKPOINT
 from route3_ff_video import frames
 from route3_ff_visuals import writer
 
 from src.ff_disparity import RADIUS
 from src.ff_exposure_query import ExposureQuery
 from src.ff_near import NearLayer
-from src.ff_optical_gs import display
-from src.ff_ordered_query import LayerQuery, render_stack, witnesses
-from src.ff_ordered_video import stratify
 from src.ff_quadrature import pupil
+from src.ff_query_inference import decode, layers, predict, resize, restore
 from src.ff_rack import background_plane, pull_curve, reframe
 from src.ff_rack_near import use_blocker
 from src.ff_shutter import ShutterPlate
 from src.ff_video_priors import choose_prior, focus_cost, focus_curve
 
-from .inputs import DEST
-from .more_inputs import sammodel, track
-from .planes import WORK, estimate, ranks
-from .project import register
-from .transfer import decode, layers
+from .assets import PORTABLE, add_paths, load_raft, require_file
 from .video_inputs import stream_banks
 
 
@@ -83,15 +76,8 @@ def read_clip(source, limit):
 
 
 def file(args, key):
-    if args.weights is not None:
-        return args.weights / (key + ".pt")
-    return {
-        "motion": DEST / "moving/motion/ema.pt",
-        "plate": CHECKPOINT,
-        "near": NEAR_WEIGHTS,
-        "ordered": WORK / "weights/ordered/ema.pt",
-        "light": WORK / "weights/light/ema.pt",
-    }[key]
+    directory = args.weights if args.weights is not None else PORTABLE
+    return require_file(directory / f"{key}.pt")
 
 
 def disparity(args, rgb):
@@ -99,12 +85,21 @@ def disparity(args, rgb):
         with TemporaryDirectory(dir=args.dest) as item:
             path = Path(item)
             np.save(path / "frames.npy", rgb)
-            cmd = [str(args.vda_python), "-m", "route3_ff_query.sizes", "vda", "--video", str(path)]
+            repo = args.vda_repo or args.third_party / "Video-Depth-Anything"
+            cmd = [
+                str(args.vda_python), "-m", "route3_ff_query.sizes", "vda",
+                "--video", str(path), "--vda-repo", str(repo),
+            ]
+            if args.vda_checkpoint is not None:
+                cmd.extend(["--vda-checkpoint", str(args.vda_checkpoint)])
             subprocess.run(cmd, check=True)
             return np.load(path / "depth.npy")
     from .sizes import load
 
-    net, transform, _ = load(args.prior)
+    net, transform, _ = load(
+        args.prior, dp_root=args.dp2_root or args.third_party / "ext-depthpro2",
+        dp_weights=args.dp2_weights,
+    )
     if args.align_windows:
         from .depth_stitch import two_windows
 
@@ -115,7 +110,7 @@ def disparity(args, rgb):
     return quantize(torch.stack([v["inverse_depth"] for v in out]).float().cpu().numpy())
 
 
-def select_point(rgb, q, roi, point=None, subject="motion"):
+def select_point(rgb, q, roi, point=None, subject="motion", *, dino_repo=None, dino_checkpoint=None):
     x, y, w, h = roi
     if point is not None:
         if not all(0 <= c <= 1 for c in point):
@@ -127,7 +122,7 @@ def select_point(rgb, q, roi, point=None, subject="motion"):
         result = semantic_point(
             rgb[:7, y : y + h, x : x + w],
             q[:7, y : y + h, x : x + w],
-            image_encoder("cpu"),
+            image_encoder("cpu", repo=dino_repo, checkpoint=dino_checkpoint),
             multiple=subject != "semantic",
         )
         if subject in ("multiple", "conservative"):
@@ -159,10 +154,19 @@ def controls(args, rgb, roi):
             raise ValueError("Controls must match the length and 720p grid")
         point, lost = None, []
     else:
+        from .more_inputs import sammodel, track
+
         q = disparity(args, rgb)
-        point = select_point(rgb, q, roi, args.point, args.subject)
+        point = select_point(
+            rgb, q, roi, args.point, args.subject,
+            dino_repo=args.dinov2_repo or args.third_party / "dinov2-depthsplat-r13",
+            dino_checkpoint=args.dinov2_checkpoint,
+        )
         torch.cuda.empty_cache()
-        instance = sammodel()
+        instance = sammodel(
+            bundle=args.sam2_root or args.third_party / "ext-sam2-20261216",
+            checkpoint=args.sam2_checkpoint,
+        )
         m, lost = track(instance, args.dest, rgb, point)
         if args.subject == "conservative" and args.point is None and len(point) > 1:
             from src.ff_semantic_seed import consistent_support
@@ -237,7 +241,7 @@ def motion(args, rgb, ctrl, disk, log):
     refined = restore(ExposureQuery(), file(args, "motion"))
     plate = restore(ShutterPlate(), file(args, "plate"))
     blocker = restore(NearLayer(), file(args, "near")) if occ else None
-    raft, trans = load_raft()
+    raft, trans = load_raft(args.raft_checkpoint)
     z = np.stack([resize(v) for v in q])
     mask = np.stack(
         [cv2.resize(v.astype("uint8"), (1024, 576), interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in m]
@@ -303,6 +307,13 @@ def compare_atb(args, rgb, ctrl, disk, log):
 
 
 def ordered(args, rgb, ctrl, disk, log):
+    from src.ff_optical_gs import display
+    from src.ff_ordered_query import LayerQuery, render_stack, witnesses
+    from src.ff_ordered_video import stratify
+
+    from .planes import estimate, ranks
+    from .project import register
+
     given = args.engine == "given"
     if given:
         with np.load(args.prepared, allow_pickle=False) as z:
@@ -399,6 +410,12 @@ def run(args):
         raise ValueError("Supply existing zero-based motion frame indices")
     if args.align_windows and not 17 <= len(image) <= 28:
         raise ValueError("Alignment is a two-window diagnostic for 17 to 28 frames")
+    # Fail before running the depth/segmentation front end. The near layer is conditional.
+    if args.engine == "motion":
+        file(args, "motion")
+        file(args, "plate")
+    elif args.engine in ("given", "adaptive"):
+        file(args, "ordered" if args.engine == "given" else "light")
     args.dest.mkdir(parents=True)
     log = {
         "engine": args.engine,
@@ -467,7 +484,7 @@ if __name__ == "__main__":
     p.add_argument("source", type=Path, nargs="?")
     p.add_argument("dest", type=Path, nargs="?")
     p.add_argument("--engine", choices=["motion", "adaptive", "given", "atb"], default="motion")
-    p.add_argument("--atb-python", type=Path, default=ROOT.parent / "envs/conda-any2bokeh/bin/python")
+    add_paths(p)
     p.add_argument("--prior", choices=["dp", "dpS", "dpB", "dpL", "vda"], default="dp")
     p.add_argument(
         "--point",
@@ -483,7 +500,6 @@ if __name__ == "__main__":
         help="Automatic point strategy. Semantic uses frozen DINOv2-S/14 and motion. Multiple covers its leading connected component",
     )
     p.add_argument("--prepared", type=Path, help="q + masks on 1280x720, or q + focus + K for given")
-    p.add_argument("--weights", type=Path, help="Optional folder of learned weights")
     p.add_argument(
         "--align-windows",
         action="store_true",
@@ -518,7 +534,6 @@ if __name__ == "__main__":
         help="Export local Gaussian scenes at zero-based frame indices before refocusing",
     )
     p.add_argument("--samples", type=int, default=32)
-    p.add_argument("--vda-python", type=Path, default=ROOT.parent / "envs/conda-magicbokeh/bin/python")
     args = p.parse_args()
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         p.error("Select one CUDA device explicitly")

@@ -18,8 +18,7 @@ import torch
 from route3_ff_atb import quantize
 from route3_ff_optics.data import ROOT, dump
 
-from .inputs import DEST, save
-from .metrics import CODES, DATA
+from .assets import add_source
 
 DP = ROOT.parent / "ext-depthpro2"
 ADDITIONAL = ("dpS", "dpB", "dpL", "dp518", "da3", "da504")
@@ -27,6 +26,8 @@ REFERENCE = ("dp", "vda")
 
 
 def clip(key):
+    from .metrics import DATA
+
     p = DATA / ("tilt" if key.startswith("tilt") else "movies") / key / "input"
     a = np.stack([cv2.imread(str(p / f"{j:05}.png"))[:, :, ::-1] for j in range(1, 12)])
     if a.shape != (11, 720, 1280, 3) or a.dtype != np.uint8:
@@ -38,11 +39,11 @@ def revision(p):
     return subprocess.check_output(["git", "-C", str(p), "rev-parse", "HEAD"], text=True).strip()
 
 
-def load(version):
+def load(version, *, dp_root=DP, dp_weights=None, vda_repo=None, vda_checkpoint=None):
     if version == "vda":
-        from route3_v2data_bokeh_dev15_video import load_video_depth_model
+        from route3_vda import load_video_depth_model
 
-        model, commit = load_video_depth_model()
+        model, commit = load_video_depth_model(repo=vda_repo, checkpoint=vda_checkpoint)
         return model, None, {"revision": commit, "input_size": 518, "dtype": "fp16"}
     if version in ("da3", "da504"):
         repo = ROOT.parent / "Depth-Anything-3"
@@ -63,12 +64,12 @@ def load(version):
                 "max_side": 924 if version == "da3" else 504,
             },
         )
-    sys.path[:0] = [str(DP / "repo/src"), str(DP / "deps")]
+    add_source(dp_root / "repo/src", "depth_pro_2", dp_root / "deps")
     from depth_pro_2.model import PRESETS, create_model_and_transforms
 
     preset = {"dpS": "s", "dpB": "b", "dpL": "l", "dp": "h", "dp518": "h"}[version]
     config = PRESETS["depthpro2-" + preset]
-    file = DP / "weights" / Path(config.checkpoint_uri).name
+    file = (dp_weights or dp_root / "weights") / Path(config.checkpoint_uri).name
     if not file.is_file():
         raise FileNotFoundError(file)
     cfg = replace(config, checkpoint_uri=str(file), fov_checkpoint_uri=None)
@@ -80,7 +81,7 @@ def load(version):
             "model": "depthpro2-" + preset,
             "filename": file.name,
             "bytes": file.stat().st_size,
-            "revision": revision(DP / "repo"),
+            "revision": revision(dp_root / "repo"),
             "fov": False,
             "precision": "bfloat16",
             "window": 16,
@@ -126,6 +127,9 @@ def apply(model, transform, version, frames):
 
 
 def baseline(version, key):
+    from .inputs import DEST
+    from .metrics import DATA
+
     if version == "dp":
         return np.load(DEST / "depthpro" / (key + ".npy"))
     if version == "vda":
@@ -135,6 +139,9 @@ def baseline(version, key):
 
 
 def run(version, timing):
+    from .inputs import DEST, save
+    from .metrics import CODES
+
     cv2.setNumThreads(1)
     torch.set_num_threads(3)
     torch.manual_seed(0)
@@ -192,12 +199,14 @@ if __name__ == "__main__":
     p.add_argument("version", choices=ADDITIONAL + REFERENCE)
     p.add_argument("--timing", action="store_true")
     p.add_argument("--video", type=Path, help=argparse.SUPPRESS)
+    p.add_argument("--vda-repo", type=Path, help=argparse.SUPPRESS)
+    p.add_argument("--vda-checkpoint", type=Path, help=argparse.SUPPRESS)
     a = p.parse_args()
     if a.video:
         if a.version != "vda":
             raise ValueError("VDA video worker only")
         cv2.setNumThreads(1)
-        net, _, _ = load(a.version)
+        net, _, _ = load(a.version, vda_repo=a.vda_repo, vda_checkpoint=a.vda_checkpoint)
         with torch.inference_mode():
             d, _ = net.infer_video_depth(
                 np.load(a.video / "frames.npy"), 1, input_size=518, device="cuda", fp32=False

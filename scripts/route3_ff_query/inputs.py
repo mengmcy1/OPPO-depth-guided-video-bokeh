@@ -9,7 +9,6 @@ import numpy as np
 import torch
 from route3_ff_optics.context import FRAMES, calibrate
 from route3_ff_optics.data import DATA, OUT, image, split
-from route3_ff_optics.flow_cases import load_raft
 
 DEST = OUT.parent / "route3-query-gs-2026-12-20"
 INDICES = (0, 2, 4, 8, 10, 12)
@@ -73,6 +72,8 @@ def cache(route, limit=None):
 
         vda, rev = load_video_depth_model()
     if route in ("all", "flow"):
+        from route3_ff_optics.flow_cases import load_raft
+
         flow, trans = load_raft()
     for j, name in enumerate(names()[:limit], 1):
         depth = DEST / "depth" / (name + ".npy")

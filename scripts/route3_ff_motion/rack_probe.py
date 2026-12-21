@@ -27,6 +27,7 @@ from route3_ff_motion.scene import expose, shift
 from route3_ff_motion.stability import PREVIOUS, read
 from src.ff_alpha import distance
 from src.ff_motion import byte, srgb
+from src.ff_query_inference import SIZE, colors, resize
 from src.ff_rack import (
     background_plane,
     display,
@@ -40,16 +41,7 @@ HOME = PREVIOUS.parent / "route3-ff-rack-2026-12-17"
 FLAT = [f"sequence-{i:02}" for i in range(16) if i % 4 < 2]
 TILT = [f"tilt-{i:02}" for i in range(11)]
 BLOCKED = [f"sequence-{i:02}" for i in range(3, 16, 4)]
-SIZE = (1024, 576)
 REGIONS = ("full", "edge", "interior", "background", "outside", "inside")
-
-
-def resize(x):
-    return cv2.resize(x, SIZE, interpolation=cv2.INTER_AREA)
-
-
-def colors(x):
-    return (display(x) * 255 + 0.5).byte().cpu().numpy()
 
 
 def ground_truth(row, assets, j, amount, *, samples=256, behind=False, back_strip=None):

@@ -9,15 +9,13 @@ import numpy as np
 import torch
 from route3_ff_visuals import writer
 
-from route3_ff_motion.render import restore
-from src.ff_alpha import distance
 from src.ff_disparity import RADIUS
+from src.ff_query_inference import predict, restore
 from src.ff_rack import (
     background_plane,
     display,
     pull_curve,
     reframe,
-    split_image,
     transport,
 )
 from src.ff_shutter import ShutterPlate
@@ -133,31 +131,6 @@ def plan(args, root, masks, strength):
         "subject_radius_px": ((anchors - path) * (strength * 1.4 / args.f_number)).tolist(),
     }
     return q, anchors, path, info
-
-
-def predict(net, bgr, mask, q, anchor, strength, *, flat_radius=None, blocker=None):
-    """No destination plane or aperture involved in reconstruction."""
-    raw = (
-        torch.as_tensor(np.ascontiguousarray(bgr[:, :, ::-1]), device="cuda").float().permute(2, 0, 1)[None]
-        / 255.0
-    )
-    dist = torch.as_tensor(distance(mask), device="cuda")[None, None].clamp(-120, 120)
-    if flat_radius is None:
-        value = torch.as_tensor(q, device="cuda", dtype=torch.float32)[None, None]
-        signed = strength * (value - anchor)
-    else:
-        signed = torch.zeros_like(dist)
-    scene = split_image(net, raw, dist, signed, anchor, strength, extend=False)
-    if blocker is not None:
-        from src.ff_rack_near import add_near
-
-        if flat_radius is not None:
-            raise ValueError("Cannot infer occlusion order from a flat portrait")
-        track = torch.as_tensor(mask, device="cuda").float()[None, None]
-        scene = add_near(scene, blocker, raw, track, signed)
-    if flat_radius is not None:
-        scene = scene._replace(gap=torch.full_like(scene.gap, flat_radius))
-    return scene
 
 
 def pixels(scene, focus, *, samples, scheme, stop=1.4):

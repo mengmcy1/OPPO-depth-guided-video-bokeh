@@ -6,7 +6,6 @@ The optional evaluation code is in davis_score.
 
 import argparse
 import os
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
@@ -15,24 +14,21 @@ import cv2
 import numpy as np
 import torch
 from route3_ff_optics.data import ROOT, dump
-from route3_ff_optics.masks import click
 
 from src.ff_semantic_seed import object_cue, rank
 from src.ff_video_priors import motion_seed
 
-from .davis import RUN, SOURCE, names
-from .more_inputs import MORE, codes
+from .assets import add_source, require_file
 
 
-def image_encoder(device):
-    sys.path.insert(0, str(ROOT.parent / "dinov2-depthsplat-r13"))
+def image_encoder(device, *, repo=None, checkpoint=None):
+    add_source(repo or ROOT.parent / "dinov2-depthsplat-r13", "dinov2")
+    weights = require_file(checkpoint or ROOT / "models/OVG-Net/dinov2_vits14_pretrain.pth")
     with patch.dict(os.environ, {"XFORMERS_DISABLED": "1"}):
         from dinov2.hub.backbones import dinov2_vits14
 
         net = dinov2_vits14(pretrained=False)
-    state = torch.load(
-        ROOT / "models/OVG-Net/dinov2_vits14_pretrain.pth", map_location="cpu", weights_only=True
-    )
+    state = torch.load(weights, map_location="cpu", weights_only=True)
     net.load_state_dict(state, strict=True)
     return net.eval().requires_grad_(False).to(device)
 
@@ -47,6 +43,8 @@ def semantic_point(rgb, q, net, compare=False, *, multiple=False):
     result = rank(cue, q.shape[1:], q[0], motion, multiple=multiple)
     if not compare:
         return result
+    from route3_ff_optics.masks import click
+
     old = click(q[0])
     init = old
     if len(q) >= 7:
@@ -62,6 +60,9 @@ def semantic_point(rgb, q, net, compare=False, *, multiple=False):
 
 
 def inputs(key, version):
+    from .davis import RUN, SOURCE
+    from .more_inputs import MORE
+
     if key.startswith("take-"):
         path = MORE / key
         rgb = [cv2.imread(str(path / "input" / f"{i:05}.png"))[:, :, ::-1] for i in range(1, 8)]
@@ -80,6 +81,9 @@ def inputs(key, version):
 
 
 def generate(args):
+    from .davis import RUN, names
+    from .more_inputs import codes
+
     net = image_encoder(args.device)
     tic = time.monotonic()
 

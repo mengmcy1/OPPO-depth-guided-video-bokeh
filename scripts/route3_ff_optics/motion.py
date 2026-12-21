@@ -26,6 +26,7 @@ from route3_ff_optics.evaluate import load_model
 from route3_ff_optics.prepare import fields
 from src.ff_optical_gs import render_one
 from src.ff_quadrature import pupil
+from src.ff_query_inference import filtered
 
 RADIUS = CONTROL_RADIUS * SIZE[0] / 1280
 
@@ -151,22 +152,6 @@ def old_fields(clip, j, x, shutter, blocker=None):
     if state.blocker is not None:
         top = (state.blocker.rgba.permute(2, 0, 1), 1 + state.blocker.lead / RADIUS)
     return {"d": d, "fg": a[:, :3], "alpha": a[:, 3:], "bg": b, "blocker": top}
-
-
-def filtered(layers, amount, disk, radius=RADIUS):
-    from src.ff_pupil import prefilter
-
-    def smooth(v, idx):
-        r = radius * (layers.d[0, idx] + amount - 1)
-        return prefilter(v[0].permute(1, 2, 0), r, len(disk), 1.35).permute(2, 0, 1)[None]
-
-    rgba = smooth(torch.cat([layers.fg, layers.alpha], 1), 0)
-    top = layers.blocker
-    if top is not None:
-        color, depth = top
-        filt = prefilter(color.permute(1, 2, 0), radius * (depth + amount - 1), len(disk), 1.35)
-        top = (filt.permute(2, 0, 1), depth)
-    return replace(layers, fg=rgba[:, :3], alpha=rgba[:, 3:], bg=smooth(layers.bg, 1), blocker=top)
 
 
 def local_update(pred, prior, mode):

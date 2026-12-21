@@ -14,12 +14,13 @@ from route3_ff_motion.rack_probe import SIZE, colors, measure, resize, stats, zo
 from route3_ff_motion.rack_video import predict
 from route3_ff_optics.data import OUT, dump
 from route3_ff_optics.evaluate import load_model
-from route3_ff_optics.motion import RADIUS, filtered, load_occluder, read_rgb
+from route3_ff_optics.motion import load_occluder, read_rgb
 from route3_ff_optics.prepare import fields
 
 from src.ff_disparity import RADIUS as MAXIMUM
-from src.ff_optical_gs import Layers, display
+from src.ff_optical_gs import display
 from src.ff_quadrature import pupil
+from src.ff_query_inference import decode, layers
 from src.ff_query_surfaces import render
 from src.ff_rack import background_plane, pull_curve, reframe, transport
 from src.ff_rack_near import use_blocker
@@ -110,19 +111,6 @@ class Video:
         return torch.as_tensor(data, device="cuda").permute(0, 3, 4, 1, 2).flatten(0, 1)[None]
 
 
-def layers(scene, radius=RADIUS):
-    a = scene.foreground.permute(2, 0, 1)[None]
-    d = torch.stack([torch.ones_like(scene.gap), 1 - scene.gap / radius])[None]
-    gs = d.new_zeros(1, 12, *d.shape[-2:])
-    gs[:, 5::6] = -1.0
-    top = None
-    if scene.blocker is not None:
-        top = (scene.blocker.rgba.permute(2, 0, 1), 1 + scene.blocker.lead / radius)
-    return Layers(
-        a[:, :3], scene.backing.permute(2, 0, 1)[None], a[:, 3:4], d, gs, torch.zeros_like(d), top
-    )
-
-
 def transfer(base, observed, mode):
     if mode == "static":
         return observed.merged()
@@ -156,15 +144,6 @@ def transfer(base, observed, mode):
             back = torch.lerp(d[:, 1:], observed.base.d[:, 1:].clamp_max(1.0), mix)
             d = torch.cat([d[:, :1], back], 1)
     return replace(base, fg=fg, bg=bg, gs=shape, d=d)
-
-
-def decode(out, amount, disk, method, filtered_output, radius=RADIUS):
-    active = filtered(out, amount, disk, radius=radius) if filtered_output else out
-    cmd = out.d.new_tensor([[1.0 - amount, radius]])
-    im = render(active, cmd, disk, base_mode=method, chunk=8)
-    if not torch.isfinite(im).all():
-        raise FloatingPointError("invalid radiance")
-    return colors(im[0].permute(1, 2, 0))
 
 
 def label(arm):

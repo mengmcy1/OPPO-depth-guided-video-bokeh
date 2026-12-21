@@ -9,6 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from route3_vda import configure_gpu
 from route3_v2data_baseline_dev3 import ROOT, SHAPE, central_square, coc_slope, model_canvas, p1_control, read, write
 from route3_v2data_baseline_dev3_methods import CONFIGS, DEPTHS, REPOSITORIES, q8, renderer, unit_range
 
@@ -37,21 +38,6 @@ def arrays(path, **fields):
 
 def output_frame(output, label, scene, frame):
     return output / "predictions" / label / scene / f"f{frame:03d}"
-
-
-def configure_gpu(max_gib=24):
-    import torch
-
-    if not torch.cuda.is_available():
-        raise RuntimeError("CUDA is unavailable")
-    allowed = max_gib * 2**30 / torch.cuda.get_device_properties(0).total_memory
-    torch.cuda.set_per_process_memory_fraction(min(1., allowed))
-    torch.set_num_threads(3)
-    torch.manual_seed(0)
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = False
-    torch.backends.cudnn.benchmark = False
-    return torch
 
 
 def prepare(output):

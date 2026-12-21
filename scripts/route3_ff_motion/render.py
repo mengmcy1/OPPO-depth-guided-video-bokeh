@@ -15,14 +15,9 @@ from src.ff_detail import lift
 from src.ff_disparity import disparity_surfaces, local_layers
 from src.ff_matte import estimate_silhouette
 from src.ff_plate_optics import compose_plate, joint_lens
+from src.ff_query_inference import restore
 from src.ff_shutter import ShutterPlate, motion_blend
 from src.ff_small_splat import SmallSplat
-
-
-def restore(net, path):
-    state = torch.load(path, map_location="cpu", weights_only=True)
-    net.load_state_dict(state, strict=True)
-    return net.eval().to("cuda", memory_format=torch.channels_last)
 
 
 def dense_controls(source, small, fields, mask, q, fd, roi, strength, device_controls=False):

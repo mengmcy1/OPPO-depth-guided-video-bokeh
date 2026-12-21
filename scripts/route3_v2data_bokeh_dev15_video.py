@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import subprocess
-import sys
 from collections import defaultdict
 from time import monotonic
 
@@ -10,9 +9,10 @@ import cv2
 import numpy as np
 import torch
 
+from route3_vda import load_video_depth_model
 from route3_v2data_bokeh_dev15 import (
-    OUT, ROOT, SHAPE, arrays, central_square, coc_slope, configure_gpu, model_canvas, packets,
-    p1_control, q8, read, write,
+    OUT, SHAPE, arrays, central_square, coc_slope, configure_gpu, model_canvas, packets,
+    p1_control, q8, write,
 )
 import route3_v2data_baseline_dev3_video as video
 from route3_v2data_baseline_dev3_methods import unit_range
@@ -29,25 +29,6 @@ def source_groups(output, smoke):
         if not smoke or (scene.startswith(SMOKE_SCENE) and frame == 1):
             groups[scene].append((frame, file, meta))
     return groups
-
-
-def load_video_depth_model():
-    from xformers.ops.fmha import _set_use_fa3
-
-    configure_gpu(20)
-    _set_use_fa3(False)
-    spec = read(ROOT / "configs/davis-eval-v2.json")["vda"]
-    repo = (ROOT / spec["repository"]).resolve()
-    commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
-    if commit != spec["commit"]:
-        raise ValueError("Unmatched frozen Video Depth Anything revision")
-    sys.path.insert(0, str(repo))
-    from video_depth_anything.video_depth import VideoDepthAnything
-
-    net = VideoDepthAnything(encoder="vitl", features=256, out_channels=[256, 512, 1024, 1024])
-    net.load_state_dict(torch.load(ROOT / spec["checkpoint"], map_location="cpu", weights_only=True), strict=True)
-    net.cuda().eval()
-    return net, commit
 
 
 def video_depth(output, smoke, *, sequences=None, stage=None):

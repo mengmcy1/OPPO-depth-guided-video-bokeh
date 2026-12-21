@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -15,6 +14,7 @@ from route3_ff_optics.data import ROOT, dump
 
 from src.ff_video_priors import focus_curve, fuse
 
+from .assets import add_source, require_file
 from .inputs import DEST, save
 
 MORE = DEST / "more"
@@ -34,14 +34,15 @@ def read_rgb(path):
     return np.stack([cv2.imread(str(path / f"input/{i + 1:05}.png"))[:, :, ::-1] for i in range(COUNT)])
 
 
-def sammodel():
-    bundle = ROOT.parent / "ext-sam2-20261216"
-    sys.path.extend([str(bundle / "sam2"), str(bundle / "deps")])
+def sammodel(*, bundle=None, checkpoint=None):
+    bundle = bundle or ROOT.parent / "ext-sam2-20261216"
+    add_source(bundle / "sam2", "sam2", bundle / "deps")
+    weights = require_file(checkpoint or bundle / "sam2.1_hiera_large.pt")
     from sam2.build_sam import build_sam2_video_predictor
 
     return build_sam2_video_predictor(
         "configs/sam2.1/sam2.1_hiera_l.yaml",
-        str(bundle / "sam2.1_hiera_large.pt"),
+        str(weights),
         device="cuda",
         apply_postprocessing=False,
     )
