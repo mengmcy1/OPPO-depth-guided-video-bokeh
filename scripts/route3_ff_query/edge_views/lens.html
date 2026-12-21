@@ -1,0 +1,152 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><title>交互调焦 · 视频虚化</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<style>
+main{max-width:1600px}
+#work{display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,290px);gap:18px;align-items:center}
+#stage{position:relative;overflow:hidden;background:#132131;border-radius:9px;cursor:ew-resize;touch-action:pan-y}
+canvas{width:100%;display:block;aspect-ratio:16/9}
+#divider{position:absolute;top:0;bottom:0;width:2px;background:white;box-shadow:0 0 4px #000;pointer-events:none}
+#divider:after{content:'↔';position:absolute;top:50%;left:0;transform:translate(-50%,-50%);background:#e8fffa;color:#082725;font-size:20px;border-radius:50%;width:28px;height:28px;text-align:center}
+aside{background:var(--panel);padding:16px 18px;border:1px solid var(--line);border-radius:9px}
+aside input{width:100%;margin:13px 0 3px}
+aside button,aside select{font-size:14px}
+aside h2{margin:0 0 7px}
+section+section{padding-top:14px;border-top:1px solid var(--line);margin-top:14px}
+.choices{display:flex;gap:5px;flex-wrap:wrap}
+.choices>*{flex:1;padding:6px 5px;text-align:center}
+output{color:var(--accent)}.small{font-size:13px;color:var(--quiet)}
+#blurb{font-size:13px;color:#c0ccdb;margin:10px 0 0}
+#strength{margin-top:5px}
+#under{margin-top:6px;font-size:13px;color:var(--quiet)}
+#more{margin:12px 0 0}
+@media(max-width:910px){#work{grid-template-columns:1fr;gap:10px}aside{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:12px}aside section+section{padding-top:0;border:0;margin:0}aside section:last-child{grid-column:1 / -1}}
+@media(max-width:590px){aside{grid-template-columns:1fr}.line h2,aside h2{font-size:14px}h2{margin:0}.choices>*{font-size:13px}}
+</style></head><body><main>
+<header><h1>交互调焦 · 修正后</h1><nav aria-label="浏览方式">
+<a href="watch.html">同步视频</a>
+<a href="index.html#six">六格对照</a>
+<a href="index.html#four">四格逐帧</a>
+<a href="lens.html" aria-current="page">焦点与光圈</a>
+<a href="../scores.html">指标</a>
+<a href="../watch.html">旧版</a>
+</nav></header>
+<div class="bar"><nav id="clips" aria-label="场景"></nav><div class="cluster"><select id="p" aria-label="深度先验"><option value="vda">VDA</option><option value="dpL">Depth Pro 2 L</option></select><button id="full">全屏</button></div></div>
+<div id="work">
+<div>
+<div id="stage"><canvas id="viewer" width="1024" height="576"></canvas><i id="divider" hidden></i></div>
+<div id="under" class="line"><span id="caption"></span><span id="status" aria-live="polite"></span></div>
+</div>
+<aside>
+<section><div class="line"><h2>焦点位置</h2><output for="focus" id="position">主体</output></div>
+<input type="range" id="focus" min="0" max="16" step="1" value="0" aria-label="焦点位置">
+<div class="choices"><button id="start">主体</button><button id="play" class="primary">往返拉焦</button><button id="end">背景</button></div></section>
+<section><h2>光圈强度</h2><div class="choices" id="levels"><button>针孔</button><button>0.5×</button><button>1×</button><button>1.5×</button></div>
+<p class="small" id="strength"></p>
+<label class="small"><input type="checkbox" id="matched" style="width:auto;margin:3px 5px 0 0;vertical-align:middle">对齐两套预计半径差</label></section>
+<section><h2>场景分层</h2><div class="choices" id="layers"><button data-id="render">成片</button><button data-id="depth">相对逆深度</button><button data-id="mask">跟踪掩码</button><button data-id="alpha">前层覆盖率</button><button data-id="back">后层颜色</button><button id="near" data-id="near">近遮挡</button></div></section>
+<section><div class="line"><h2>左侧对照</h2><select id="left" aria-label="左侧对照"><option value="raw">原片</option><option value="other">另一先验</option><option value="before">修正前跟焦</option></select></div>
+<input type="range" id="split" min="0" max="100" value="0" aria-label="左侧对照宽度">
+<div class="choices"><button id="half">左右分屏</button><button id="hide">只看当前</button></div>
+<p id="blurb">拖动画面移动分界。使用同一时刻导出的高斯场景，17 档焦点均独立渲染。</p></section>
+</aside>
+</div>
+<footer><span>第 13 帧 · 1024 × 576 · 每像素 32 个光圈采样点</span><a id="movie" href="watch.html#focus-vda">查看连续视频 ↗</a><a id="original" target="_blank" rel="noopener">无损成片 ↗</a></footer>
+<details id="more"><summary>如何解读深度和离焦半径</summary>
+<p>相对逆深度图中亮处近、暗处远。同一段内使用统一归一化，不能跨先验直接比较亮度。每次固定一套先验、同一帧的几何和颜色，只调整焦点与光圈。</p>
+<p>预计半径差取当前主体焦点和远处背景中位平面的归一化逆深度之差，再乘当前镜头半径系数。它用于说明两套深度带来的强度差异，和实拍图像中测得的实际光斑大小可能有偏差。</p>
+<p>选中对齐时，将两套先验中的较强一侧缩至较小的预计半径差，再按所选档位渲染。只用于这张实拍帧的先验对比，六格、ATB 与各项指标仍使用原强度。</p>
+<p>“另一先验”对照两者的相同焦点进度与光圈档。“修正前跟焦”固定在主体和原强度。灰度覆盖率越亮表示该处属于清晰前层的比例越高。</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),ctx=$('viewer').getContext('2d',{alpha:false}),names={blackswan:'天鹅',goat:'山羊',dog:'跑犬',libby:'隔栏奔跑'},label={vda:'VDA',dpL:'Depth Pro 2 L'};
+const args=new URLSearchParams(location.search),cache=new Map(),metadata=new Map();
+let clip='blackswan',prior=args.get('p')==='dpL'?'dpL':'vda',step=0,level=1,layer='render',width=0,serial=0,timer=null,moving=false,dir=1;
+let frames=null,started=false,reducePrior=null;
+function acquire(src){
+ if(!cache.has(src)){
+  const im=new Image();im.decoding='async';im.src=src;
+  const job=im.decode().then(()=>im).catch(e=>{cache.delete(src);throw e});
+  cache.set(src,job);
+  if(cache.size>60)cache.delete(cache.keys().next().value);
+ }
+ return cache.get(src)
+}
+function info(p){
+ const url='optics/'+clip+'/'+p+'/lens.json';
+ if(!metadata.has(url))metadata.set(url,fetch(url).then(r=>{if(!r.ok)throw Error();return r.json()}));
+ return metadata.get(url);
+}
+function image(p,i,native=false,what=layer){
+ if(what==='render'&&level>=0)return (reducePrior===p?'matched/':'optics/')+clip+'/'+p+'/'+level+'-'+String(i).padStart(2,'0')+(native?'-n':'')+'.webp';
+ return 'frames/'+clip+'/'+p+'/'+(what==='render'?'raw':what)+'-12-n.webp'
+}
+function composite(){
+ if(!frames)return;
+ const [im,a]=frames;ctx.drawImage(im,0,0);
+ if(width&&a){const w=Math.round(width*10.24);ctx.drawImage(a,0,0,w,576,0,0,w,576)}
+ $('divider').hidden=width===0||width===100||!a;$('divider').style.left=width+'%';
+}
+async function paint(){
+ const token=++serial,p=prior,other=p==='vda'?'dpL':'vda',left=$('left').value;
+ const then=performance.now();
+ $('focus').value=step;
+ $('position').textContent=step===0?'主体':step===16?'背景':Math.round(100*step/16)+'%';
+ $('p').value=p;
+ $('movie').href='watch.html#focus-'+p;
+ for(const b of $('clips').children)b.setAttribute('aria-pressed',b.dataset.id===clip);
+ for(const b of $('layers').children)b.setAttribute('aria-pressed',b.dataset.id===layer);
+ [...$('levels').children].forEach((b,i)=>b.setAttribute('aria-pressed',i-1===level));
+ $('status').textContent='正在读取…';
+ try{
+  const [meta,secondary]=await Promise.all([info(p),info(other)]);
+  if(token!==serial)return;
+  reducePrior=$('matched').checked&&meta.gap_px!==secondary.gap_px?(meta.gap_px>secondary.gap_px?p:other):null;
+  const src=image(p,step),alt=left==='other'?image(other,step):image(p,step,true,left);
+  const [im,l]=await Promise.all([acquire(src),width?acquire(alt):null]);
+  if(token!==serial)return;
+  frames=[im,l];composite();
+  $('original').href=image(p,step,true);$('original').textContent=layer==='render'?'无损成片 ↗':'无损分层 ↗';
+  $('near').hidden=meta.layers<3&&secondary.layers<3;
+  const factor=[0,.5,1,1.5][level+1];
+  $('strength').textContent=reducePrior?'对齐后 '+(Math.min(meta.gap_px,secondary.gap_px)*factor).toFixed(1)+' px':'预计半径差 '+(meta.gap_px*factor).toFixed(1)+' px'+(left==='other'&&width?'，左侧 '+(secondary.gap_px*factor).toFixed(1)+' px':'');
+  const side=left==='other'?label[other]:left==='before'?'修正前跟焦':'输入原片';
+  $('caption').textContent=(width?'左 '+side+'　／　右 ':'')+label[p]+' · '+names[clip]+' · '+meta.layers+' 层';
+  $('status').textContent=layer==='render'?(level<0?'针孔原片':'已渲染 '+(step+1)+' / 17'):layer==='depth'?'亮处近，暗处远':layer==='near'?'前方遮挡物覆盖率':'场景分层';
+  if(layer==='render'&&level>=0){
+   for(const n of [1,2,3]){
+    const j=step+n*dir;if(j<0||j>16)break;
+    acquire(image(p,j)).catch(()=>{});
+    if(width&&left==='other')acquire(image(other,j)).catch(()=>{});
+   }
+  }
+  if(moving){clearTimeout(timer);timer=setTimeout(()=>{if(step===0||step===16)dir=step===0?1:-1;step+=dir;paint()},Math.max(12,(step===0||step===16?435:110)-(performance.now()-then)))}
+ }catch(e){if(token===serial){stop();$('status').textContent='读取失败，请重新选择场景。'}}
+}
+function stop(){moving=false;clearTimeout(timer);$('play').textContent='往返拉焦'}
+function begin(){if(moving){stop();return}moving=true;layer='render';if(level<0)level=1;$('play').textContent='暂停';paint()}
+function focusTo(n){stop();layer='render';step=Math.max(0,Math.min(16,n));if(level<0)level=1;dir=step===16?-1:1;paint()}
+function divide(x){
+ const prev=width;width=Math.max(0,Math.min(100,Math.round(x)));$('split').value=width;
+ if(!!prev!==!!width||!frames||!frames[1])paint();else composite();
+}
+function select(){stop();clip=Object.hasOwn(names,location.hash.slice(1))?location.hash.slice(1):'blackswan';layer='render';paint()}
+for(const [code,name]of Object.entries(names)){
+ const b=document.createElement('button');b.textContent=name;b.dataset.id=code;b.onclick=()=>{if(clip!==code)location.hash=code};$('clips').append(b)
+}
+$('p').onchange=()=>{stop();prior=$('p').value;history.replaceState(null,'','?p='+prior+'#'+clip);paint()};
+$('levels').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{layer='render';level=i-1;if(level<0)stop();paint()});
+for(const b of $('layers').children)b.onclick=()=>{stop();layer=b.dataset.id;paint()};
+$('focus').oninput=e=>focusTo(+e.target.value);$('start').onclick=()=>focusTo(0);$('end').onclick=()=>focusTo(16);$('play').onclick=begin;
+$('matched').onchange=()=>{stop();if($('matched').checked){$('left').value='other';layer='render';if(level<0)level=1;width=50;$('split').value=width}paint()};
+$('left').onchange=()=>{if($('left').value!=='other')$('matched').checked=false;width=width||50;$('split').value=width;paint()};
+$('split').oninput=e=>divide(+e.target.value);$('hide').onclick=()=>divide(0);$('half').onclick=()=>divide(50);
+function drag(e){const r=$('stage').getBoundingClientRect();divide((e.clientX-r.left)/r.width*100)}
+$('stage').onpointerdown=e=>{started=true;$('stage').setPointerCapture(e.pointerId);drag(e)};
+$('stage').onpointermove=e=>{if(started)drag(e)};
+$('stage').onlostpointercapture=()=>started=false;
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
+addEventListener('hashchange',select);
+addEventListener('keydown',e=>{if(e.target.tagName==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.key===' '){e.preventDefault();begin()}if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();focusTo(step+(e.key==='ArrowLeft'?-1:1))}});
+select()
+</script></body></html>

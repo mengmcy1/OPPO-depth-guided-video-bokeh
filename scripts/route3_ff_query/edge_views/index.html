@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><title>实拍逐帧复核 · 视频虚化</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<style>
+#clips{gap:5px}button{font-size:14px}.muted{font-size:13px;color:var(--quiet)}
+#grid{display:grid;--cols:3;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:9px;margin:auto;width:min(100%,max(620px,calc((100dvh - 326px) * var(--cols) * .88889)))}
+figure{border:1px solid #2b4050;border-radius:8px;overflow:hidden;background:#121f2c;min-width:0}
+figcaption{padding:3px 8px;display:flex;align-items:center;justify-content:space-between;gap:4px}
+figcaption select{font-size:14px;background:#121f2c;color:var(--ink);border:0;padding:2px 3px;max-width:85%;min-width:70px}
+figcaption a{font-size:12px;color:var(--quiet);white-space:nowrap}
+figure canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#132031;cursor:zoom-in}
+figure.focus{border-color:#60847d}figure.focus select{color:var(--accent)}
+#framebar{margin:12px auto 10px;justify-content:center}#frame{flex:1;max-width:800px;min-width:112px}
+#counter{width:70px;text-align:center}#speed{padding:5px 7px;font-size:13px}
+#state{color:var(--accent);font-variant-numeric:tabular-nums}
+#state.error{color:#ffb591}
+#grid{position:relative}
+#grid.waiting canvas{filter:brightness(.65)}
+#grid.waiting:after{content:'正在同步画面';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:5px 12px;background:var(--bg);color:var(--ink);border-radius:6px;pointer-events:none}
+#grid.waiting a{pointer-events:none}
+#where{display:block;min-width:80px}#modes{gap:4px}
+#note{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+@media(min-width:1000px) and (max-height:840px){#grid{width:min(100%,max(650px,calc((100dvh - 282px) * var(--cols) * .88889)))}#framebar{margin:7px auto}}
+@media(max-width:1140px){figcaption select{font-size:13px}#grid{width:100%}}
+@media(max-width:790px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}figcaption{padding:3px}figcaption select{width:96%;font-size:12px;max-width:100%}figcaption a{display:none}#framebar{position:sticky;bottom:0;background:var(--bg);padding:6px 0;gap:5px}#frame{order:-1;min-width:100%}.meta{font-size:12px}#note{gap:2px}#grid figure{order:var(--order)}}
+</style></head><body><main>
+<header><h1>同帧对照</h1><nav aria-label="浏览方式">
+<a href="watch.html">同步视频</a>
+<a href="index.html#six">六格对照</a>
+<a href="index.html#four">四格逐帧</a>
+<a href="lens.html">焦点与光圈</a>
+<a href="../scores.html">指标</a>
+<a href="../watch.html">旧版</a>
+</nav></header>
+<nav class="bar"><div id="clips" class="cluster"><span class="muted">实拍</span></div>
+<div class="cluster"><label for="synthetic" class="muted">辅助</label><select id="synthetic" aria-label="合成样本">
+<option value="">合成拉焦</option><option value="take-02">02 · 雪山与细杆</option><option value="take-09">09 · 猫耳</option>
+<option value="take-13">13 · 羚羊</option><option value="take-19">19 · 熊与木栏</option><option value="take-44">44 · 鹿与山岩</option>
+</select><button id="full">全屏</button></div></nav>
+<div class="line">
+<div id="modes" class="cluster"><button data-mode="six">六格</button><button data-mode="depth">先验与成片</button><button data-mode="four">四格</button><button data-mode="rack">连续拉焦</button><button data-mode="sweep">拉焦与 ATB</button><button data-mode="query">Query</button><button data-mode="layers">分层</button>
+<select id="prior" aria-label="四格先验"><option value="vda">VDA</option><option value="dpL">Depth Pro 2 L</option></select></div>
+<div class="cluster"><button data-crop="s">整帧</button><button data-crop="a">局部一</button><button data-crop="b">局部二</button><button id="hd" data-crop="n">无损整图</button></div>
+</div>
+<div id="note" class="meta"><span id="desc"></span><span id="state" role="status"></span></div>
+<section id="grid"></section>
+<div id="framebar" class="cluster">
+<button id="play" class="primary">播放</button><button id="prev" aria-label="前一帧">←</button><button id="next" aria-label="后一帧">→</button>
+<input id="frame" aria-label="当前帧" type="range" min="1" max="25" value="13" step="1"><output id="counter">13 / 25</output>
+<select id="speed" aria-label="播放速度"><option value="2">逐帧慢放</option><option value="6.25" selected>1/4 速</option><option value="12.5">1/2 速</option><option value="25">原速</option></select>
+<button id="raw" title="临时显示输入原片">原片</button></div>
+<footer><span id="where"></span><span>空格播放　← → 逐帧　Z 无损局部　点任意画面同步放大</span><button id="reset">重置对照</button></footer>
+<details><summary>版本、先验和画面说明</summary>
+<p>上排 VDA，下排 Depth Pro 2 L。手机窄屏按列配对，左侧 VDA，右侧 DP2 L。可独立修改每格上方的菜单。整帧预览为 704 × 396，两个局部均来自 1024 × 576 无损原图。点击整帧任意位置选择裁块，再点击返回。初次自选位置需读取无损整图。</p>
+<p>初版 Query 为 12 月 20 日版本。修正前已启用近遮挡层和跨帧补色，修正后在光圈积分前进一步处理边缘误归属。前方没有检测到遮挡时，初版 Query 和修正前可能相同。实拍中所有先验共用同一主体跟踪，每个先验分别计算自己的对焦距离。名义强度一致，实际虚化半径可能不同。亮处表示相对逆深度较大。</p>
+<p>实拍 ATB 使用同一行的视差、自动焦点与 K16。连续拉焦使用修正后的高斯场景，比较主体跟焦与 1、1.5 倍拉焦。合成辅助片段来自 48 段开发集，默认对比的是连续拉焦。合成各先验分别预测主体，给定同一 8 px 控制请求。合成参考不参与模型推理。</p>
+</details>
+</main>
+<script src="compare.js"></script></body></html>

@@ -97,6 +97,7 @@ def decode(out, amount, disk, method, filtered_output, radius=RADIUS, *, near_mo
 def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
+    repair_edges=False,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -104,6 +105,7 @@ def motion_scenes(
     separation uses the calibrated profile. Load each network once per clip.
     Optional cover weights select the experimental near surface and retrieve
     measured colours behind it. Uncertain frames retain the original camera.
+    Edge repair reassigns mistaken foreground within that same local scene.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -144,12 +146,19 @@ def motion_scenes(
         )
         sensors = np.concatenate(sensor_channels(x, mask[j], z[j]), axis=2)
         signal = torch.as_tensor(sensors, device="cuda").permute(2, 0, 1)[None]
+        if item is not None:
+            pred, _, opacity, lead = item
+            ref = block(ref, opacity, lead * RADIUS, inferred=pred.behind)
+        base = layers(ref)
+        current = query(base, signal, bank)[0]
+        if repair_edges:
+            from .ff_edge_repair import SELECTED, repair_scene
+
+            current = repair_scene(base, current, mask, guide, anchors[j], RADIUS, j, SELECTED,
+                                   x=signal, bank=bank)
         if item is None:
-            yield j, query(layers(ref), signal, bank)[0]
+            yield j, current
             continue
-        pred, _, opacity, lead = item
-        split = block(ref, opacity, lead * RADIUS, inferred=pred.behind)
-        current = query(layers(split), signal, bank)[0]
         reverse = torch.as_tensor(np.stack([v[1] for v in flow]), device="cuda").permute(0, 3, 1, 2)
         combined = recover(current, *retrieve(*alignment, reverse, opacity))
         yield j, replace(combined, blocker_axes=pred.axes[0])

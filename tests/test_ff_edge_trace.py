@@ -9,6 +9,7 @@ from route3_ff_query.edge_control import background_votes, reassign
 from route3_ff_query.edge_opening import enclosed
 from route3_ff_query.edge_score import residual
 from route3_ff_query.edge_trace import crossed, read_query, restrict_growth
+from src.ff_edge_repair import SELECTED, colour_conflict, donor_evidence, repair_scene
 from src.ff_exposure_query import ExposureQuery
 from src.ff_optical_gs import Layers
 from src.ff_shutter import feasible
@@ -96,10 +97,55 @@ class EdgeTrace(unittest.TestCase):
         bank = torch.full((1, 8, 10, 8, 8), 100, dtype=torch.uint8)
         bank[:, 2:, 5] = 0
         self.assertFalse(background_votes(x, bank).any())
+        self.assertFalse(donor_evidence(x, bank).any())
         bank[:, 3, 5] = 1
         self.assertTrue((background_votes(x, bank) == 1).all())
+        self.assertTrue((donor_evidence(x, bank) == 1).all())
         bank[:, 3, 3] = 230
         self.assertFalse(background_votes(x, bank).any())
+        self.assertFalse(donor_evidence(x, bank).any())
+
+    def test_repair_separates_growth_and_thin_background(self):
+        size = 64
+        m = np.zeros((1, size, size), bool)
+        m[:, 25:50, 20:44] = True
+        m[:, 8:25, 30:33] = True
+        q = np.full((size, size), .1, "f")
+        q[m[0]] = .9
+        x = torch.full((1, 5, size, size), 100, dtype=torch.uint8)
+        bank = torch.full((1, 8, 10, size, size), 100, dtype=torch.uint8)
+        base = plate(size)
+        base.alpha.fill_(0)
+        base.alpha[:, :, :20] = .7
+        original = base.bg
+        base.fg = base.alpha * original
+        a = base.alpha.clamp_min(.05)
+        state = replace(base, alpha=a, fg=a * original)
+
+        def result(z, witnesses):
+            return repair_scene(base, state, m, z, .9, 6.4, 0, SELECTED, x=x, bank=witnesses)
+
+        fixed = result(q, bank)
+        self.assertEqual(fixed.alpha[0, 0, 14, 27].item(), 0)
+        self.assertEqual(fixed.alpha[0, 0, 36, 16].item(), 0)
+        self.assertEqual(fixed.alpha[0, 0, 36, 19], state.alpha[0, 0, 36, 19])
+        np.testing.assert_array_equal(fixed.alpha[0, 0].numpy()[m[0]], state.alpha[0, 0].numpy()[m[0]])
+        torch.testing.assert_close(fixed.pinhole(), state.pinhole())
+        self.assertIs(fixed.gs, state.gs)
+        self.assertIs(fixed.d, state.d)
+        self.assertTrue(torch.equal(result(np.full_like(q, .9), bank).alpha, state.alpha))
+        bank[:, 2:, 5] = 0
+        self.assertEqual(result(q, bank).alpha[0, 0, 14, 27], state.alpha[0, 0, 14, 27])
+
+    def test_colour_check_can_explain_consistent_foreground(self):
+        base = plate(32)
+        base.alpha.fill_(1)
+        base.fg.fill_(.5)
+        state = replace(base, alpha=base.alpha * .03, fg=base.fg * .03)
+        conflict = colour_conflict(base, state, torch.ones_like(base.alpha)*5)
+        self.assertLess(float(conflict.max()), 1e-5)
+        # Without interior donors the candidate cannot vouch for its own colour.
+        self.assertTrue(torch.all(colour_conflict(base, state, -base.alpha) == 1))
 
     def test_radiance_transfer_keeps_pinhole_with_opaque_foreground(self):
         scene = plate(6)

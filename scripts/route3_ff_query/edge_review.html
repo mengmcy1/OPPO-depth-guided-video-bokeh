@@ -27,7 +27,7 @@ footer{border-top:1px solid var(--line);padding-top:10px}#status{color:var(--ora
 @media(max-width:640px){#grid,#grid.fullGoat{width:100%;gap:5px}#bar{gap:4px}#bar input{order:8;min-width:95%}button,select{font-size:13px;padding:5px 8px}figcaption{font-size:12px;padding:5px}nav{gap:4px}h1{font-size:18px}}
 </style></head>
 <body><main>
-<header><h1>实拍边缘复核</h1><div class="group"><a href="./">四格视频</a>　<a href="watch.html#focus">实拍拉焦</a>　<a href="lens.html">调焦页</a></div></header>
+<header><h1>实拍边缘复核</h1><div class="group"><a href="review/index.html#six">双先验对照</a>　<a href="review/watch.html#focus-vda">实拍拉焦</a>　<a href="review/lens.html">调焦页</a>　<a href="scores.html">指标</a>　<a href="./">原四格</a></div></header>
 <div class="row">
 <nav id="regions" aria-label="观察位置"><button data-id="water">天鹅 · 颈侧水面</button><button data-id="head">天鹅 · 头顶</button><button data-id="horn">山羊 · 角下</button></nav>
 <nav id="modes" aria-label="对照类型"><button data-id="compare">成片</button><button data-id="alpha">前层覆盖率</button><button data-id="lock">锁住覆盖率</button><button data-id="parts">取色与覆盖</button><button data-id="clear">外侧清零</button></nav>
@@ -69,6 +69,15 @@ if(thin){
 if(__ATB__){
  const b=document.createElement('button');b.dataset.id='atb';b.textContent='ATB 对照';$('modes').prepend(b);
  title.atb='Any-to-Bokeh';mode='atb'
+}
+if(__REPAIR__){
+ const b=document.createElement('button');b.dataset.id='fix';b.textContent='修正前后';$('modes').prepend(b);
+ title.repaired='修正版';mode='fix';
+ modes.fix=[['raw','atb','v15','repaired'],'上排是原片和 ATB，左下是修正前，右下是修正后。四格均为同一时刻，黄色圆圈只标位置。'];
+ document.querySelector('h1').textContent='实拍边缘修正';
+ document.title='天鹅与羊角 · 修正前后';
+ document.querySelector('[data-id=atb]').textContent='上轮对照';
+ document.querySelector('[data-id=compare]').textContent='限制外扩';
 }
 const screens=[],cache=new Map();
 for (let i=0;i<4;i++){
@@ -118,7 +127,7 @@ function show(){
    if(i===1)val.textContent=n===12?'封闭 · 942 像素':'与外界连通'
   }
  }
- const msg=special?hint[selection]+'　前层覆盖率 '+(100*p.alpha0).toFixed(2)+'% → '+(100*p.alpha1).toFixed(2)+'%　·　输出坐标 ('+p.x+', '+p.y+')':marker?'已标记同一位置。亮度按 0–255 计算，灰度图上的自选点为 8 位近似读数。':'局部跟随主体移动。可以暂停后单击画面，或点「定位第 13 帧」查看示例。';
+ const msg=special?hint[selection]+'　'+(view==='fix'?'修正前后亮度 '+p.gray.v15.toFixed(1)+' → '+p.gray.repaired.toFixed(1):'初始至 Query 覆盖率 '+(100*p.alpha0).toFixed(2)+'% → '+(100*p.alpha1).toFixed(2)+'%')+'　·　输出坐标 ('+p.x+', '+p.y+')':marker?'已标记同一位置。亮度按 0–255 计算，灰度图上的自选点为 8 位近似读数。':'局部跟随主体移动。可以暂停后单击画面，或点「定位第 13 帧」查看示例。';
  $('trace').textContent=view==='opening'?(n===12?'第 12 帧补两个像素，开口闭合。角下示例点初始覆盖率 63.409% → 63.412%。':'第 13 帧去掉三个像素，闭合孔打开。角下示例点初始覆盖率 87.553% → 87.567%。')+'　左右键切换第 12、13 帧。':msg;
 }
 function stop(){clearTimeout(timer);playing=false;$('play').textContent='播放'}

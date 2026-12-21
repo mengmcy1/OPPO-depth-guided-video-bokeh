@@ -7,7 +7,6 @@ uses labels. The normal third-layer recovery path is included in each arm.
 import argparse
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -17,6 +16,7 @@ import torch
 from src.ff_alpha import distance
 from src.ff_defocus import smooth
 from src.ff_disparity import RADIUS as STRENGTH
+from src.ff_edge_repair import move_to_rear as reassign, repair_scene
 from src.ff_horn_support import thin_proximity
 from src.ff_motion_cover import proposal
 from src.ff_occluder_query import recover, retrieve
@@ -41,15 +41,6 @@ from .occlusion_scores import merge_frames
 from .stats import read
 
 
-def reassign(scene, gate):
-    """Transfer the same fraction of premultiplied radiance and alpha to the rear."""
-    alpha = (1 - gate) * scene.alpha
-    fg = (1 - gate) * scene.fg
-    rear = (1 - scene.alpha) * scene.bg + gate * scene.fg
-    bg = torch.where((gate > 0) & (alpha < 1), rear / (1 - alpha).clamp_min(1e-8), scene.bg)
-    return replace(scene, alpha=alpha, fg=fg, bg=bg.clamp(0, 1))
-
-
 def background_votes(x, bank):
     """Use at most one vote per donor time, even if both motion hypotheses agree."""
     rgb = x[:, None, :3].float()
@@ -71,7 +62,8 @@ def backing_gate(camera, j, dist):
     return thin * far * smooth((-dist - 1) / 2)
 
 
-def paired(nets, head, disk, rgb, c, j, flow, pool, thin=False):
+def estimate(nets, head, rgb, c, j, flow, pool):
+    """Construct observations once for a production render or a paired diagnostic."""
     bank, _ = observations(rgb, c.q, c.masks, j, flow, pool)
     sensor, alignment = prepare(rgb, c, j, flow)
     hit = proposal(head, sensor, alignment, c.masks[j])
@@ -87,8 +79,19 @@ def paired(nets, head, disk, rgb, c, j, flow, pool, thin=False):
     base = layers(plate, radius=c.radius)
     x = np.concatenate(sensor_channels(rgb[j], c.masks[j], c.z[j]), axis=2)
     x = torch.as_tensor(x, device="cuda").permute(2, 0, 1)[None]
+    return base, x, bank, views, options
+
+
+def paired(nets, head, disk, rgb, c, j, flow, pool, thin=False, repairs=None, *, capture=None):
+    base, x, bank, views, options = estimate(nets, head, rgb, c, j, flow, pool)
     dist = torch.as_tensor(distance(c.masks[j]), device="cuda")[None, None]
-    if thin:
+    if repairs:
+        state, _ = nets.query(base, x, bank)
+        variants = {"on": state}
+        for key in repairs:
+            variants[key] = repair_scene(base, state, c.masks, c.guide[j], c.anchors[j], c.scale, j, key,
+                                         x=x, bank=bank)
+    elif thin:
         state, _ = nets.query(base, x, bank)
         gate = backing_gate(c, j, dist)
         if state.blocker is not None:
@@ -104,6 +107,8 @@ def paired(nets, head, disk, rgb, c, j, flow, pool, thin=False):
         pin = decode(scene, 0, disk[:1], "adaptive", True, radius=0, **options)
         np.testing.assert_array_equal(pin, rgb[j])
         frames[key] = decode(scene, float(c.amount[j]), disk, "adaptive", True, radius=c.radius, **options)
+        if capture is not None:
+            capture(key, scene, options, bank, x)
     return frames
 
 
@@ -185,14 +190,15 @@ def run(args):
     start = time.monotonic()
     with ThreadPoolExecutor(4) as pool:
         def render(rgb, c, j, flow):
-            return paired(nets, head, disk, rgb, c, j, flow, pool, args.thin)
+            return paired(nets, head, disk, rgb, c, j, flow, pool, args.thin, args.repairs)
 
         for code in args.clips:
             dest = args.out / code / "scores.json"
             if dest.exists():
                 saved = read(dest)
                 arms = saved["areas"]["boundary"] if code in EXAMPLES else saved[PRIORS[0]]["total"]
-                if set(arms) != ({"on", "depth", "witness"} if args.thin else {"on", "guard"}):
+                expected = {"on", "depth", "witness"} if args.thin else {"on", "guard"}
+                if set(arms) != ({"on", *args.repairs} if args.repairs else expected):
                     raise ValueError(f"Different controls in {dest}")
                 continue
             value = real(args, render, raft, code) if code in EXAMPLES else simulated(args, render, code)
@@ -205,5 +211,7 @@ if __name__ == "__main__":
     for name in ("data", "archive", "source", "guard", "out"):
         p.add_argument("--" + name, type=Path, required=True)
     p.add_argument("--clips", nargs="+", choices=[*codes(), *EXAMPLES], default=[*codes(), *EXAMPLES])
-    p.add_argument("--thin", action="store_true", help="Thin structure controls, use a separate output root")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--thin", action="store_true", help="Thin structure controls, use a separate output root")
+    group.add_argument("--repairs", nargs="+", choices=("separate", "core", "travel", "confirmed", "physical", "motion"))
     run(p.parse_args())

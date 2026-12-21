@@ -51,7 +51,7 @@ def save_webp(f, img):
         f.write_bytes(b.tobytes())
 
 
-def export(root, folder, thin=False, data=None):
+def export(root, folder, thin=False, data=None, repair=None):
     cv2.setNumThreads(1)
     folder.mkdir(parents=True, exist_ok=True)
     entries = {}
@@ -85,8 +85,20 @@ def export(root, folder, thin=False, data=None):
                 h, w = a["dist"].shape
                 a["atb"] = bgr[top:top+h, left:left+w, ::-1]
                 extra.append("atb")
+            if repair is not None:
+                from src.ff_edge_repair import SELECTED
+
+                with np.load(repair / code / f"{j-1:05}.npz") as changes:
+                    a["repaired"] = a["v15"] + changes[SELECTED][top:top+h, left:left+w]
+                extra.append("repaired")
             if j == 13:
                 entries.update(samples(code, a))
+                for v in entries.values():
+                    if v["name"] != code:
+                        continue
+                    for k in extra:
+                        pixel = a[k][v["y"] - v["t"], v["x"] - v["l"]]
+                        v["gray"][k] = float(np.dot(pixel, [.299, .587, .114]))
             for k in (*PICTURES, *MASKS):
                 if thin and (dst / f"{j}-{k}.webp").is_file():
                     continue
@@ -97,9 +109,12 @@ def export(root, folder, thin=False, data=None):
     template = Path(__file__).with_suffix(".html").read_text()
     assert template.count("__SAMPLES__") == 1
     page = "atb-edge.html" if data is not None else ("horn.html" if thin else "edges.html")
+    if repair is not None:
+        page = "repair.html"
     with (folder / page).open("x") as f:
         f.write(template.replace("__SAMPLES__", json.dumps(entries, allow_nan=False))
-                .replace("__THIN__", str(thin).lower()).replace("__ATB__", str(data is not None).lower()))
+                .replace("__THIN__", str(thin).lower()).replace("__ATB__", str(data is not None).lower())
+                .replace("__REPAIR__", str(repair is not None).lower()))
 
 
 if __name__ == "__main__":
@@ -108,7 +123,10 @@ if __name__ == "__main__":
     p.add_argument("--folder", type=Path, required=True)
     p.add_argument("--thin", action="store_true")
     p.add_argument("--data", type=Path, help="With --thin, add the archived same-control ATB frames")
+    p.add_argument("--repair", type=Path, help="Add the selected repair to the same-control ATB comparison")
     args = p.parse_args()
     if args.data and not args.thin:
         p.error("The ATB contrast includes the thin-structure comparison")
-    export(args.root, args.folder, args.thin, args.data)
+    if args.repair and not args.data:
+        p.error("--repair requires --thin and --data")
+    export(args.root, args.folder, args.thin, args.data, args.repair)

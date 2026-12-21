@@ -1,0 +1,160 @@
+<!doctype html><html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<title>边缘修正 · 逐段指标</title>
+<style>
+:root{color-scheme:dark;--bg:#0b121b;--fg:#edf3fa;--muted:#9fb3ca;--line:#263747;--panel:#132334;--accent:#90e5cf;--pos:#80e6c0;--neg:#ff9f92}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);margin:0;font:15px/1.5 system-ui,'Noto Sans CJK SC',sans-serif}main{max-width:1160px;margin:auto;padding:24px 26px 64px}
+h1,h2,p{margin:0}h1{font-size:23px}h2{font-size:18px;margin:19px 0 5px}p{color:var(--muted);font-size:14px}header,nav,.controls,.stats{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+nav{font-size:13px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+label{display:grid;gap:6px;color:var(--muted);font-size:13px;flex:1;min-width:142px}
+.controls{margin:18px 0}select{width:100%;padding:9px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:14px}
+.stats{background:var(--panel);padding:15px 18px;border:1px solid var(--line);border-radius:8px;font-variant-numeric:tabular-nums}
+.stats span{font-size:22px;font-weight:600}#delta{font-size:28px}.pos{color:var(--pos)}.neg{color:var(--neg)}
+small{display:block;color:var(--muted);font-size:13px}section{margin:12px 0}#help{margin-top:9px}
+table{border-collapse:collapse;width:100%;text-align:right;font-variant-numeric:tabular-nums}td,th{font-size:14px;padding:8px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--muted);background:var(--bg);position:sticky;top:0;white-space:nowrap;z-index:2}
+td:first-child,th:first-child{text-align:left}tr.active{background:#193539}
+tr:hover{background:#1c303f}#byclip td:nth-child(5){width:34%}
+.track{height:14px;position:relative;background:#10202f}.track:after{content:'';background:var(--muted);position:absolute;left:var(--zero);top:0;height:100%;width:1px}.track i{display:block;background:currentColor;position:absolute;top:2px;height:10px}
+.horizontal{overflow:auto}#method td:first-child{white-space:nowrap}
+.jump{display:flex;gap:8px;flex-wrap:wrap;justify-content:start;margin:12px 0}.jump a,.jump button{background:var(--panel);color:var(--accent);border:1px solid var(--line);border-radius:7px;padding:5px 11px;font:14px system-ui;cursor:pointer}
+.pane{margin-bottom:24px;scroll-margin-top:180px}.pane td{white-space:nowrap}.pane select{max-width:174px;margin:4px 8px 5px 0}.pane p{margin:5px 0}
+[hidden]{display:none!important}
+@media(max-width:700px){main{padding:14px 10px}.stats{padding:10px 12px}.stats span{font-size:17px}#delta{font-size:20px}td,th{font-size:12px;padding:7px 3px}#byclip td:nth-child(5){width:17%}#byclip :is(td,th):nth-child(2){display:none}h1{font-size:19px}}
+</style></head>
+<body><main>
+<header><h1>边缘修正 · 指标对比</h1><nav><a href="review/index.html#six">六格实拍</a><a href="review/watch.html#focus-vda">连续拉焦</a><a href="metrics.html">上一轮消融</a></nav></header>
+<nav class="jump"><a href="#repair">本轮修正</a><a href="#atb">对比 ATB</a><a href="#query">对比初版 Query</a><a id="realLink" href="#real" hidden>实拍指标</a><a id="timeLink" href="#time" hidden>运行开销</a></nav>
+<div id="real" class="pane" hidden>
+<h2>固定跟焦 · 实拍</h2>
+<p>四段实拍各 25 帧，共用自动跟踪。先验各自确定焦点，三个版本按同一套控制比较。没有虚化真值，实拍不计算 PSNR。</p>
+<select id="realClip" aria-label="实拍片段"><option value="mean">四段等权平均</option><option value="blackswan">天鹅</option><option value="goat">山羊</option><option value="dog">跑犬</option><option value="libby">隔栏奔跑</option></select>
+<a id="live" href="review/index.html#six">查看同步画面 ↗</a>
+<section class="horizontal"><table><thead><tr><th>先验</th><th>方法</th><th>VEPI ↑</th><th>主体纹理保留</th><th>边界残差</th><th>边界帧差</th><th>远景纹理保留</th></tr></thead><tbody id="realRows"></tbody></table></section>
+<p>VEPI 按编码视频计算主体及外扩 2 像素范围内的边缘相关性。纹理保留为成片与原片的高频强度之比，主体内部通常希望接近 1，远景越低通常越模糊。</p>
+<p>边界帧差按原片光流对齐后直接比较亮度，边界残差再扣除原片的亮度变化。两者分别受过度平滑和真实离焦影响，均不能单独当作闪烁程度。</p>
+<h2>局部复查 · 外侧残留纹理</h2>
+<section class="horizontal"><table><thead><tr><th>先验</th><th>方法</th><th>天鹅颈侧</th><th>天鹅头顶</th><th>羊角下方</th><th>羊角外侧帧差</th></tr></thead><tbody id="parts"></tbody></table></section>
+<p>这张表固定统计天鹅和羊角，不随上方选段变化。只在跟踪轮廓外 3–12 像素、标注也认定为背景的局部测细纹强度。单位为 8 位灰度级。细纹减少需要结合主体清晰度与虚化强度解读。</p>
+</div>
+<div id="time" class="pane" hidden>
+<h2>固定跟焦 · 已有深度与跟踪时的处理开销</h2>
+<p id="device"></p>
+<section class="horizontal"><table><thead><tr><th>先验</th><th>方法</th><th>秒 / 25 帧</th><th>帧 / 秒</th><th>分配峰值</th><th>预留峰值</th><th>整卡采样峰值</th></tr></thead><tbody id="cost"></tbody></table></section>
+<p>从读取实拍 JPEG 和准备输入开始，到主机收到 25 帧 1024 × 576 RGB8 为止。包含本方法的双向光流、取色与 32 点成像，ATB 含官方输入适配与推理。模型已加载，不含公共深度估计、跟踪和输出编码。不能与旧 PPT 的整条处理时间直接相减。</p>
+</div>
+<div id="synthetic">
+<h2>连续拉焦 · 合成开发集</h2>
+<p>48 段合成开发视频，每段 25 帧。输入 1280 × 720，输出 1024 × 576。每次比较共用同一套自动对焦控制。</p>
+<div class="controls">
+<label>比较目的<select id="pair"><option>本轮修正　修正后 − 修正前</option><option>系统差距　修正后 − ATB</option><option>累计进展　修正后 − 初版 Query</option><option>前挡层与补色　修正前 − 初版 Query</option><option>查询贡献　初版 Query − 关 Query</option><option>修正前 − ATB</option><option>初版 Query − ATB</option></select></label>
+<label>深度先验<select id="prior"><option value="vda">VDA</option><option value="dpL">Depth Pro 2 L</option></select></label>
+<label>观察指标<select id="metric"><option>全图 PSNR ↑</option><option>主体轮廓 PSNR ↑</option><option>可露出区 PSNR ↑</option><option>SSIM ↑</option><option>LPIPS ↓</option><option>帧差误差 RM ↓</option><option>光流差 FD ↓</option></select></label>
+<label>片段范围<select id="scope"><option value="all">全部 48 段</option><option value="front">近处遮挡 12 段</option><option value="other">其余 36 段</option></select></label>
+</div>
+<div class="stats" aria-live="polite">
+<div><small id="nameB"></small><span id="b"></span></div>
+<div><small id="nameA"></small><span id="a"></span></div>
+<div><small>变化量</small><span id="delta"></span></div>
+<div><small>逐段比较</small><span id="cnt"></span></div>
+</div>
+<p id="help"></p>
+<h2>同一批视频的各版本</h2>
+<p>修正前已经启用近遮挡层和跨帧补色。修正后只增加边缘修正。初版 Query 为 12 月 20 日版本。两列局部 PSNR 先合并误差，其余列按视频等权。</p>
+<section class="horizontal"><table id="method"><thead><tr><th>方法</th><th>全图 ↑</th><th>轮廓 ↑</th><th>可露出区 ↑</th><th>SSIM ↑</th><th>LPIPS ↓</th><th>RM ↓</th><th>FD ↓</th></tr></thead><tbody id="all"></tbody></table></section>
+<header><h2>逐段差异</h2><div class="jump"><button id="csv">下载当前对照 CSV</button></div></header><p id="legend"></p>
+<table id="byclip"><thead><tr><th>编号</th><th>场景</th><th id="colB"></th><th id="colA"></th><th>变化方向</th><th>差值</th></tr></thead><tbody id="rows"></tbody></table>
+</div>
+</main>
+<script>
+const db=__PAIRED__;
+const $=id=>document.getElementById(id);
+const names={after:'修正后',before:'修正前',ATB:'ATB',query:'初版 Query',off:'关 Query'};
+const groups={front:'近处遮挡',middle:'中间遮挡',pan:'镜头横移',translation:'主体平移'};
+const val=(n,i)=>n==null?'—':n.toFixed(i<3?4:7);
+const diff=(n,i)=>(n>0?'+':'')+val(n,i);
+function refresh(){
+ const p=$('prior').value,scope=$('scope').value,idx=$('metric').selectedIndex,key=db.fields[idx];
+ const [a,b]=db.comparisons[$('pair').selectedIndex],r=db.runs[p],m=r.summary[scope][a+'-'+b][key];
+ const sign=idx<4?1:-1,unit=idx<3?' dB':'',tol=[1,2].includes(idx)?1e-4:1e-7;
+ const style=v=>Math.abs(v)<=tol?'':v*sign>0?'pos':'neg';
+ const n=m.counts,win=sign===1?n[0]:n[1],loss=n[0]+n[1]-win;
+ $('nameA').textContent=$('colA').textContent=names[a];$('nameB').textContent=$('colB').textContent=names[b];
+ $('a').textContent=val(m.left,idx)+unit;$('b').textContent=val(m.right,idx)+unit;
+ $('delta').textContent=diff(m.delta,idx)+unit;$('delta').className=style(m.delta);
+ $('cnt').textContent=win+' 胜　'+loss+' 负　'+n[2]+' 平';
+ $('help').textContent='逐段差值中位数 '+diff(m.median,idx)+unit+'　·　配对重采样 95% 区间 ['+m.interval.map(x=>diff(x,idx)).join(', ')+']'+unit+'　·　'+(sign>0?'越高越好':'越低越好');
+ const global={};for(const [pair,block] of Object.entries(r.summary[scope])){
+  const [one,two]=pair.split('-');global[one]=db.fields.map(k=>block[k].left);global[two]=db.fields.map(k=>block[k].right)
+ }
+ $('all').replaceChildren(...['ATB','off','query','before','after'].map(n=>{
+   const tr=document.createElement('tr');if([a,b].includes(n))tr.className='active';tr.insertCell().textContent=names[n];
+   global[n].forEach((z,i)=>{let el=tr.insertCell();el.textContent=val(z,i);if(i===idx)el.style.fontWeight='bold'});return tr;
+ }));
+ const data=r.rows.filter(x=>scope==='all'||(scope==='front')===(x.kind==='front')).map(x=>{
+  let one=x.arms[a][key],two=x.arms[b][key];return {code:x.code,kind:x.kind,one,two,d:one-two}
+ }).sort((l,r)=>sign*(r.d-l.d));
+ $('csv').onclick=()=>{
+  const rows=[['片段','场景','先验','指标',names[b],names[a],'差值'],...data.map(z=>[z.code,groups[z.kind],p,key,z.two,z.one,z.d])];
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  link.download=[p,scope,key,a,'vs',b].join('-')+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ };
+ const lo=Math.min(0,...data.map(z=>z.d)),hi=Math.max(0,...data.map(z=>z.d)),range=hi-lo||1;
+ $('legend').textContent='按改善幅度排序。绿色为改善，红色为退步。'+(idx===1?'轮廓以输入图像的 ±4 像素为准。':idx===2?'按光圈额外露出、且曾被邻帧看到的比例加权。':idx===6?'FD 对估流异常敏感，按片段检查。':'');
+ $('rows').replaceChildren(...data.map(x=>{
+  const tr=document.createElement('tr');for(const z of [x.code.slice(-2),groups[x.kind],val(x.two,idx),val(x.one,idx)])tr.insertCell().textContent=z;
+  if(['take-02','take-09','take-13','take-19','take-44'].includes(x.code)){
+   const link=document.createElement('a');link.textContent=x.code.slice(-2)+' ↗';
+   link.href='review/index.html?clip='+x.code+'&p='+p+'&f=13#six';tr.cells[0].replaceChildren(link)
+  }
+   let track=document.createElement('div'),bar=document.createElement('i');track.className='track';bar.className=style(x.d);
+   track.style.setProperty('--zero',(-lo/range*100)+'%');bar.style.left=((Math.min(0,x.d)-lo)/range*100)+'%';bar.style.width=Math.abs(x.d)/range*100+'%';track.append(bar);tr.insertCell().append(track);
+   const td=tr.insertCell();td.textContent=diff(x.d,idx);td.className=style(x.d);return tr
+ }));
+}
+const links=['repair','atb','query','motion','on','before','initial'];
+const priors={vda:'VDA',dpL:'DP2 L'};
+function table(id,get){
+ const body=$(id);body.replaceChildren();
+ for(const p of ['vda','dpL'])for(const arm of ['ATB','before','after']){
+  const tr=body.insertRow();if(arm==='after')tr.className='active';
+  for(const t of [priors[p],names[arm],...get(p,arm)])tr.insertCell().textContent=t
+ }
+}
+function detail(){
+ const c=$('realClip').value;
+ table('realRows',(p,arm)=>{
+  const r=db.real[p],z=(c==='mean'?r.mean:r.clips[c])[arm];
+  return ['VEPI_public_mp4','core_texture','boundary_change','edge_warp','exterior_texture'].map(k=>z[k].toFixed(k==='VEPI_public_mp4'?6:4))
+ });
+ $('live').href='review/index.html?clip='+(c==='mean'?'blackswan':c)+'&f=13#six'
+}
+if(db.real){
+ $('realLink').hidden=false;$('realClip').onchange=detail;detail();
+ table('parts',(p,a)=>{
+  const v=db.real[p].clips,s=v.blackswan[a],g=v.goat[a];
+  return [s.water_detail,s.head_detail,g.horn_detail,g.horn_warp].map(x=>x.toFixed(3))
+ })
+}
+if(db.timing){
+ $('timeLink').hidden=false;
+ $('device').textContent=db.timing.device[1]+' · 同一张卡，单进程逐项运行。每种方法先预热一段，再对四段各测两轮。时间取均值，显存取最大值，单位 GiB。';
+ table('cost',(p,a)=>{
+  const t=db.timing.priors[p][a];return ['seconds','fps','allocated','reserved','device_sample'].map(k=>t[k].toFixed(3))
+ })
+}
+for(let el of document.querySelectorAll('.controls select'))el.onchange=()=>{
+ const key=links[$('pair').selectedIndex];
+ history.replaceState(null,'','#'+key);
+ refresh()
+};
+function openPair(){
+ const h=location.hash.slice(1);
+ $('real').hidden=h!=='real'||!db.real;$('time').hidden=h!=='time'||!db.timing;
+ $('synthetic').hidden=!$('real').hidden||!$('time').hidden;
+ $('pair').selectedIndex=Math.max(0,links.indexOf(h));
+ refresh()
+}
+addEventListener('hashchange',openPair);openPair()
+</script></body></html>

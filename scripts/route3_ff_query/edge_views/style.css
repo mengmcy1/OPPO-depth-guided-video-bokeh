@@ -1,0 +1,36 @@
+:root{color-scheme:dark;--bg:#0b121b;--accent:#92e5cc;--ink:#edf3f8;--quiet:#aebdd0;--line:#2a4051;--panel:#142331}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,'Microsoft YaHei','Noto Sans CJK SC',sans-serif;margin:0}
+main{max-width:1760px;padding:14px 22px 25px;margin:auto}
+button,select,a,input{touch-action:manipulation}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button,select,.button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:5px 12px;cursor:pointer;border-radius:7px;white-space:nowrap}
+button:hover,select:hover,.button:hover{border-color:var(--accent);text-decoration:none}
+button[aria-pressed=true],button.primary,a[aria-current=page]{background:var(--accent);color:#092e24;border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.45;cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+input[type=range]{accent-color:var(--accent);cursor:pointer;min-width:100px}
+button,video{user-select:none}
+h1,h2,p,figure{margin:0}
+h1{font-size:21px;font-weight:630;letter-spacing:.03em}
+h2{font-size:16px;font-weight:540}
+header,nav,footer,.bar,.line,.cluster{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+header,.bar,footer,.line{justify-content:space-between}
+header{padding-bottom:10px;border-bottom:1px solid var(--line)}
+header nav{gap:8px 17px;font-size:14px}
+header a[aria-current=page]{padding:3px 10px;border-radius:6px}
+.bar{margin:12px 0 9px}
+small,.meta,summary,details,footer{font-size:13px;color:var(--quiet)}
+.meta{margin:6px 0 10px}
+footer{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+summary{cursor:pointer;color:#cddbec}
+p{margin:.4em 0}
+::selection{background:#058268}
+output{font-variant-numeric:tabular-nums}
+.warn{color:#ffd393}
+.subtle{color:var(--quiet)}
+[hidden]{display:none!important}
+main:fullscreen{background:var(--bg);overflow-y:auto;max-width:100%}
+@media(max-width:780px){main{padding:10px}h1{font-size:18px}header{gap:7px 14px}button,select{font-size:13px;padding:5px 8px}header nav{font-size:13px;gap:7px 12px}.bar{margin:8px 0}.meta{margin:5px 0}}
+@media(min-width:1000px) and (max-height:820px){main{padding:8px 14px;font-size:14px}.bar{margin:7px 0}header{padding-bottom:7px}.meta{margin:5px 0 7px}footer{padding-top:6px;margin-top:7px}}

@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><title>双先验实拍 · 视频虚化</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<style>
+main{max-width:1700px}.media{display:grid;place-items:center;min-height:190px}video,#still{display:block;grid-area:1/1;width:100%;max-height:calc(100dvh - 232px);min-height:190px;object-fit:contain;border-radius:9px}
+#still{z-index:1;pointer-events:none}#pace{width:92px}#timeline{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px}
+#timeline input{flex:1}#counter{min-width:122px;text-align:right}#status{min-width:76px}#movies button{font-weight:500}
+#tabs select{max-width:45vw}
+@media(max-width:900px){video,#still{max-height:60dvh}#counter{width:100%;text-align:left}.meta{font-size:12px}}
+video,#still{max-height:calc(100dvh - 276px);cursor:pointer}
+@media(max-width:800px){video,#still{max-height:56dvh}}
+</style></head><body><main>
+<header><h1>双先验 · 实拍视频</h1><nav aria-label="浏览方式">
+<a href="watch.html" aria-current="page">同步视频</a>
+<a href="index.html#six">六格对照</a>
+<a href="index.html#four">四格逐帧</a>
+<a href="lens.html">焦点与光圈</a>
+<a href="../scores.html">指标</a>
+<a href="../watch.html">旧版</a>
+</nav></header>
+<div class="bar">
+<nav id="movies" aria-label="对比模式"><button data-mode="focus">连续拉焦</button><button data-mode="hold">实拍与 ATB</button><button data-mode="six">六格跟焦</button><button data-mode="sweep">六格拉焦</button></nav>
+<div class="cluster" id="tabs"><select id="prior" aria-label="深度先验"><option value="vda">VDA</option><option value="dpL">Depth Pro 2 L</option></select>
+<button id="expand">全屏</button><a id="download" download>下载 MP4</a></div></div>
+<div class="line meta"><span id="note"></span><span id="status" aria-live="polite"></span></div>
+<section class="media"><video id="video" muted playsinline loop preload="auto" aria-label="同步比较视频"></video><img id="still" hidden alt=""></section>
+<div id="timeline"><button id="start">播放</button><button id="prev" aria-label="前一帧">←</button><button id="next" aria-label="后一帧">→</button>
+<input type="range" id="seek" aria-label="帧" min="0" max="99" value="0">
+<select id="pace" aria-label="播放速度"><option value=".5">0.5 倍</option><option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">原速</option></select><output id="counter"></output></div>
+<footer><nav id="jump" aria-label="片段"></nav><span>每段 25 帧，默认四分之一速。空格暂停，方向键逐帧。</span><a id="inspect" href="index.html#four">在此帧检查局部 ↗</a></footer>
+<div class="warn" id="problem" role="alert"></div>
+<script>
+const $=s=>document.getElementById(s),v=$('video'),names=['天鹅','山羊','跑犬','隔栏奔跑'],codes=['blackswan','goat','dog','libby'];
+const texts={focus:'原片、修正后主体跟焦、1 倍与 1.5 倍拉焦。第 5 至 21 帧移焦到背景。',hold:'原片、ATB、12 月 20 日初版 Query、修正后。四格使用相同的原片时刻。',six:'上排 VDA，下排 Depth Pro 2 L。依次为修正前、修正后、ATB。固定跟焦，名义 K 为 16。',sweep:'上排 VDA，下排 Depth Pro 2 L。依次为原片、修正后拉焦、ATB 拉焦。同一行两种方法共用焦点曲线与 K16。'};
+let mode='focus',prior='vda',pending=0,current='',playing=true;
+const hash=()=>location.hash.slice(1);
+function paint(){
+ const j=Math.min(99,Math.floor(v.currentTime*6.25+.0005)),i=Math.floor(j/25);
+ $('counter').textContent=names[i]+'　'+String(j%25+1).padStart(2,'0')+' / 25';
+ $('seek').value=j;
+ $('inspect').href='index.html?clip='+codes[i]+'&f='+(j%25+1)+'&p='+prior+'#'+(mode==='six'||mode==='sweep'?mode:mode==='focus'?'rack':'four');
+ Array.from($('jump').children).forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+}
+function go(frame,run=false){
+ const n=(frame+100)%100;
+ if(v.readyState>=1)v.currentTime=(n+.08)/6.25;
+ else pending=(n+.08)/6.25;
+ if(run)v.play().catch(()=>{});else v.pause();
+ paint();
+}
+function choose(action,p){
+ const key=['six','sweep'].includes(action)?action:action+'-'+p;
+ if(current===key)return;
+ const start=current?v.currentTime:0,autoplay=current?!v.paused:true;
+ if(current&&v.readyState>=2){
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);$('still').src=c.toDataURL('image/jpeg',.86);$('still').hidden=false;
+ }
+ mode=action;prior=p;current=key;playing=autoplay;pending=start;
+ history.replaceState(null,'','#'+key);
+ $('prior').value=prior;$('prior').hidden=['six','sweep'].includes(mode);
+ document.querySelectorAll('#movies button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+ $('note').textContent=texts[mode];$('problem').textContent='';$('status').textContent='正在读取…';
+ const url=(action==='hold'?'paired/':'')+key+'.mp4';$('download').href=url;
+ v.poster=url+'.jpg';v.src=url;v.muted=true;v.defaultPlaybackRate=+$('pace').value;
+}
+function navigate(){
+ const [a,p]=hash().split('-');choose(Object.hasOwn(texts,a)?a:'focus',p==='dpL'?'dpL':'vda')
+}
+function toggle(){if(v.paused)v.play().catch(()=>{});else v.pause()}
+v.onclick=toggle;
+v.onloadedmetadata=()=>{v.currentTime=pending;v.playbackRate=+$('pace').value;if(playing)v.play().catch(()=>{});paint()};
+v.onloadeddata=()=>{$('still').hidden=true;$('status').textContent=v.videoWidth+' × '+v.videoHeight;paint()};
+v.oncanplay=()=>{$('still').hidden=true;$('status').textContent=v.videoWidth+' × '+v.videoHeight};
+v.onwaiting=()=>{$('status').textContent='缓冲中…'};
+v.onplaying=()=>{$('status').textContent=v.videoWidth+' × '+v.videoHeight};
+v.onerror=()=>{$('problem').textContent='这段视频暂时不可用。可切换到逐帧页查看。';$('status').textContent='';$('still').hidden=true};
+v.onplay=()=>{$('start').textContent='暂停'};v.onpause=()=>{$('start').textContent='播放'};
+v.ontimeupdate=v.onseeked=paint;
+$('start').onclick=toggle;$('pace').onchange=()=>v.playbackRate=+$('pace').value;
+$('seek').oninput=()=>go(+$('seek').value);
+$('prev').onclick=()=>go(+$('seek').value-1);$('next').onclick=()=>go(+$('seek').value+1);
+$('prior').onchange=()=>choose(mode,$('prior').value);
+$('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
+document.querySelectorAll('#movies button').forEach(b=>b.onclick=()=>choose(b.dataset.mode,prior));
+names.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>go(25*i,true);$('jump').append(b)});
+addEventListener('keydown',e=>{
+ if(['VIDEO','SELECT'].includes(e.target.tagName)||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key===' '){e.preventDefault();toggle()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(+$('seek').value+(e.key==='ArrowRight'?1:-1))}
+});
+addEventListener('hashchange',navigate);navigate();
+</script></main></body></html>

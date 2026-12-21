@@ -13,7 +13,9 @@ project's sibling third_party directory. See --help for individual overrides.
 The motion path uses relative depth. The output aperture is specified relative
 to an 8 px separation in a 1280 x 720 control image. The same reconstructed
 scene is used for all scales. To try the experimental moving occluder, add
---cover-weights pointing to the motion_gs EMA. Precomputed q + masks can replace the RGB
+--cover-weights pointing to the motion_gs EMA. Use --repair-edges to return
+unsupported sharp detail to defocused backgrounds before lens integration.
+The two options work independently. Precomputed q + masks can replace the RGB
 front end. The separate 'given' path expects a stack of discrete disparities
 and a focus command, matching the controlled benchmark.
 """
@@ -169,6 +171,10 @@ def motion(args, rgb, ctrl, disk, log):
     log["support"] = areas
     if args.cover_weights is not None:
         log["motion_cover"] = {"weights": args.cover_weights.name, "active_zero_based": []}
+    if args.repair_edges:
+        from src.ff_edge_repair import SELECTED
+
+        log["edge_repair"] = SELECTED
     scenes = motion_scenes(
         rgb, ctrl.disparity, ctrl.masks, ctrl.profile, ctrl.near,
         motion_weights=file(args, "motion"),
@@ -178,6 +184,7 @@ def motion(args, rgb, ctrl, disk, log):
         reuse=args.reuse_flow,
         compact=args.compact_flow,
         cover_weights=args.cover_weights,
+        repair_edges=args.repair_edges,
     )
     for j, scene in scenes:
         if scene.blocker_axes is not None:
@@ -412,6 +419,8 @@ if __name__ == "__main__":
     )
     p.add_argument("--prepared", type=Path, help="q + masks on 1280x720, or q + focus + K for given")
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
+    p.add_argument("--repair-edges", action="store_true",
+                   help="Suppress unsupported foreground detail using depth and distinct donor times")
     p.add_argument(
         "--align-windows",
         action="store_true",
@@ -467,6 +476,8 @@ if __name__ == "__main__":
         p.error("Reciprocal flow reuse requires the motion engine")
     if args.cover_weights is not None and args.engine != "motion":
         p.error("The optional occluding surface applies only to the motion engine")
+    if args.repair_edges and args.engine != "motion":
+        p.error("--repair-edges requires the motion engine")
     if args.hold and args.sweep:
         p.error("Use one focus trajectory")
     if args.prepared and args.point:

@@ -40,8 +40,13 @@ def prepare(rgb, c, j, flow):
 
 def prepare_real(args, code):
     tag, masks, disparity, focus = inputs(args, code)
+    return prepare_tracked(args.source, code, tag, masks, disparity, focus)
+
+
+def prepare_tracked(source, code, tag, masks, disparity, focus):
+    """Keep the DAVIS sensor, optics and tracking convention for either prior."""
     rgb = np.stack([cv2.resize(img, SIZE, interpolation=cv2.INTER_LINEAR)[:, :, ::-1]
-                    for img in rgb_only(code, source=args.source)])
+                    for img in rgb_only(code, source=source)])
     q = np.stack([cv2.resize(z.astype("d") / 255, SIZE, interpolation=cv2.INTER_LINEAR).astype("f")
                   for z in disparity])
     track = np.stack([cv2.resize(z.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0
