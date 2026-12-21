@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>天鹅与羊角 · 逐帧复核</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--text:#eaf1f5;--muted:#a6baca;--bg:#0b121b;--panel:#152330;--line:#2b4051;--green:#8de6ce;--orange:#ffcb87}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1570px;margin:auto;padding:18px clamp(12px,2vw,32px)}
+header,nav,.row,footer,.group{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+header,.row,footer{justify-content:space-between}header{padding-bottom:12px;border-bottom:1px solid var(--line)}
+h1{font-size:21px;margin:0;letter-spacing:.03em}a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}
+small,footer,.sub{color:var(--muted);font-size:13px}
+button,select{background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer}
+button:hover,select:hover,button:focus-visible{border-color:var(--green)}button[aria-pressed=true],#play{background:var(--green);color:#0a2a23;border-color:transparent;font-weight:600}
+nav{margin:12px 0}nav:last-child{margin-left:auto}#note{margin:0 0 10px;color:#c7d6df;min-height:24px}
+#grid{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin:auto;width:min(100%,max(690px,calc((100vh - 355px) * 1.88)))}
+#grid.fullSwan{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,max(900px,calc((100vh - 330px)*2.9)))}
+#grid.fullGoat{width:min(100%,max(760px,calc((100vh - 355px)*1.6)))}
+figure{overflow:hidden;margin:0;min-width:0;background:var(--panel);outline:1px solid var(--line);border-radius:8px}
+figcaption{font-size:14px;display:flex;justify-content:space-between;padding:4px 9px;gap:6px;align-items:center;flex-wrap:wrap}
+b{font-weight:600}figure:nth-child(3) b{color:var(--orange)}figure:last-child b{color:var(--green)}
+canvas{width:100%;display:block;cursor:crosshair}em{font-style:normal;color:#adc3d3;font-variant-numeric:tabular-nums}
+#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:1170px;margin:14px auto 11px}
+input{accent-color:var(--green);flex:1;min-width:105px}output{min-width:60px;text-align:center;font-variant-numeric:tabular-nums}
+#trace{margin:5px auto 13px;padding:10px 13px;border-left:3px solid var(--green);border-radius:0 5px 5px 0;background:#11212b;font-size:14px;min-height:40px}
+footer{border-top:1px solid var(--line);padding-top:10px}#status{color:var(--orange)}[hidden]{display:none!important}
+@media(max-width:950px){nav:last-child{margin:0 0 9px}#grid.fullSwan{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}}
+@media(max-width:640px){#grid,#grid.fullGoat{width:100%;gap:5px}#bar{gap:4px}#bar input{order:8;min-width:95%}button,select{font-size:13px;padding:5px 8px}figcaption{font-size:12px;padding:5px}nav{gap:4px}h1{font-size:18px}}
+</style></head>
+<body><main>
+<header><h1>实拍边缘复核</h1><div class="group"><a href="./">四格视频</a>　<a href="watch.html#focus">实拍拉焦</a>　<a href="lens.html">调焦页</a></div></header>
+<div class="row">
+<nav id="regions" aria-label="观察位置"><button data-id="water">天鹅 · 颈侧水面</button><button data-id="head">天鹅 · 头顶</button><button data-id="horn">山羊 · 角下</button></nav>
+<nav id="modes" aria-label="对照类型"><button data-id="compare">成片</button><button data-id="alpha">前层覆盖率</button><button data-id="lock">锁住覆盖率</button><button data-id="parts">取色与覆盖</button><button data-id="clear">外侧清零</button></nav>
+</div>
+<p id="note"></p>
+<div id="grid"></div>
+<div id="bar">
+<button id="play">播放</button><button id="back" aria-label="上一帧">−1 帧</button><button id="next" aria-label="下一帧">+1 帧</button>
+<output id="counter">13 / 25</output><input id="time" type="range" min="1" max="25" value="13" aria-label="实拍帧号">
+<select id="rate" aria-label="慢放帧率"><option value="6.25" selected>6.25 帧/秒</option><option value="12.5">12.5 帧/秒</option><option value="25">25 帧/秒</option></select>
+<button id="mark">定位第 13 帧</button><button id="detail">看全局</button><button id="boost" hidden>灰度 × 6</button>
+</div>
+<div id="trace"></div>
+<footer><span>VDA · 主体跟焦 · 32 点光圈　|　单击画面标记同一点，空格播放，方向键逐帧，Z 切换视野。</span><span id="status"></span></footer>
+</main><script>
+"use strict";
+const examples=__SAMPLES__, $=id=>document.getElementById(id),thin=__THIN__;
+const modes={
+ compare:[['raw','v0','v15','v18'],'同一帧、同一镜头。右下仅限制跟踪轮廓外增长的覆盖率，允许 Query 降低覆盖率。此项仅作诊断。'],
+ alpha:[['sharp','alpha0','alpha1','alpha18'],'白色为前景，黑色为背景。灰度放大只用于观察弱信号，下方读数为原值。原调焦页显示的是 Query 更新后的覆盖率。'],
+ lock:[['v0','v12','v15','v14'],'右下保留 Query 的取色、深度和高斯形状，只把覆盖率固定在初始值。各组合都重新满足针孔颜色约束。'],
+ parts:[['v0','v1','v2','v3'],'固定深度与高斯参数，分开检查前层覆盖率、后层取色和两项的共同作用。'],
+ clear:[['v0','v15','v18','v17'],'右下强制将跟踪轮廓外超过 2 像素的内容放回背景。只用于检验残留来源，也会削弱未被正确跟踪的毛发或角尖。']
+};
+const title={raw:'输入原片',v0:'关闭 Query',v1:'只更新覆盖率',v2:'只更新后层取色',v3:'覆盖率与取色共同更新',v12:'只更新深度与高斯',v14:'锁住初始覆盖率',v15:'完整 Query',v17:'极端对照 · 外侧清零',v18:'诊断 · 只限制外扩',sharp:'主体跟踪掩码',alpha0:'初始覆盖率',alpha1:'Query 后覆盖率',alpha18:'限制外扩后覆盖率'};
+const hint={water:'观察颈部右侧水纹。环内是第 13 帧距跟踪轮廓 4 像素的背景。',head:'观察头顶斜向的细亮线。此处原片背景是枝叶。',horn:'观察细角和山羊背部之间的山坡。初始分层已有成片纹理残留。'};
+const crop={water:[16,150,214,123],head:[32,6,192,105],horn:[26,13,205,103]};
+let region=Object.hasOwn(examples,location.hash.slice(1))?location.hash.slice(1):'water',mode='compare',frame=13,wide=false,boost=false,playing=false,timer=0,serial=0,latest=null,marker=null;
+if(thin){
+ Object.assign(title,{depth:'细结构外 · 深度支持',witness:'再要求两个邻帧支持',edited:'改变开口后的掩码',opening:'仅改变开口'});
+ modes.support=[['raw','v15','depth','witness'],'下排将薄结构外有远景深度支持的内容移回背景，右下还需两帧颜色和视差支持。两者均为试验。'];
+ modes.opening=[['sharp','edited','v15','opening'],'只在羊角末端改动少量掩码像素，保持图像、焦点与邻帧候选不变。青圈标记改动处。'];
+ for(const [id,text] of [['opening','开口对照'],['support','细结构试验']]){
+  let b=document.createElement('button');b.dataset.id=id;b.textContent=text;$('modes').prepend(b)
+ }
+ mode='support';
+ if(!Object.hasOwn(examples,location.hash.slice(1)))region='horn';
+}
+if(__ATB__){
+ const b=document.createElement('button');b.dataset.id='atb';b.textContent='ATB 对照';$('modes').prepend(b);
+ title.atb='Any-to-Bokeh';mode='atb'
+}
+const screens=[],cache=new Map();
+for (let i=0;i<4;i++){
+ let fig=document.createElement('figure'),bar=document.createElement('figcaption'),label=document.createElement('b'),val=document.createElement('em'),canvas=document.createElement('canvas');
+ bar.append(label,val);fig.append(bar,canvas);$('grid').append(fig);screens.push({canvas,label,val});
+ canvas.onclick=e=>{if(!latest)return;stop();let rect=canvas.getBoundingClientRect(),[x,y,w,h]=latest.box;
+ marker=[x+Math.min(w-1,Math.floor((e.clientX-rect.left)*w/rect.width)),y+Math.min(h-1,Math.floor((e.clientY-rect.top)*h/rect.height))];show()};
+}
+function get(url){
+ if(cache.has(url))return cache.get(url);
+ let im=new Image();im.src=url;
+ let p=im.decode().then(()=>im).catch(e=>{cache.delete(url);throw e});cache.set(url,p);
+ if(cache.size>140)cache.delete(cache.keys().next().value);return p;
+}
+function example(){
+ const p=examples[region];frame=13;marker=[p.x-p.l,p.y-p.t];
+}
+function show(){
+ if(!latest)return;
+ const {ims,keys,box,n,selection,view}=latest,[x,y,w,h]=box,p=examples[selection];
+ const special=n===13&&marker&&marker[0]===p.x-p.l&&marker[1]===p.y-p.t;
+ for(let i=0;i<4;i++){
+  const {canvas,label,val}=screens[i],k=keys[i],z=4;
+  canvas.width=w*z;canvas.height=h*z;
+  let c=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+  c.imageSmoothingEnabled=false;c.drawImage(ims[i],x,y,w,h,0,0,w*z,h*z);
+  label.textContent=title[k];val.textContent='';
+  let mx,my,point;
+  if(marker){
+   mx=(marker[0]-x+.5)*z;my=(marker[1]-y+.5)*z;
+   if(mx>=0&&mx<canvas.width&&my>=0&&my<canvas.height){
+    point=c.getImageData(mx,my,1,1).data;
+    if(view==='alpha'||k==='sharp'||k==='edited')val.textContent=((special&&k in p?p[k]:point[0]/255)*100).toFixed(special?2:1)+'%';
+    else val.textContent='亮度 '+(special&&k in p.gray?p.gray[k]:.299*point[0]+.587*point[1]+.114*point[2]).toFixed(1);
+   }
+  }
+  if(view==='alpha'&&boost&&k!=='sharp'){
+   let data=c.getImageData(0,0,canvas.width,canvas.height);
+   for(let j=0;j<data.data.length;j+=4)data.data[j]=data.data[j+1]=data.data[j+2]=data.data[j]*6;
+   c.putImageData(data,0,0);
+  }
+  if(point){c.beginPath();c.arc(mx,my,23,0,2*Math.PI);c.strokeStyle='#000a';c.lineWidth=4;c.stroke();c.lineWidth=2;c.strokeStyle='#ffce73';c.stroke()}
+  if(view==='opening'){
+   let [u,v]=n===12?[112.5,83]:[115,79];
+   c.beginPath();c.arc((u-x+.5)*z,(v-y+.5)*z,24,0,2*Math.PI);c.strokeStyle='#52f2f4';c.lineWidth=3;c.stroke();
+   if(i===0)val.textContent=n===12?'与外界连通':'封闭 · 883 像素';
+   if(i===1)val.textContent=n===12?'封闭 · 942 像素':'与外界连通'
+  }
+ }
+ const msg=special?hint[selection]+'　前层覆盖率 '+(100*p.alpha0).toFixed(2)+'% → '+(100*p.alpha1).toFixed(2)+'%　·　输出坐标 ('+p.x+', '+p.y+')':marker?'已标记同一位置。亮度按 0–255 计算，灰度图上的自选点为 8 位近似读数。':'局部跟随主体移动。可以暂停后单击画面，或点「定位第 13 帧」查看示例。';
+ $('trace').textContent=view==='opening'?(n===12?'第 12 帧补两个像素，开口闭合。角下示例点初始覆盖率 63.409% → 63.412%。':'第 13 帧去掉三个像素，闭合孔打开。角下示例点初始覆盖率 87.553% → 87.567%。')+'　左右键切换第 12、13 帧。':msg;
+}
+function stop(){clearTimeout(timer);playing=false;$('play').textContent='播放'}
+function step(d){stop();marker=null;frame=mode==='opening'?25-frame:1+(frame-1+d+25)%25;paint()}
+function selected(group,name){for(const e of $(group).children)e.setAttribute('aria-pressed',e.dataset.id===name)}
+async function paint(){
+ clearTimeout(timer);
+ const opening=mode==='opening';
+ if(opening){stop();if(region!=='horn'){region='horn';history.replaceState(null,'','#horn');example()}if(frame!==12&&frame!==13)example()}
+ $('play').disabled=opening;$('rate').disabled=opening;$('time').min=opening?12:1;$('time').max=opening?13:25;
+ if(mode==='atb'){
+  modes.atb=[['raw','atb','v15',region==='horn'?'depth':'v18'],'同一 VDA 视差与焦点，K16。左下为当前版本，右下为局部试验。亮度只用来定位变化，实拍没有光学真值。']
+ }
+ const rev=++serial,code=examples[region].name,[keys,desc]=modes[mode],n=frame;
+ const path=(j,k)=>'edge/'+code+'/'+j+'-'+k+'.webp';
+ $('status').textContent='';$('note').textContent=desc;
+ selected('regions',region);selected('modes',mode);
+ $('detail').textContent=wide?'放大观察':'看全局';
+ $('boost').hidden=mode!=='alpha';$('boost').setAttribute('aria-pressed',boost);
+ try{
+  const ims=await Promise.all(keys.map(k=>get(path(n,k))));
+  if(rev!==serial)return;
+  let box=wide?[0,0,ims[0].naturalWidth,ims[0].naturalHeight]:crop[region];
+  $('grid').className=wide?(region==='horn'?'fullGoat':'fullSwan'):'';
+  latest={ims,keys,box,n,selection:region,view:mode};show();
+  $('time').value=n;$('counter').textContent=String(n).padStart(2,'0')+' / 25';
+  document.body.dataset.ready=region+'-'+mode+'-'+n+'-'+Number(wide);
+  if(playing){
+   for(let j=0;j<4;j++)for(let k of keys)get(path(1+(n+j)%25,k)).catch(()=>{});
+   timer=setTimeout(()=>{frame=1+n%25;paint()},1000/Number($('rate').value))
+  }
+ }catch(error){if(rev===serial){stop();$('status').textContent='此帧未载入，请重新点选。'}}
+}
+function select(r){stop();if(r!=='horn'&&mode==='opening')mode='support';region=r;history.replaceState(null,'','#'+r);example();paint()}
+for(const b of $('regions').children)b.onclick=()=>select(b.dataset.id);
+for(const b of $('modes').children)b.onclick=()=>{mode=b.dataset.id;paint()};
+$('mark').onclick=()=>{stop();example();paint()};
+$('play').onclick=()=>{if(playing){stop();return}marker=null;playing=true;$('play').textContent='暂停';paint()};
+$('detail').onclick=()=>{wide=!wide;paint()};$('boost').onclick=()=>{boost=!boost;paint()};
+$('back').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('time').oninput=e=>{stop();marker=null;frame=Number(e.target.value);paint()};
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return;
+ if(e.key===' '){e.preventDefault();$('play').click()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}
+ if(e.key.toLowerCase()==='z')$('detail').click()
+});
+addEventListener('hashchange',()=>{if(Object.hasOwn(examples,location.hash.slice(1)))select(location.hash.slice(1))});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+select(region);
+</script></body></html>
