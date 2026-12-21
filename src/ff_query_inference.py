@@ -7,6 +7,7 @@ import numpy as np
 import torch
 
 from .ff_alpha import distance
+from .ff_disparity import RADIUS as CONTROL_STRENGTH
 from .ff_optical_gs import Layers
 from .ff_query_surfaces import render
 from .ff_rack import display, split_image
@@ -91,3 +92,42 @@ def decode(out, amount, disk, method, filtered_output, radius=RADIUS):
     if not torch.isfinite(im).all():
         raise FloatingPointError("invalid radiance")
     return colors(im[0].permute(1, 2, 0))
+
+
+def motion_scenes(
+    rgb, disparity, masks, profile, anchors, *,
+    motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False,
+):
+    """Yield one predicted Layers object per frame, independent of the requested lens settings.
+
+    Cross-frame observations use RGB flow and the original disparity. Plate
+    separation uses the calibrated profile. Load each network once per clip.
+    """
+    from .ff_exposure_query import ExposureQuery
+    from .ff_near import NearLayer
+    from .ff_query_flow import stream_banks
+    from .ff_query_observations import sensor_channels
+    from .ff_shutter import ShutterPlate
+    from .ff_video_models import load_raft
+
+    query = restore(ExposureQuery(), motion_weights)
+    plate = restore(ShutterPlate(), plate_weights)
+    blocker = restore(NearLayer(), near_weights) if near_weights is not None else None
+    raft, transform = load_raft(raft_checkpoint)
+
+    z = np.stack([resize(v) for v in disparity])
+    mask = np.stack(
+        [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
+    )
+    for j, bank in stream_banks(
+        rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact
+    ):
+        x = rgb[j]
+        guide = resize(profile[j].astype("f") / 255.0)
+        ref = predict(
+            plate, x[:, :, ::-1].copy(), mask[j], guide, float(anchors[j]),
+            0.8 * CONTROL_STRENGTH, blocker=blocker,
+        )
+        sensors = np.concatenate(sensor_channels(x, mask[j], z[j]), axis=2)
+        signal = torch.as_tensor(sensors, device="cuda").permute(2, 0, 1)[None]
+        yield j, query(layers(ref), signal, bank)[0]

@@ -57,6 +57,15 @@ def read_clip(source, limit):
     return np.stack(batch), fps, shape, (l, t, a, b)
 
 
+def read_controls(path, shape):
+    """Load the prepared disparity and mask pair on the input RGB grid."""
+    with np.load(path, allow_pickle=False) as z:
+        q, masks = z["q"], z["masks"]
+    if q.shape != shape:
+        raise ValueError("Controls must match the length and 720p grid")
+    return q, masks
+
+
 def writer(path, fps):
     import imageio.v2 as imageio
 

@@ -8,7 +8,7 @@ import numpy as np
 import torch
 
 from .ff_semantic_seed import object_cue, rank
-from .ff_video_models import image_encoder
+from .ff_video_models import image_encoder, sammodel
 from .ff_video_priors import click, motion_seed
 
 
@@ -90,3 +90,27 @@ def track(net, path, rgb, point):
     for j in lost:
         masks[j] = masks[detected[np.argmin(abs(detected - j))]]
     return masks, lost.tolist()
+
+
+def track_subject(
+    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint
+):
+    """Select a prompt once, then track with a single SAM2 predictor for this clip."""
+    automatic = point is None
+    point = select_point(
+        rgb, q, roi, point, subject, dino_repo=dino_repo, dino_checkpoint=dino_checkpoint
+    )
+    torch.cuda.empty_cache()
+    instance = sammodel(bundle=sam_bundle, checkpoint=sam_checkpoint)
+    masks, lost = track(instance, work_dir, rgb, point)
+    gate = None
+    if subject == "conservative" and automatic and len(point) > 1:
+        from .ff_semantic_seed import consistent_support
+
+        single, missed = track(instance, work_dir, rgb, point[0])
+        gate = consistent_support(single, masks, missed, lost)
+        if not gate["use_expanded"]:
+            point, masks, lost = point[0], single, missed
+    del instance
+    torch.cuda.empty_cache()
+    return point, masks, lost, gate

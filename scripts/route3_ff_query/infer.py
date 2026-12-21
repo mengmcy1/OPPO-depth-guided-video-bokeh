@@ -23,30 +23,42 @@ import os
 import subprocess
 import time
 from contextlib import ExitStack
-from copy import copy
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
 import cv2
 import numpy as np
 import torch
 
 from src.ff_disparity import RADIUS
-from src.ff_exposure_query import ExposureQuery
-from src.ff_near import NearLayer
 from src.ff_quadrature import pupil
-from src.ff_query_flow import stream_banks
-from src.ff_query_inference import decode, layers, predict, resize, restore
-from src.ff_query_observations import sensor_channels
-from src.ff_rack import background_plane, pull_curve, reframe
+from src.ff_query_inference import RADIUS as UNIT_RADIUS
+from src.ff_query_inference import decode, motion_scenes, resize, restore
 from src.ff_rack_near import use_blocker
-from src.ff_shutter import ShutterPlate
-from src.ff_video_io import dump, frames, read_clip, write_frame, writer
-from src.ff_video_models import dp2_disparity, load_dp2, load_raft, require_file, sammodel
-from src.ff_video_priors import choose_prior, focus_cost, focus_curve, quantize
-from src.ff_video_subjects import select_point, track
+from src.ff_video_io import dump, frames, read_clip, read_controls, write_frame, writer
+from src.ff_video_models import dp2_disparity, load_dp2, require_file
+from src.ff_video_priors import choose_prior, dp_lens_candidate, focus_pull, lens_profile, quantize
+from src.ff_video_subjects import track_subject
 
 from .assets import PORTABLE, add_paths
+
+
+class VideoControls(NamedTuple):
+    """Controls in the original tuple order used by the optional engines.
+
+    disparity is the quantized input. profile is calibrated to the near/far
+    endpoints. amount tracks pull progress. Each --scales value sets a pupil radius.
+    """
+
+    disparity: np.ndarray
+    masks: np.ndarray
+    profile: np.ndarray
+    near: np.ndarray
+    end: float
+    focus: np.ndarray
+    amount: np.ndarray
+    metadata: dict
 
 
 def file(args, key):
@@ -54,20 +66,25 @@ def file(args, key):
     return require_file(directory / f"{key}.pt")
 
 
+def run_vda(args, rgb):
+    """The isolated VDA worker returns already quantized clip disparities."""
+    with TemporaryDirectory(dir=args.dest) as item:
+        path = Path(item)
+        np.save(path / "frames.npy", rgb)
+        repo = args.vda_repo or args.third_party / "Video-Depth-Anything"
+        cmd = [
+            str(args.vda_python), "-m", "route3_ff_query.sizes", "vda",
+            "--video", str(path), "--vda-repo", str(repo),
+        ]
+        if args.vda_checkpoint is not None:
+            cmd.extend(["--vda-checkpoint", str(args.vda_checkpoint)])
+        subprocess.run(cmd, check=True)
+        return np.load(path / "depth.npy")
+
+
 def disparity(args, rgb):
     if args.prior == "vda":
-        with TemporaryDirectory(dir=args.dest) as item:
-            path = Path(item)
-            np.save(path / "frames.npy", rgb)
-            repo = args.vda_repo or args.third_party / "Video-Depth-Anything"
-            cmd = [
-                str(args.vda_python), "-m", "route3_ff_query.sizes", "vda",
-                "--video", str(path), "--vda-repo", str(repo),
-            ]
-            if args.vda_checkpoint is not None:
-                cmd.extend(["--vda-checkpoint", str(args.vda_checkpoint)])
-            subprocess.run(cmd, check=True)
-            return np.load(path / "depth.npy")
+        return run_vda(args, rgb)
 
     net, transform, _ = load_dp2(
         args.prior, dp_root=args.dp2_root or args.third_party / "ext-depthpro2",
@@ -83,132 +100,88 @@ def disparity(args, rgb):
 
 
 def controls(args, rgb, roi):
-    n = len(rgb)
-    selected = "prepared" if args.prepared else args.prior
+    """Prepare one track and one focus pull, shared by every rendered aperture."""
     diagnostic = {}
     if args.prepared is not None:
-        with np.load(args.prepared, allow_pickle=False) as z:
-            q, m = z["q"], z["masks"]
-        if q.shape != rgb.shape[:3]:
-            raise ValueError("Controls must match the length and 720p grid")
+        q, masks = read_controls(args.prepared, rgb.shape[:3])
         point, lost = None, []
+        selected = "prepared"
     else:
+        selected = args.prior
         q = disparity(args, rgb)
-        point = select_point(
-            rgb, q, roi, args.point, args.subject,
+        point, masks, lost, gate = track_subject(
+            rgb, q, roi, args.dest,
+            point=args.point,
+            subject=args.subject,
             dino_repo=args.dinov2_repo or args.third_party / "dinov2-depthsplat-r13",
             dino_checkpoint=args.dinov2_checkpoint,
+            sam_bundle=args.sam2_root or args.third_party / "ext-sam2-20261216",
+            sam_checkpoint=args.sam2_checkpoint,
         )
-        torch.cuda.empty_cache()
-        instance = sammodel(
-            bundle=args.sam2_root or args.third_party / "ext-sam2-20261216",
-            checkpoint=args.sam2_checkpoint,
-        )
-        m, lost = track(instance, args.dest, rgb, point)
-        if args.subject == "conservative" and args.point is None and len(point) > 1:
-            from src.ff_semantic_seed import consistent_support
-
-            single, missed = track(instance, args.dest, rgb, point[0])
-            test = consistent_support(single, m, missed, lost)
-            diagnostic["track_gate"] = test
-            if not test["use_expanded"]:
-                point, m, lost = point[0], single, missed
-        del instance
-        torch.cuda.empty_cache()
-
-    def lens(guide):
-        f = focus_curve(guide, m)
-        far, _ = background_plane(guide, f, m)
-        return reframe(guide, f, m, far, 8.0, RADIUS)
+        if gate is not None:
+            diagnostic["track_gate"] = gate
 
     if args.fallback_vda:
-        # Keep one decision, the same tracked mask and the same lens for all frames.
-        try:
-            profile, near, end = lens(q)
-            cost = focus_cost(profile, m, near, RADIUS)
-        except ValueError as error:
-            if str(error) not in (
-                "No observed background behind the focus",
-                "Subject and background disparities are indistinguishable",
-            ):
-                raise
-            cost = None
+        # Decide once per clip. Changing the depth prior keeps the original SAM2 track.
+        lens, cost = dp_lens_candidate(q, masks)
         selected = choose_prior({"dpL": cost, "vda": None})["primary"]
         diagnostic.update(requested_prior="dpL", foreground_mae_px=cost, limit_px=1.0)
         if selected == "vda":
-            fallback = copy(args)
-            fallback.prior = "vda"
-            q = disparity(fallback, rgb)
-            profile, near, end = lens(q)
+            q = run_vda(args, rgb)
+            lens = lens_profile(q, masks)
     else:
-        profile, near, end = lens(q)
+        lens = lens_profile(q, masks)
+    profile, near, end = lens
     if args.prepared is None:
-        np.savez_compressed(args.dest / "controls.npz", q=q, masks=m)
-    first, last = args.sweep or (max(1, n // 5), n + 1 - max(1, n // 5))
-    focus, t = pull_curve(near, end, first, last)
-    if args.hold:
-        t.fill(float(args.hold == "far"))
-        focus = near + t * (end - near)
-    return (
-        q,
-        m,
-        profile,
-        near,
-        end,
-        focus,
-        t,
-        {
-            "click": point,
-            "prompt_source": "cached" if args.prepared else "automatic" if args.point is None else "user",
-            "misses": lost,
-            "auto_strategy": args.subject if args.prepared is None and args.point is None else None,
-            "prior": selected,
-            **diagnostic,
-            "focus": focus.tolist(),
-            "amount": t.tolist(),
-        },
-    )
+        np.savez_compressed(args.dest / "controls.npz", q=q, masks=masks)
+
+    focus, amount = focus_pull(near, end, sweep=args.sweep, hold=args.hold)
+    metadata = {
+        "click": point,
+        "prompt_source": "cached" if args.prepared else "automatic" if args.point is None else "user",
+        "misses": lost,
+        "auto_strategy": args.subject if args.prepared is None and args.point is None else None,
+        "prior": selected,
+        **diagnostic,
+        "focus": focus.tolist(),
+        "amount": amount.tolist(),
+    }
+    return VideoControls(q, masks, profile, near, end, focus, amount, metadata)
+
+
+def snapshot(path, scene, amount):
+    """Export the predicted layers before rendering any aperture."""
+    from src.ff_gs_scene import LocalGS
+
+    LocalGS.encode(scene, filtered=True).store(path)
+    return {
+        "file": path.name,
+        "focus": 1.0 - amount,
+        "unit_radius": UNIT_RADIUS,
+        "layers": 3 if scene.blocker is not None else 2,
+    }
 
 
 def motion(args, rgb, ctrl, disk, log):
-    q, m, profile, anchor, _, _, amount, _ = ctrl
-    occ, areas = use_blocker(profile, m, anchor)
+    occ, areas = use_blocker(ctrl.profile, ctrl.masks, ctrl.near)
     log["occluder"] = bool(occ)
     log["support"] = areas
-    refined = restore(ExposureQuery(), file(args, "motion"))
-    plate = restore(ShutterPlate(), file(args, "plate"))
-    blocker = restore(NearLayer(), file(args, "near")) if occ else None
-    raft, trans = load_raft(args.raft_checkpoint)
-    z = np.stack([resize(v) for v in q])
-    mask = np.stack(
-        [cv2.resize(v.astype("uint8"), (1024, 576), interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in m]
+    scenes = motion_scenes(
+        rgb, ctrl.disparity, ctrl.masks, ctrl.profile, ctrl.near,
+        motion_weights=file(args, "motion"),
+        plate_weights=file(args, "plate"),
+        near_weights=file(args, "near") if occ else None,
+        raft_checkpoint=args.raft_checkpoint,
+        reuse=args.reuse_flow,
+        compact=args.compact_flow,
     )
-    for j, bank in stream_banks(
-        rgb, z.astype("f") / 255, mask, raft, trans, reuse=args.reuse_flow, compact=args.compact_flow
-    ):
-        x = rgb[j]
-        guide = resize(profile[j].astype("f") / 255.0)
-        ref = predict(
-            plate, x[:, :, ::-1].copy(), mask[j], guide, float(anchor[j]), 0.8 * RADIUS, blocker=blocker
-        )
-        sensors = np.concatenate(sensor_channels(x, mask[j], z[j]), axis=2)
-        signal = torch.as_tensor(sensors, device="cuda").permute(2, 0, 1)[None]
-        pred = refined(layers(ref), signal, bank)[0]
+    for j, scene in scenes:
+        amount = float(ctrl.amount[j])
         if j in args.snapshot:
-            from src.ff_gs_scene import LocalGS
-
             path = args.dest / f"scene-{j:05}.npz"
-            LocalGS.encode(pred, filtered=True).store(path)
-            log.setdefault("scenes", []).append(
-                {
-                    "file": path.name,
-                    "focus": 1.0 - float(amount[j]),
-                    "unit_radius": 6.4,
-                    "layers": 3 if occ else 2,
-                }
-            )
+            log.setdefault("scenes", []).append(snapshot(path, scene, amount))
         yield [
-            decode(pred, float(amount[j]), disk, "adaptive", True, radius=6.4 * scale)
+            decode(scene, amount, disk, "adaptive", True, radius=UNIT_RADIUS * scale)
             for scale in args.scales
         ]
 
@@ -371,7 +344,7 @@ def run(args):
         ctrl = None
     else:
         ctrl = controls(args, image, roi)
-        log.update(ctrl[-1])
+        log.update(ctrl.metadata)
         if args.engine != "atb":
             image = np.stack([resize(x) for x in image])
     disk = (

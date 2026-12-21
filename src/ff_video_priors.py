@@ -206,3 +206,43 @@ def choose_prior(costs):
         "primary": "dpL" if large is not None and large <= 1.0 else "vda",
         "secondary": "dpL" if large is not None and (vda is None or large < vda) else "vda",
     }
+
+
+def lens_profile(q, masks):
+    """Calibrate the tracked and far planes on the 1280-wide control grid."""
+    from .ff_disparity import RADIUS
+    from .ff_rack import background_plane, reframe
+
+    focus = focus_curve(q, masks)
+    far, _ = background_plane(q, focus, masks)
+    return reframe(q, focus, masks, far, 8.0, RADIUS)
+
+
+def dp_lens_candidate(q, masks):
+    """Score one DP2-L clip only when the optional VDA fallback was requested."""
+    from .ff_disparity import RADIUS
+
+    try:
+        profile, near, end = lens_profile(q, masks)
+        cost = focus_cost(profile, masks, near, RADIUS)
+    except ValueError as error:
+        if str(error) not in (
+            "No observed background behind the focus",
+            "Subject and background disparities are indistinguishable",
+        ):
+            raise
+        return None, None
+    return (profile, near, end), cost
+
+
+def focus_pull(near, end, *, sweep=None, hold=None):
+    """Return focus disparity and normalized pull position for each frame."""
+    from .ff_rack import pull_curve
+
+    n = len(near)
+    first, last = sweep or (max(1, n // 5), n + 1 - max(1, n // 5))
+    focus, amount = pull_curve(near, end, first, last)
+    if hold:
+        amount.fill(float(hold == "far"))
+        focus = near + amount * (end - near)
+    return focus, amount
