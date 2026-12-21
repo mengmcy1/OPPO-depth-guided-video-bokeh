@@ -80,7 +80,7 @@ def batch_pairs(rgb, raft, transform):
         yield j, ids, fields
 
 
-def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False):
+def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False, with_flow=False):
     """Overlap RAFT, CPU correspondence checks and rendering in temporal order.
 
     q is a floating point relative disparity and all arrays share the output grid.
@@ -99,9 +99,10 @@ def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False):
     def one(j, k, f):
         return view(rgb[j], q[j], mask[j], rgb[k], q[k], f, donor_mask=mask[k], backing_only=True)
 
-    def emit(task):
+    def emit(index, task, flow):
         result = np.stack([v.result() for v in task]) if compact else task.result()
-        return torch.as_tensor(result, device="cuda").permute(0, 3, 4, 1, 2).flatten(0, 1)[None]
+        bank = torch.as_tensor(result, device="cuda").permute(0, 3, 4, 1, 2).flatten(0, 1)[None]
+        return (index, bank, flow) if with_flow else (index, bank)
 
     waiting = []
     with ThreadPoolExecutor(4 if compact else 3) as pool:
@@ -112,9 +113,8 @@ def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False):
                 if compact
                 else pool.submit(pack, j, ids, flow)
             )
-            waiting.append((j, tasks))
+            waiting.append((j, tasks, flow if with_flow else None))
             if len(waiting) >= 3:
-                index, task = waiting.pop(0)
-                yield index, emit(task)
-        for index, task in waiting:
-            yield index, emit(task)
+                yield emit(*waiting.pop(0))
+        for entry in waiting:
+            yield emit(*entry)

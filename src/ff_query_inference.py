@@ -85,10 +85,10 @@ def layers(scene, radius=RADIUS):
     )
 
 
-def decode(out, amount, disk, method, filtered_output, radius=RADIUS):
+def decode(out, amount, disk, method, filtered_output, radius=RADIUS, *, near_mode=None, near_axes=None):
     active = filtered(out, amount, disk, radius=radius) if filtered_output else out
     cmd = out.d.new_tensor([[1.0 - amount, radius]])
-    im = render(active, cmd, disk, base_mode=method, chunk=8)
+    im = render(active, cmd, disk, base_mode=method, chunk=8, near_mode=near_mode, near_axes=near_axes)
     if not torch.isfinite(im).all():
         raise FloatingPointError("invalid radiance")
     return colors(im[0].permute(1, 2, 0))
@@ -96,12 +96,14 @@ def decode(out, amount, disk, method, filtered_output, radius=RADIUS):
 
 def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
-    motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False,
+    motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
     Cross-frame observations use RGB flow and the original disparity. Plate
     separation uses the calibrated profile. Load each network once per clip.
+    Optional cover weights select the experimental near surface and retrieve
+    measured colours behind it. Uncertain frames retain the original camera.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -113,21 +115,41 @@ def motion_scenes(
     query = restore(ExposureQuery(), motion_weights)
     plate = restore(ShutterPlate(), plate_weights)
     blocker = restore(NearLayer(), near_weights) if near_weights is not None else None
+    cover = None
+    if cover_weights is not None:
+        from .ff_motion_cover import MotionCover, proposal, sensor_inputs
+        from .ff_occluder_query import recover, retrieve
+        from .ff_rack_near import block
+
+        cover = restore(MotionCover(), cover_weights)
     raft, transform = load_raft(raft_checkpoint)
 
     z = np.stack([resize(v) for v in disparity])
     mask = np.stack(
         [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
     )
-    for j, bank in stream_banks(
-        rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact
+    for j, bank, *fields in stream_banks(
+        rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact, with_flow=cover is not None
     ):
         x = rgb[j]
         guide = resize(profile[j].astype("f") / 255.0)
+        item = None
+        if cover is not None:
+            flow = fields[0]
+            sensor, alignment = sensor_inputs(rgb, mask, guide, anchors[j], RADIUS, j, flow)
+            item = proposal(cover, sensor, alignment, mask[j])
         ref = predict(
             plate, x[:, :, ::-1].copy(), mask[j], guide, float(anchors[j]),
-            0.8 * CONTROL_STRENGTH, blocker=blocker,
+            0.8 * CONTROL_STRENGTH, blocker=blocker if item is None else None,
         )
         sensors = np.concatenate(sensor_channels(x, mask[j], z[j]), axis=2)
         signal = torch.as_tensor(sensors, device="cuda").permute(2, 0, 1)[None]
-        yield j, query(layers(ref), signal, bank)[0]
+        if item is None:
+            yield j, query(layers(ref), signal, bank)[0]
+            continue
+        pred, _, opacity, lead = item
+        split = block(ref, opacity, lead * RADIUS, inferred=pred.behind)
+        current = query(layers(split), signal, bank)[0]
+        reverse = torch.as_tensor(np.stack([v[1] for v in flow]), device="cuda").permute(0, 3, 1, 2)
+        combined = recover(current, *retrieve(*alignment, reverse, opacity))
+        yield j, replace(combined, blocker_axes=pred.axes[0])

@@ -38,16 +38,17 @@ def encode(rgba):
 
 
 class Training:
-    def __init__(self, seed, size):
+    def __init__(self, seed, size, *, training_dir=None):
+        source = WORK / "train" if training_dir is None else training_dir
         self.rng = np.random.default_rng(seed)
         self.fg = (
-            torch.as_tensor(np.load(WORK / "train/actors.npy"), device="cuda")
+            torch.as_tensor(np.load(source / "actors.npy"), device="cuda")
             .flatten(0, 1)
             .permute(0, 3, 1, 2)
             .contiguous()
         )
         self.bg = (
-            torch.as_tensor(np.load(WORK / "train/backgrounds.npy"), device="cuda")
+            torch.as_tensor(np.load(source / "backgrounds.npy"), device="cuda")
             .permute(0, 3, 1, 2)
             .contiguous()
         )

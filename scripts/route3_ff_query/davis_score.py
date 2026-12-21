@@ -52,17 +52,27 @@ def regions(key, arms):
         return
     output = {"ATB": BASE / "predictions" / key, **{k: RUN / "renders" / k / key for k in arms}}
     lab = SOURCE / "eval" / key
-    previous = None
-    focus_iou = []
     source_ids = {load(output[a] / "complete.json").get("track", "track") for a in arms}
     if len(source_ids) != 1:
         raise ValueError("Use a separate regional run for each track")
     source_id = source_ids.pop()
     initial = np.load(RUN / "controls" / key / (source_id + ".npy"), mmap_mode="r")
+
+    def pictures(j):
+        return {k: frame(d / f"{j:05}.png") for k, d in output.items()}
+
+    metrics = region_metrics(lab, initial, pictures)
+    dump(path, {"code": key, "track": source_id, **metrics})
+
+
+def region_metrics(lab, initial, pictures):
+    """The same scoring masks and temporal alignment for PNG and lossless array runs."""
+    previous = None
+    focus_iou = []
     areas = {"core": {}, "boundary": {}, "exterior": {}}
     for j in range(25):
         source = frame(lab / f"rgb/{j:05}.jpg")
-        images = {k: frame(d / f"{j:05}.png") for k, d in output.items()}
+        images = pictures(j)
         mask = cv2.imread(str(lab / f"mask/{j:05}.png"), 0)
         obj = cv2.resize(mask, (1024, 576), interpolation=cv2.INTER_NEAREST_EXACT) > 127
         proposed = (
@@ -100,7 +110,7 @@ def regions(key, arms):
         }
         for a, z in areas.items()
     }
-    dump(path, {"code": key, "track": source_id, "iou": focus_iou, "areas": report})
+    return {"iou": focus_iou, "areas": report}
 
 
 def point_report(group, prior):

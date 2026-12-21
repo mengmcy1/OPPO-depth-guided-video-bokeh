@@ -67,13 +67,13 @@ def plan():
     return records
 
 
-def load_assets(row):
+def load_assets(row, *, root=ROOT, library=None):
     rng = np.random.default_rng(row["seed"])
-    fg, bg = manifest()
+    fg, bg = manifest() if library is None else library
     animal = next(x for x in fg["dev"] if x["asset_id"] == row["fg"])
     source = next(x for x in bg["dev"] if x["asset_id"] == row["bg"])
-    alpha = cv2.imread(str(ROOT / animal["alpha_original"]), 0).astype("f") / 255
-    rgb = linear(cv2.imread(str(ROOT / animal["foreground_original"]))[:, :, ::-1].astype("f") / 255)
+    alpha = cv2.imread(str(root / animal["alpha_original"]), 0).astype("f") / 255
+    rgb = linear(cv2.imread(str(root / animal["foreground_original"]))[:, :, ::-1].astype("f") / 255)
     y, x = np.where(alpha > 0.02)
     sl = np.s_[max(0, y.min() - 4) : y.max() + 5, max(0, x.min() - 4) : x.max() + 5]
     moment = np.dstack((rgb * alpha[..., None], alpha))[sl]
@@ -85,7 +85,7 @@ def load_assets(row):
     fg = np.zeros((H, W, 4), "f")
     fg[y : y + h, x : x + w] = sprite
     # Extra canvas for the camera pan, no replicated border crossing the evaluation frame.
-    image = cv2.imread(str(ROOT / source["path"]))[:, :, ::-1]
+    image = cv2.imread(str(root / source["path"]))[:, :, ::-1]
     h, w = image.shape[:2]
     r = max((W + 384) / w, (H + 160) / h)
     big = cv2.resize(

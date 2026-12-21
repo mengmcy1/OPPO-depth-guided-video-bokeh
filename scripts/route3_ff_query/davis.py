@@ -34,8 +34,9 @@ def names():
     return s
 
 
-def rgb_only(name):
-    images = [cv2.imread(str(SOURCE / "eval" / name / f"rgb/{j:05}.jpg")) for j in range(N)]
+def rgb_only(name, *, source=None):
+    root = SOURCE if source is None else source
+    images = [cv2.imread(str(root / "eval" / name / f"rgb/{j:05}.jpg")) for j in range(N)]
     if any(x is None for x in images):
         raise ValueError("Incomplete RGB sequence " + name)
     return images
@@ -54,15 +55,16 @@ def archive(name):
     return rgb, q, f
 
 
-def shared_input(name):
+def shared_input(name, *, run=None, guard=None):
     """One RGB-derived track, disparity and focus shared across the automatic arms."""
     from src.ff_semantic_seed import consistent_support
 
-    path = RUN / "controls" / name
+    path = (RUN if run is None else run) / "controls" / name
     single, multiple = [np.load(path / (tag + ".npy"), mmap_mode="r") for tag in ("semantic", "cluster")]
     lost = [json.loads((path / (tag + ".json")).read_text())["lost"] for tag in ("semantic", "cluster")]
     decision = consistent_support(single, multiple, *lost)
-    if decision != json.loads((DEST / "guard-davis.json").read_text())[name]:
+    guard = DEST / "guard-davis.json" if guard is None else guard
+    if decision != json.loads(guard.read_text())[name]:
         raise ValueError((name, "Automatic support choice drifted"))
     track = "cluster" if decision["use_expanded"] else "semantic"
     selected = multiple if decision["use_expanded"] else single

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨帧遮挡恢复 · 48 段拉焦</title>
+<style>
+:root{color-scheme:light dark;--base:light-dark(#fafafa,#10161b);--fg:light-dark(#172a34,#eff4f7);--faint:light-dark(#50636e,#aec0cb);--edge:light-dark(#dae2e5,#35404a);--good:light-dark(#047766,#51d8b7);--bad:light-dark(#bb4128,#ff997e)}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--fg);font:15px/1.5 system-ui,'Noto Sans CJK SC',sans-serif}
+main{max-width:940px;margin:auto;padding:28px 20px 64px}h1{font-size:25px;letter-spacing:.04em;margin:2px 0 4px}
+p{margin:6px 0;color:var(--faint)}.controls{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}
+label{display:grid;gap:5px;color:var(--faint);font-size:13px;flex:1;min-width:152px}
+select{padding:9px;border:1px solid var(--edge);border-radius:6px;font:15px system-ui;color:var(--fg);background:var(--base);width:100%}
+.result{font-variant-numeric:tabular-nums}#delta{font-size:30px;font-weight:620}
+#qty{margin-left:10px}.pos{color:var(--good)}.neg{color:var(--bad)}
+table{width:100%;border-collapse:collapse;margin-top:19px;font-variant-numeric:tabular-nums;text-align:right}
+th{font-weight:500;color:var(--faint);background:var(--base);position:sticky;top:0;z-index:1}
+td,th{font-size:14px;padding:8px 6px;border-bottom:1px solid var(--edge)}
+td:first-child,th:first-child{text-align:left;padding-left:0}td:nth-child(2),th:nth-child(2){text-align:left}
+td:nth-child(5){width:37%}.band{height:16px;position:relative}.band::before{content:'';position:absolute;height:100%;left:var(--at);background:var(--edge);width:1px}
+.band i{position:absolute;height:10px;top:3px;background:currentColor;display:block}tr:hover{background:color-mix(in srgb,var(--edge) 32%,transparent)}
+@media(max-width:580px){main{padding:20px 10px}h1{font-size:20px}td,th{font-size:12px;padding:8px 2px}td:nth-child(2),th:nth-child(2){display:none}td:nth-child(5){width:25%}#qty{display:block;margin:0}.controls{gap:10px}label{min-width:140px}}
+</style>
+</head>
+<body>
+<main>
+<p>OPPO　/　视频虚化　·　2026.12.21</p>
+<h1>连续拉焦的逐段变化</h1>
+<p>合成开发集　48 段 × 25 帧　·　输入 1280 × 720　·　评分 1024 × 576</p>
+<div class="controls">
+<label>深度先验<select id="prior"><option value="vda">VDA</option><option value="dpL">Depth Pro 2 L</option></select></label>
+<label>比较方式<select id="pair"><option>候选 − 原版</option><option>候选 − ATB</option><option>候选 − 二维前挡</option><option>时序版 − 候选</option><option>原版 − 关闭 Query</option></select></label>
+<label>指标<select id="metric"><option>全图 PSNR ↑</option><option>遮挡加权 PSNR ↑</option><option>SSIM ↑</option><option>LPIPS ↓</option><option>RM ↓</option><option>光流差 FD ↓</option></select></label>
+<label>片段<select id="scope"><option value="all">全部 48 段</option><option value="front">有前挡 12 段</option><option value="other">无前挡 36 段</option></select></label>
+</div>
+<div class="result" aria-live="polite">
+<span id="delta"></span><span id="qty"></span>
+<p id="interval"></p>
+</div>
+<p id="legend"></p>
+<p>候选在原版上增加近处遮挡层与跨帧补色。二维对照只替换前挡层，单独训练。绿色表示改善，红色表示退步。</p>
+<table><thead><tr><th>编号</th><th>场景</th><th id="colB"></th><th id="colA"></th><th>相对变化</th><th>差值</th></tr></thead><tbody id="data"></tbody></table>
+</main>
+<script>
+const runs=__RUNS__;
+const pick=id=>document.getElementById(id);
+const kinds={front:"前挡",pan:"横摇",translation:"平移",middle:"中间层"};
+const labels={on:"原版",off:"关闭",motion_gs:"候选",motion_2d:"二维",stable:"时序版",ATB:"ATB"};
+const pairs=[["motion_gs","on"],["motion_gs","ATB"],["motion_gs","motion_2d"],["stable","motion_gs"],["on","off"]];
+function refresh(){
+ const prior=pick("prior").value,scope=pick("scope").value,m=pick("metric").selectedIndex;
+ const [a,b]=pairs[pick("pair").selectedIndex],col=m===1?"visible":"sequence";
+ const precision=m<2?3:6,better=m<3?1:-1,tol=m===1?1e-4:1e-7;
+ const fmt=(v,sign=false)=>(sign&&v>0?"+":"")+v.toFixed(precision);
+ const style=v=>Math.abs(v)<=tol?"":v*better>0?"pos":"neg";
+ const r=runs[prior],data=r.rows.filter(x=>scope==="all"||(scope==="front")===(x.kind==="front"));
+ const d=data.map(x=>({code:x.code,kind:kinds[x.kind],a:x[a][m],b:x[b][m],v:x[a][m]-x[b][m]})).sort((x,y)=>(y.v-x.v)*better);
+ const delta=r[col][scope][a+"-"+b][m];
+ const unit=m<2?" dB":"",wins=d.filter(v=>style(v.v)==="pos").length,loss=d.filter(v=>style(v.v)==="neg").length;
+ pick("delta").textContent=fmt(delta[0],true)+unit;
+ pick("delta").className=style(delta[0]);
+ pick("qty").textContent=wins+" 胜　"+loss+" 负　"+(d.length-wins-loss)+" 平";
+ pick("interval").textContent="95% 区间　["+fmt(delta[1],true)+", "+fmt(delta[2],true)+"]"+unit+"　·　按视频配对重采样 10,000 次";
+ pick("legend").textContent=m===1?"每帧按光圈露出且可在邻帧观察的比例加权，汇总全部平方误差与权重后计算分数。":"每段先算一个分数，各视频等权。"+(m>2?"数值越低越好。":"数值越高越好。");
+ pick("colA").textContent=labels[a];pick("colB").textContent=labels[b];
+ const low=Math.min(0,...d.map(x=>x.v)),high=Math.max(0,...d.map(x=>x.v)),range=high-low||1;
+ const zero=-low/range*100;
+ pick("data").replaceChildren(...d.map(r=>{
+   const tr=document.createElement("tr");
+   for(const text of [r.code.slice(-2),r.kind,fmt(r.b),fmt(r.a)])tr.insertCell().textContent=text;
+   const bar=tr.insertCell(),track=document.createElement("div"),mark=document.createElement("i");
+   track.className="band";track.style.setProperty("--at",zero+"%");
+   mark.className=style(r.v);mark.style.left=(Math.min(0,r.v)-low)/range*100+"%";
+   mark.style.width=Math.abs(r.v)/range*100+"%";track.append(mark);bar.append(track);
+   const cell=tr.insertCell();cell.className=style(r.v);cell.textContent=fmt(r.v,true);
+   return tr;
+ }));
+}
+for(const el of document.querySelectorAll("select"))el.addEventListener("change",refresh);
+refresh();
+</script>
+</body>
+</html>

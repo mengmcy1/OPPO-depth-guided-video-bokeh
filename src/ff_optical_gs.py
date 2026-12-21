@@ -43,6 +43,7 @@ class Layers:
     blocker: tuple[torch.Tensor, torch.Tensor] | None = None
 
     hidden: ObservationLayer | None = None
+    blocker_axes: torch.Tensor | None = None  # 6 x H x W, None keeps the original fixed occluder
 
     def background(self):
         if self.hidden is not None:

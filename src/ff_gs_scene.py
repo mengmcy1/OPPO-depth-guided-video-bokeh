@@ -67,10 +67,18 @@ class LocalGS:
             params = scene.gs[0, j * 6 : j * 6 + 6]
             means, _, _, density, cov = bounded_sheet(d, params)
             surfaces.append(Sheet(means, cov, density, tex, d))
+        if scene.blocker_axes is not None and scene.blocker is None:
+            raise ValueError("A nearest-layer covariance requires a corresponding surface")
         if scene.blocker is not None:
             rgba, d = scene.blocker
-            xyz, _identity, scales, alpha = gaussian_sheet(d, torch.zeros_like(scene.gs[0, :6]))
-            surfaces.append(Sheet(xyz, torch.diag_embed(scales.square()), alpha, rgba, d))
+            if scene.blocker_axes is None:
+                xyz, _identity, scales, alpha = gaussian_sheet(d, torch.zeros_like(scene.gs[0, :6]))
+                cov = torch.diag_embed(scales.square())
+            else:
+                if scene.blocker_axes.shape != (6, *d.shape):
+                    raise ValueError("Unexpected occluder parameter shape")
+                xyz, _, _, alpha, cov = bounded_sheet(d, scene.blocker_axes)
+            surfaces.append(Sheet(xyz, cov, alpha, rgba, d))
         return cls(*surfaces, filtered=filtered)
 
     def store(self, path):

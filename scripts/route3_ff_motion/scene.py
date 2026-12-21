@@ -84,8 +84,8 @@ def expose(foreground, bg, fg_motion, bg_motion, k, occluder=None, ro=0, samples
     return sharp, target, mean
 
 
-def manifest():
-    m = json.loads(MANIFEST.read_text())
+def manifest(path=MANIFEST):
+    m = json.loads(path.read_text())
     fg, background = {}, {}
     for split in ["train", "dev"]:
         fg[split] = [t for t in m["foreground"] if t["split"] == split and t["source"] == "AM-2k"]

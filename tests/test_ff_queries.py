@@ -56,7 +56,7 @@ class Observations(unittest.TestCase):
     def test_reciprocal_flow_is_evaluated_only_once(self):
         from unittest.mock import patch
 
-        from route3_ff_query import video_inputs as source
+        from src import ff_query_flow as source
 
         for n in [5, 11, 25, 60]:
             rgb = np.arange(n)
@@ -155,8 +155,9 @@ class Observations(unittest.TestCase):
 
         exposed = filtered(torch.cat([layer.fg, layer.alpha], 1)[0], layer.d[0, 0])[None]
         far = filtered(layer.bg[0], layer.d[0, 1])[None]
-        for blocked in (False, True):
-            scene = replace(layer, blocker=(top, d) if blocked else None)
+        for blocked, adaptive in ((False, False), (True, False), (True, True)):
+            axes = torch.rand_like(layer.gs[0, :6]) * 2 - 1 if adaptive else None
+            scene = replace(layer, blocker=(top, d) if blocked else None, blocker_axes=axes)
             filtered_scene = replace(
                 scene,
                 fg=exposed[:, :3],

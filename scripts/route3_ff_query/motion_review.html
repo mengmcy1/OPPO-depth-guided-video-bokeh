@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化 · 遮挡与背景恢复</title>
+<style>
+:root{color-scheme:dark;--ink:#f3f6fa;--muted:#b0becc;--edge:#314050;--focus:#90e5cf;--panel:#17232e}
+*{box-sizing:border-box}body{margin:0;background:#0b121b;color:var(--ink);font:15px/1.5 system-ui,"Noto Sans CJK SC",sans-serif}
+main{max-width:1540px;margin:auto;padding:16px 22px}
+header,nav,.bar,.strip,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,.strip,footer{justify-content:space-between}h1{font-size:21px;letter-spacing:.01em;margin:0}
+small,.muted,footer{color:var(--muted);font-size:13px}nav{margin:11px 0 9px}
+button,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--edge);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--focus)}button[aria-pressed=true],#play{background:var(--focus);color:#0c312d;border-color:var(--focus);font-weight:600}
+button:disabled{opacity:.45;cursor:default}.strip{min-height:30px;margin-bottom:7px}#tip{font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:auto;width:min(100%,max(620px,calc((100vh - 324px)*1.77)))}
+figure{margin:0;background:#111e29;overflow:hidden;border-radius:8px;outline:1px solid #243340;min-width:0}
+figcaption{display:flex;align-items:center;padding:2px 10px;gap:8px;justify-content:space-between}
+figcaption select{background:transparent;padding:3px 6px 3px 0;border:0;border-radius:0;font-size:14px;font-weight:550;min-width:116px}
+option{background:var(--panel)}canvas{width:100%;height:auto;display:block;aspect-ratio:16/9}
+.bar{max-width:1210px;margin:14px auto;justify-content:center;gap:7px}.bar input{min-width:120px;flex:1;accent-color:var(--focus)}
+output{font-variant-numeric:tabular-nums;min-width:74px;text-align:center}#alert{color:#ffd698}
+footer{padding:10px 0 4px;border-top:1px solid #263442}#clip{color:var(--focus);font-size:13px}
+details{max-width:1150px;margin:9px auto;color:var(--muted);font-size:13px}summary{cursor:pointer}p{margin:7px 0}
+@media(max-width:800px){main{padding:11px}.grid{width:100%;grid-template-columns:1fr}button{font-size:13px;padding:5px 8px}.bar{position:sticky;bottom:2px;background:#0b121bef;padding:7px}h1{font-size:18px}nav{gap:5px}}
+</style></head>
+<body><main>
+<header><h1>视频虚化 · 遮挡与背景恢复</h1><div class="bar" style="margin:0">
+<button id="full" aria-pressed="true">整帧</button><button id="patch" aria-pressed="false">无损局部</button>
+<button id="compare">补色对照</button><button id="query">开关 Query</button><button id="gs">高斯对照</button><button id="reset">默认对照</button></div></header>
+<nav id="tabs" aria-label="切换场景"></nav>
+<div class="strip"><span id="tip"></span><span id="clip"></span></div>
+<div class="grid" id="grid"></div>
+<div class="bar"><button id="play">播放</button><button id="back">上一帧</button><button id="next">下一帧</button>
+<output id="count"></output><input type="range" id="time" min="0" max="24" value="0" aria-label="帧序号">
+<select id="speed" aria-label="播放速度"><option value="6.25">6.25 帧/秒</option><option value="12.5" selected>12.5 帧/秒</option><option value="25">25 帧/秒</option></select>
+</div>
+<footer><span id="hint"></span><span>空格播放或暂停　← → 逐帧　Z 切换局部</span></footer>
+<div id="alert" role="status"></div>
+<details><summary>版本说明与观察范围</summary>
+<p>原版使用既有 Query。前挡层估计遮挡物的覆盖率和距离，只接受靠近主体且有相对运动证据的细长结构。补色版分别沿主体、远背景的运动读取邻帧。二维对照单独训练，改动限于前挡层。同参数二维投影保留高斯网络的预测，单独更换前挡层的投影方式。打乱补色仅作诊断。</p>
+<p>每个画面上方都能切换版本。原片、ATB 和各方法在同一帧同步显示。整帧为 768 × 432 有损预览，局部取自 1024 × 576 评分图，保留原始像素。合成画面有光学参考，仅列第 3、13、23 帧，不作连续视频。实拍没有真值，前 25 帧无法判断更晚的跳变。</p>
+<p>这些例子用于检视好坏两类结果。合成与实拍的镜头任务不同，评价数据独立计算。未触发新层时沿用原版。</p>
+</details>
+</main><script>
+"use strict";
+const names={input:"输入原片",off:"关闭 Query",on:"原版 Query",motion_gs:"前挡层",recovered:"前挡层 + 跨帧补色",motion_2d:"前挡层 · 二维对照",motion_2d_after:"二维重训 + 补色",push_after:"同参数二维投影 + 补色",ATB:"Any-to-Bokeh",gt:"光学参考",shuffled:"补色打乱"};
+const clips=__FRAMES__;
+const el=k=>document.getElementById(k), cache=new Map(), panels=[];
+let active=0,index=0,zoom=0,playing=false,serial=0,waiter=null,mode="default";
+const source=()=>clips[active];
+function get(v){
+ if(cache.has(v)) return cache.get(v);
+ const im=new Image(); im.src="data:image/webp;base64,"+v;
+ const job=im.decode().then(()=>im);
+ cache.set(v,job);
+ if(cache.size>44)cache.delete(cache.keys().next().value);
+ return job;
+}
+const imageKey=(f,k,z)=>f.views[f.choice[k]][z];
+function pause(){playing=false;clearTimeout(waiter);el("play").textContent="播放"}
+function schedule(){
+ if(!playing)return;
+ clearTimeout(waiter);
+ waiter=setTimeout(()=>{index=(index+1)%source().frames.length;paint()},1000/Number(el("speed").value))
+}
+async function paint(){
+ const s=source(), stamp=++serial, z=zoom, frame=s.frames[index];
+ const keys=panels.map(p=>p.pick.value);
+ try{
+ const images=await Promise.all(keys.map(k=>get(imageKey(frame,k,z))));
+ if(stamp!==serial)return;
+ panels.forEach((p,i)=>{
+   let a=images[i];p.screen.width=a.naturalWidth;p.screen.height=a.naturalHeight;
+   p.screen.getContext("2d",{alpha:false}).drawImage(a,0,0);
+   p.tag.textContent=(keys[i]==="motion_gs"||keys[i]==="recovered")&&frame.choice[keys[i]]===frame.choice.on?"同原版":(z?"320 × 180":"768 × 432");
+ });
+ el("time").value=index;
+ el("count").textContent=s.real?String(frame.index).padStart(2,"0")+" / 25":"第 "+frame.index+" 帧";
+ el("alert").textContent="";
+ document.body.dataset.ready=s.key+"-"+frame.index+"-"+z;
+ if(s.real)for(let d of [1,2]) for(let k of keys)get(imageKey(s.frames[(index+d)%s.frames.length],k,z)).catch(()=>{});
+ schedule()
+ }catch(e){if(stamp===serial){pause();el("alert").textContent="这一帧未能解码。请用支持 WebP 的浏览器打开完整文件。"}}
+}
+function layout(){
+ const s=source(), ref=s.real?"ATB":"gt", groups={
+   default:["input",ref,"on","recovered"],detail:["on","motion_gs","recovered",s.real?"ATB":"shuffled"],
+   query:["input",ref,"off","on"],gs:[ref,"push_after","motion_2d_after","recovered"]
+ };
+ const keys=groups[mode];
+ for(const [button,name] of Object.entries({compare:"detail",reset:"default",query:"query",gs:"gs"})){
+   el(button).setAttribute("aria-pressed",String(mode===name));
+ }
+ panels.forEach((p,i)=>{
+   p.pick.replaceChildren(...Object.keys(s.frames[0].choice).map(k=>new Option(names[k],k)));
+   p.pick.value=keys[i];
+ });
+ paint()
+}
+function openClip(which){
+ pause();active=which;const s=source();cache.clear();
+ index=s.real?12:2;el("time").max=s.frames.length-1;
+ Array.from(el("tabs").querySelectorAll("button")).forEach((b,i)=>b.setAttribute("aria-pressed",String(i===active)));
+ el("tip").textContent=s.tip;el("clip").textContent=s.key+"　/　"+s.prior+"　/　"+(s.real?"实拍 · 25 帧":"合成 · 3 个焦点");
+ el("play").disabled=!s.real;el("speed").disabled=!s.real;
+ el("gs").disabled=!("push_after" in s.frames[0].choice);
+ if(el("gs").disabled&&mode==="gs")mode="default";
+ el("hint").textContent="前挡层与原版逐像素相同 "+s.equal+" / "+s.frames.length+" 帧。"+(s.real?"可同步慢放。":"左右切换近焦、中段、远焦。");
+ layout()
+}
+function step(delta){pause();index=(index+delta+source().frames.length)%source().frames.length;paint()}
+function playback(){
+ if(!source().real)return;
+ if(playing){pause();return}
+ playing=true;el("play").textContent="暂停";schedule()
+}
+function setZoom(z){
+ zoom=z;el("full").setAttribute("aria-pressed",String(!z));el("patch").setAttribute("aria-pressed",String(!!z));paint()
+}
+for(let i=0;i<4;i++){
+ const box=document.createElement("figure"),head=document.createElement("figcaption"),pick=document.createElement("select"),tag=document.createElement("small"),screen=document.createElement("canvas");
+ pick.setAttribute("aria-label","画面 "+(i+1));pick.onchange=paint;
+ head.append(pick,tag);box.append(head,screen);el("grid").append(box);panels.push({pick,tag,screen})
+}
+clips.forEach((s,i)=>{
+ if(i===0||i===4){const t=document.createElement("small");t.textContent=s.real?"实拍":"合成";el("tabs").append(t)}
+ const b=document.createElement("button");b.textContent=s.name;b.onclick=()=>openClip(i);el("tabs").append(b)
+});
+el("play").onclick=playback;el("back").onclick=()=>step(-1);el("next").onclick=()=>step(1);
+el("full").onclick=()=>setZoom(0);el("patch").onclick=()=>setZoom(1);
+el("compare").onclick=()=>{mode="detail";layout()};el("reset").onclick=()=>{mode="default";layout()};
+el("gs").onclick=()=>{mode="gs";layout()};el("query").onclick=()=>{mode="query";layout()};
+el("time").oninput=e=>{pause();index=Number(e.target.value);paint()};
+document.addEventListener("keydown",e=>{
+ if(e.target.tagName==="SELECT"||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key===" "){e.preventDefault();playback()}
+ if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();step(e.key==="ArrowLeft"?-1:1)}
+ if(e.key.toLowerCase()==="z")setZoom(1-zoom)
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
+openClip(0);
+</script></body></html>

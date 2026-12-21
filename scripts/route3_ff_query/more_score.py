@@ -13,16 +13,18 @@ from .metrics import resize
 from .more_inputs import MORE, read_rgb
 
 
-def interior_contours(name, d):
+def interior_contours(name, d, *, plan=None, library=None, assets=ROOT):
     """Diagnostic only. Discard border-clipped silhouettes and artificial poles.
 
     Margins on the input canvas include 4 px of scoring support, 8 px
     foreground defocus radius and the maximum half-shutter shift of 3.025 px.
     The two nearer strips can reach 14 px radius; allow 20 there.
     """
-    row = next(r for r in json.loads((MORE / "plan.json").read_text()) if r["code"] == name)
-    actor = next(r for r in manifest()[0]["dev"] if r["asset_id"] == row["fg"])
-    a = cv2.imread(str(ROOT / actor["alpha_original"]), 0)
+    plan = json.loads((MORE / "plan.json").read_text()) if plan is None else plan
+    row = next(r for r in plan if r["code"] == name)
+    actors = (manifest() if library is None else library)[0]["dev"]
+    actor = next(r for r in actors if r["asset_id"] == row["fg"])
+    a = cv2.imread(str(assets / actor["alpha_original"]), 0)
     y, x = np.where(a > 255 * 0.02)
     y0, y1 = max(int(y.min()) - 4, 0), min(int(y.max()) + 5, a.shape[0])
     x0, x1 = max(int(x.min()) - 4, 0), min(int(x.max()) + 5, a.shape[1])
@@ -49,8 +51,8 @@ def interior_contours(name, d):
     return flags
 
 
-def load_extra(name):
-    p = MORE / name
+def load_extra(name, *, more=MORE, plan=None, library=None, assets=ROOT):
+    p = more / name
     gt = np.load(p / "target.npy", mmap_mode="c")
     raw = np.stack([resize(x) for x in read_rgb(p)])
     track = np.unpackbits(np.load(p / "masks.npy"), axis=2).astype(bool)
@@ -78,7 +80,8 @@ def load_extra(name):
         & (masks[2, :-1] > 0.999)
         & (masks[2, 1:] > 0.999)
     )
-    inside = np.stack([resize(m.astype("f")) for m in interior_contours(name, d)])
+    contour = interior_contours(name, d, plan=plan, library=library, assets=assets)
+    inside = np.stack([resize(m.astype("f")) for m in contour])
     if (inside > edge + 1.0e-6).any():
         raise ValueError("Unexpected contour support")
     return gt, edge, np.concatenate([masks, inside[None]], 0), static

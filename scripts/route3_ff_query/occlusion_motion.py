@@ -119,7 +119,7 @@ def footprint(alphas, speeds, depths, time_offset, focus, radius, duration):
     return support, boundary
 
 
-def reveal_at(xy, layer_alpha, velocities, depths, rays, instant, src, focus, duration, radius):
+def reveal_at(xy, layer_alpha, velocities, depths, rays, instant, src, focus, duration, radius, *, trace=None):
     """Return the total and donor-weighted aperture exposure per sensor point.
 
     For hit layer k, T_lens is transmittance of all closer surfaces along the
@@ -168,12 +168,15 @@ def reveal_at(xy, layer_alpha, velocities, depths, rays, instant, src, focus, du
         # Physical exposure weight and optional input-visibility restriction.
         all_mass = all_mass + hit
         recoverable = recoverable + hit * seen
+        if trace is not None:
+            # Where the same material lands at the frame's central shutter time.
+            trace(k, xy, local + instant * velocities[k], hit * seen)
         if k < len(layer_alpha):
             flux = flux * (1 - alpha)
     return torch.stack((all_mass.mean(0), recoverable.mean(0)))
 
 
-def render_mask(ref, j, points, check=False):
+def render_mask(ref, j, points, check=False, *, trace=None):
     from .more import COUNT, RADIUS
 
     alph = opacity_maps(ref)
@@ -192,8 +195,10 @@ def render_mask(ref, j, points, check=False):
     )
     donors = [k - mid for k in source_indices(j, COUNT)]
 
-    def sample(xy, trace):
-        return reveal_at(xy, alph, ref.motion, ref.d, trace, j - mid, donors, phase, exposure, RADIUS)
+    def sample(xy, rays, collect=None):
+        return reveal_at(
+            xy, alph, ref.motion, ref.d, rays, j - mid, donors, phase, exposure, RADIUS, trace=collect,
+        )
 
     positions = ref.xy[torch.as_tensor(support, device=ref.xy.device)]
     if check:
@@ -205,7 +210,7 @@ def render_mask(ref, j, points, check=False):
             raise ValueError("Nonzero exposure with closed pupil")
     result = torch.zeros((2, h, w), device=ref.xy.device)
     if len(positions):
-        values = torch.cat([sample(q, points) for q in positions.split(16384)], 1)
+        values = torch.cat([sample(q, points, trace) for q in positions.split(16384)], 1)
         result[:, positions[:, 1].long(), positions[:, 0].long()] = values
     if (
         not torch.isfinite(result).all()

@@ -148,10 +148,10 @@ def loss_fn(scene, batch, method, disk, ids, *, optical=True, pad=20, reg=1.0):
     return total, terms
 
 
-def init_model(query, seed):
+def init_model(query, seed, *, checkpoint=None):
     torch.manual_seed(seed)
     m = OpticalGS(query)
-    m.shutter.load_state_dict(torch.load(CHECKPOINT, map_location="cpu", weights_only=True))
+    m.shutter.load_state_dict(torch.load(CHECKPOINT if checkpoint is None else checkpoint, map_location="cpu", weights_only=True))
     return m.cuda().to(memory_format=torch.channels_last)
 
 

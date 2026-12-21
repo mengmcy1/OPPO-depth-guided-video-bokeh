@@ -9,12 +9,13 @@ import argparse
 import json
 import math
 import time
+from pathlib import Path
 
 import cv2
 import numpy as np
 import torch
-from route3_ff_optics.data import OUT, dump
-from route3_ff_optics.evaluate import load_model
+from route3_ff_optics.data import dump
+from route3_ff_optics.train import init_model
 from torch.nn import functional as F
 
 from src.aperture_renderer import srgb_to_linear
@@ -26,6 +27,7 @@ from src.ff_quadrature import paired_seed
 from src.ff_query_surfaces import render
 from src.ff_shutter import background_radius
 
+from .data import local
 from .inputs import DEST
 from .stack_train import Training
 from .train import average
@@ -151,10 +153,38 @@ class Samples(Training):
         return sensor, layers, bank, targets, display(torch.stack([near, far])), foreground, rear
 
 
-def objective(candidate, batch, operator, nodes):
+def reference_rays(pm, back, nodes, radius):
+    """Analytic shutter-integrated two-plane references at each lens position.
+
+    Only the front plane moves within this training generator. Its premultiplied
+    colour and alpha already contain the shutter integral. At near focus the
+    rear plane shifts by -u*r. At far focus the front shifts by +u*r.
+    """
+    z = pm[3]
+    f = z.new_zeros(len(nodes))
+    rear = pull_views(back, torch.zeros_like(z), nodes * radius, f + 1)
+    near = pm[None, :3] + (1 - pm[None, 3:]) * rear
+    front = pull_views(pm, torch.ones_like(z), nodes * radius, f)
+    far = front[:, :3] + (1 - front[:, 3:]) * back[None]
+    return torch.stack([near, far])
+
+
+def half_difference(rays, nodes):
+    """Signed right-minus-left and bottom-minus-top means for antipodal samples."""
+    if rays.ndim != 5 or nodes.shape != (rays.shape[1], 2) or len(nodes) % 2:
+        raise ValueError("Expected paired lens samples and [focus, ray, RGB, H, W]")
+    count = len(nodes) // 2
+    # A sample on the dividing line contributes equally to both halves.
+    signs = nodes[:count].sign().to(rays)
+    delta = rays[:, :count] - rays[:, count:]
+    return torch.einsum("ka,nkchw->nachw", signs, delta) / count
+
+
+def objective(candidate, batch, operator, nodes, *, directional=0.0):
     _x, base, _bank, controls, truth, pm, back = batch
     pred, _logits = candidate
-    image = render(pred, controls, nodes, base_mode=operator, chunk=32)
+    rays = render(pred, controls, nodes, base_mode=operator, chunk=32, per_ray=True)
+    image = rays.mean(1)
     err = display(image) - truth
     a = pm[3:]
     edge = F.max_pool2d(a, 15, 1, 7) + F.max_pool2d(-a, 15, 1, 7)
@@ -180,6 +210,13 @@ def objective(candidate, batch, operator, nodes):
         + 0.001 * terms["geometry"]
         + 0.0001 * terms["shape"]
     )
+    if directional:
+        with torch.no_grad():
+            paired = reference_rays(pm, back, nodes, controls[0, 1])
+            target = half_difference(paired, nodes)
+        residual = half_difference(rays, nodes) - target
+        terms["direction"] = cost(residual.abs().mean((0, 1, 2)), area)
+        loss = loss + directional * terms["direction"]
     return loss, terms
 
 
@@ -191,25 +228,29 @@ def fit(args):
     torch.manual_seed(args.seed)
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
-    folder = DEST / "moving" / args.name
+    folder = args.output / args.name
     folder.mkdir(parents=True)
-    dataset = Samples(args.seed, 128)
-    plate = load_model(OUT, "init").shutter.requires_grad_(False)
+    dataset = Samples(args.seed, 128, training_dir=args.training_dir)
+    # The historical loader also seeds the next module's initialization.
+    plate = init_model("none", args.init_seed, checkpoint=args.plate).eval().shutter.requires_grad_(False)
     model = ExposureQuery().to("cuda", memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=0.0005, weight_decay=1.0e-4, fused=True)
     ema = {k: v.detach().clone() for k, v in model.named_parameters()}
-    dump(folder / "config.json", dict(**vars(args), params=sum(v.numel() for v in model.parameters())))
+    settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
+    dump(folder / "config.json", dict(**settings, params=sum(v.numel() for v in model.parameters())))
     with (folder / "loss.jsonl").open("x") as file:
         for i in range(1, args.steps + 1):
             with torch.no_grad():
                 batch = dataset.exposure(plate)
             x, base, source = batch[:3]
+            if args.reader == "local":
+                source = local(x)
             opt.zero_grad(set_to_none=True)
             opt.param_groups[0]["lr"] = (
                 0.0005 * min(i / 70, 1) * (0.15 + 0.85 * 0.5 * (1 + math.cos(i / args.steps * math.pi)))
             )
             candidate = model(base, x, source, mode=args.mode)
-            loss, terms = objective(candidate, batch, args.project, disk(16, rng))
+            loss, terms = objective(candidate, batch, args.project, disk(16, rng), directional=args.directional)
             loss.backward()
             norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 0.3, error_if_nonfinite=True)
             opt.step()
@@ -234,4 +275,10 @@ if __name__ == "__main__":
     p.add_argument("--steps", type=int, default=3800)
     p.add_argument("--mode", default="full", choices=["full", "uniform", "fixed_coverage"])
     p.add_argument("--seed", type=int, default=120209)
+    p.add_argument("--init-seed", type=int, default=1217, help="Torch initialization independent of sample order")
+    p.add_argument("--output", type=Path, default=DEST / "moving")
+    p.add_argument("--training-dir", type=Path, help="Directory of actors.npy and backgrounds.npy")
+    p.add_argument("--plate", type=Path, help="Frozen shutter-plate state dictionary")
+    p.add_argument("--reader", choices=["temporal", "local"], default="temporal")
+    p.add_argument("--directional", type=float, default=0.0, help="Signed half-aperture loss weight")
     fit(p.parse_args())

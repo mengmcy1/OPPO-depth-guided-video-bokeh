@@ -353,6 +353,8 @@ def render(
     rays=False,
     per_ray=False,
     slopes=None,
+    near_mode=None,
+    near_axes=None,
 ):
     """Camera-space Gaussians reusable across all settings. Returns linear RGB.
     With rays=True also returns the per-ray foreground and the actual weight of
@@ -392,6 +394,8 @@ def render(
                 u,
                 base_mode=base_mode,
                 obs_mode=obs_mode,
+                near_mode=near_mode,
+                near_axes=near_axes,
                 chunk=chunk,
                 rays=rays,
                 per_ray=per_ray,
@@ -425,9 +429,20 @@ def render(
         for j, (d, v, mode) in enumerate(zip(ds, vs, modes, strict=True))
     ]
     blocker = base.blocker
+    if near_mode is None:
+        near_mode = "adaptive" if base.blocker_axes is not None else "fixed"
+    if near_axes is None:
+        near_axes = base.blocker_axes
     if blocker is not None:
         top, depth = blocker
-        wall = sheet(depth, params[0], "fixed")
+        if near_axes is None and near_mode != "fixed":
+            raise ValueError("A non-default near surface needs its own Gaussian controls")
+        near = params[0] if near_axes is None else near_axes
+        if near.shape != (6, h, w):
+            raise ValueError("Wrong nearest-layer control shape")
+        wall = sheet(depth, near, near_mode)
+    elif near_axes is not None:
+        raise ValueError("Cannot attach controls to an absent surface")
     colors = []
     coverage = []
     for i in range(0, len(pts), chunk):
@@ -445,7 +460,7 @@ def render(
             back = middle[:, :3] + (1 - middle[:, 3:]) * back
         rgb = front[:, :3] + T * back
         if blocker is not None:
-            nearest = splat(depth, top, params[0], wall, "fixed", p, t)
+            nearest = splat(depth, top, near, wall, near_mode, p, t)
             rgb = nearest[:, :3] + (1 - nearest[:, 3:]) * rgb
         colors.append(rgb)
         if rays:

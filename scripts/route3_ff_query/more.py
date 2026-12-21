@@ -101,8 +101,8 @@ def specs():
     return json.loads((MORE / "plan.json").read_text())
 
 
-def extra(row):
-    texture = cv2.imread(str(ROOT / row["texture"]))
+def extra(row, root=ROOT):
+    texture = cv2.imread(str(root / row["texture"]))
     patch = linear(cv2.resize(texture, (W, H), interpolation=cv2.INTER_AREA)[:, :, ::-1].astype("f") / 255)
     y, x = np.mgrid[:H, :W].astype("f")
     line = x - row["extra_x"] + row["extra_slope"] * (y - H / 2)
@@ -116,14 +116,14 @@ def extra(row):
     return np.concatenate([patch * a[..., None], a[..., None]], -1)
 
 
-def material(row):
-    fg, canvas, _ = load_assets(row)
+def material(row, *, root=ROOT, library=None):
+    fg, canvas, _ = load_assets(row, root=root, library=library)
     colors = [fg, np.dstack([canvas, np.ones_like(canvas[:, :, 0])])]
     depth = [1.0, 0.0]
     motion = [row["velocity"], row["bg_velocity"]]
     if row["kind"] in ("front", "middle"):
         pos = 0 if row["kind"] == "front" else 1
-        colors.insert(pos, extra(row))
+        colors.insert(pos, extra(row, root))
         depth.insert(pos, float(row["depth_extra"]))
         motion.insert(pos, row["extra_velocity"])
     return colors, depth, motion
@@ -137,9 +137,9 @@ def sample_points(n):
 
 
 class Reference:
-    def __init__(self, row):
+    def __init__(self, row, *, root=ROOT, library=None):
         self.row = row
-        colors, self.d, self.motion = material(row)
+        colors, self.d, self.motion = material(row, root=root, library=library)
         self.colors = [
             torch.as_tensor(a, device="cuda").permute(2, 0, 1)[None].contiguous() for a in colors
         ]
