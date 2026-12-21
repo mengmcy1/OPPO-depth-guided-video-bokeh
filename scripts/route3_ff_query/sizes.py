@@ -6,19 +6,17 @@ The optional standalone timings exclude loading weights, I/O, SAM and rendering.
 """
 
 import argparse
-import subprocess
 import sys
 import time
-from dataclasses import replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 import torch
-from route3_ff_atb import quantize
-from route3_ff_optics.data import ROOT, dump
 
-from .assets import add_source
+from src.ff_video_io import dump
+from src.ff_video_models import ROOT, dp2_disparity, load_dp2, load_video_depth_model, revision, vda_disparity
+from src.ff_video_priors import quantize
 
 DP = ROOT.parent / "ext-depthpro2"
 ADDITIONAL = ("dpS", "dpB", "dpL", "dp518", "da3", "da504")
@@ -35,14 +33,8 @@ def clip(key):
     return a
 
 
-def revision(p):
-    return subprocess.check_output(["git", "-C", str(p), "rev-parse", "HEAD"], text=True).strip()
-
-
 def load(version, *, dp_root=DP, dp_weights=None, vda_repo=None, vda_checkpoint=None):
     if version == "vda":
-        from route3_vda import load_video_depth_model
-
         model, commit = load_video_depth_model(repo=vda_repo, checkpoint=vda_checkpoint)
         return model, None, {"revision": commit, "input_size": 518, "dtype": "fp16"}
     if version in ("da3", "da504"):
@@ -64,30 +56,7 @@ def load(version, *, dp_root=DP, dp_weights=None, vda_repo=None, vda_checkpoint=
                 "max_side": 924 if version == "da3" else 504,
             },
         )
-    add_source(dp_root / "repo/src", "depth_pro_2", dp_root / "deps")
-    from depth_pro_2.model import PRESETS, create_model_and_transforms
-
-    preset = {"dpS": "s", "dpB": "b", "dpL": "l", "dp": "h", "dp518": "h"}[version]
-    config = PRESETS["depthpro2-" + preset]
-    file = (dp_weights or dp_root / "weights") / Path(config.checkpoint_uri).name
-    if not file.is_file():
-        raise FileNotFoundError(file)
-    cfg = replace(config, checkpoint_uri=str(file), fov_checkpoint_uri=None)
-    model, transform = create_model_and_transforms(cfg, device="cuda", precision=torch.bfloat16)
-    return (
-        model,
-        transform,
-        {
-            "model": "depthpro2-" + preset,
-            "filename": file.name,
-            "bytes": file.stat().st_size,
-            "revision": revision(dp_root / "repo"),
-            "fov": False,
-            "precision": "bfloat16",
-            "window": 16,
-            "overlap": 4,
-        },
-    )
+    return load_dp2(version, dp_root=dp_root, dp_weights=dp_weights)
 
 
 @torch.inference_mode()
@@ -96,7 +65,7 @@ def apply(model, transform, version, frames):
     torch.cuda.reset_peak_memory_stats()
     t = time.monotonic()
     if version == "vda":
-        raw, _ = model.infer_video_depth(frames, 1, input_size=518, device="cuda", fp32=False)
+        raw = vda_disparity(model, frames)
         shape = [518, 924]
     elif version in ("da3", "da504"):
         result = model.inference(list(frames), process_res=924 if version == "da3" else 504)
@@ -109,8 +78,7 @@ def apply(model, transform, version, frames):
         data = frames
         if version == "dp518":
             data = np.stack([cv2.resize(v, (924, 518), interpolation=cv2.INTER_AREA) for v in frames])
-        stream = model.infer_video((transform(im) for im in data), window=16, overlap=4, mode="buffered")
-        raw = torch.stack([v["inverse_depth"] for v in stream]).float().cpu().numpy()
+        raw = dp2_disparity(model, transform, data)
         shape = list(raw.shape[1:])
     if raw.shape[1:] != frames.shape[1:3]:
         raw = np.stack([cv2.resize(v, (1280, 720), interpolation=cv2.INTER_LINEAR) for v in raw])
@@ -208,9 +176,7 @@ if __name__ == "__main__":
         cv2.setNumThreads(1)
         net, _, _ = load(a.version, vda_repo=a.vda_repo, vda_checkpoint=a.vda_checkpoint)
         with torch.inference_mode():
-            d, _ = net.infer_video_depth(
-                np.load(a.video / "frames.npy"), 1, input_size=518, device="cuda", fp32=False
-            )
+            d = vda_disparity(net, np.load(a.video / "frames.npy"))
         with (a.video / "depth.npy").open("xb") as f:
             np.save(f, quantize(d))
     else:

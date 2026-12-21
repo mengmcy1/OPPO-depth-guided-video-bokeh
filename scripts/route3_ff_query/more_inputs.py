@@ -2,19 +2,17 @@
 
 import argparse
 import json
-import tempfile
 import time
-from pathlib import Path
 
 import cv2
 import numpy as np
 import torch
-from route3_ff_atb import quantize
-from route3_ff_optics.data import ROOT, dump
 
-from src.ff_video_priors import focus_curve, fuse
+from src.ff_video_io import dump
+from src.ff_video_models import dp2_disparity, load_video_depth_model, sammodel, vda_disparity
+from src.ff_video_priors import focus_curve, fuse, quantize
+from src.ff_video_subjects import track
 
-from .assets import add_source, require_file
 from .inputs import DEST, save
 
 MORE = DEST / "more"
@@ -32,61 +30,6 @@ def codes():
 
 def read_rgb(path):
     return np.stack([cv2.imread(str(path / f"input/{i + 1:05}.png"))[:, :, ::-1] for i in range(COUNT)])
-
-
-def sammodel(*, bundle=None, checkpoint=None):
-    bundle = bundle or ROOT.parent / "ext-sam2-20261216"
-    add_source(bundle / "sam2", "sam2", bundle / "deps")
-    weights = require_file(checkpoint or bundle / "sam2.1_hiera_large.pt")
-    from sam2.build_sam import build_sam2_video_predictor
-
-    return build_sam2_video_predictor(
-        "configs/sam2.1/sam2.1_hiera_l.yaml",
-        str(weights),
-        device="cuda",
-        apply_postprocessing=False,
-    )
-
-
-def track(net, path, rgb, point):
-    with (
-        tempfile.TemporaryDirectory(dir=path) as temp,
-        torch.autocast("cuda", dtype=torch.bfloat16),
-    ):
-        for i, frame in enumerate(rgb):
-            if not cv2.imwrite(
-                str(Path(temp) / f"{i:06}.jpg"), frame[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 98]
-            ):
-                raise OSError(temp)
-        state = net.init_state(temp, offload_video_to_cpu=True)
-        points = np.asarray(point, dtype="f")
-        if points.shape == (2,):
-            points = points[None]
-        if points.ndim != 2 or points.shape[1] != 2 or not len(points):
-            raise ValueError("Expected one or more XY points")
-        net.add_new_points_or_box(
-            state,
-            frame_idx=0,
-            obj_id=1,
-            points=points,
-            labels=np.ones(len(points), "i"),
-        )
-        values = {}
-        for j, ids, logits in net.propagate_in_video(state):
-            if list(ids) != [1]:
-                raise ValueError(ids)
-            values[j] = (logits[0, 0] > 0).cpu().numpy()
-        net.reset_state(state)
-    masks = np.stack([values[j] for j in range(len(rgb))])
-    if masks.shape != rgb.shape[:3]:
-        raise ValueError(masks.shape)
-    detected = np.flatnonzero(masks.any((1, 2)))
-    lost = np.flatnonzero(~masks.any((1, 2)))
-    if not len(detected):
-        raise ValueError("No detected subject in any frame")
-    for j in lost:
-        masks[j] = masks[detected[np.argmin(abs(detected - j))]]
-    return masks, lost.tolist()
 
 
 def controls(code, version="vda"):
@@ -114,8 +57,6 @@ def extract(args):
     start = time.monotonic()
     shape = []
     if args.kind == "vda":
-        from route3_v2data_bokeh_dev15_video import load_video_depth_model
-
         net, rev = load_video_depth_model()
 
         def capture(module, inputs):
@@ -171,13 +112,10 @@ def extract(args):
                     "sam_size": net.image_size,
                 }
             elif args.kind in ("dp", "dpL"):
-                shots = net.infer_video((transform(v) for v in rgb), window=16, overlap=4, mode="buffered")
-                val = torch.stack([v["inverse_depth"] for v in shots]).float().cpu().numpy()
-                field = quantize(val)
+                field = quantize(dp2_disparity(net, transform, rgb))
                 data = {**info, "window": 16, "overlap": 4}
             else:
-                val, _ = net.infer_video_depth(rgb, 1, input_size=518, device="cuda", fp32=False)
-                field = quantize(val)
+                field = quantize(vda_disparity(net, rgb))
                 data = {"revision": rev, "internal": shape}
             if field.shape != (COUNT, 720, 1280):
                 raise ValueError(field.shape)

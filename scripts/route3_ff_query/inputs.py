@@ -10,6 +10,8 @@ import torch
 from route3_ff_optics.context import FRAMES, calibrate
 from route3_ff_optics.data import DATA, OUT, image, split
 
+from src.ff_query_flow import raw_flow
+
 DEST = OUT.parent / "route3-query-gs-2026-12-20"
 INDICES = (0, 2, 4, 8, 10, 12)
 SOURCES = tuple(FRAMES[i] for i in INDICES)
@@ -33,34 +35,6 @@ def save(path, a):
     with tmp.open("xb") as f:
         np.save(f, a, allow_pickle=False)
     tmp.replace(path)
-
-
-@torch.inference_mode()
-def raw_flow(net, trans, x, neighbors, pairs=2):
-    """Full-resolution forward and backward flow, divided into small batches."""
-    if x.shape[-1] != 3 or x.dtype != np.uint8:
-        raise ValueError("RGB 8-bit input expected")
-    h, w = x.shape[:2]
-    if h % 8 or w % 8:
-        raise ValueError((h, w))
-    t = (
-        torch.from_numpy(np.concatenate([x[None], neighbors]))
-        .cuda()
-        .permute(0, 3, 1, 2)
-        .contiguous()
-        .float()
-        / 255
-    )
-    results = []
-    for b in t[1:].split(pairs):
-        a = t[:1].expand_as(b)
-        i, j = trans(torch.cat([a, b]), torch.cat([b, a]))
-        y = net(i, j)[-1].float()
-        results.append(torch.stack(y.chunk(2), dim=1))
-    out = torch.cat(results).permute(0, 1, 3, 4, 2)
-    if not torch.isfinite(out).all() or out.abs().max() > 60000:
-        raise ValueError("Invalid RAFT output")
-    return out
 
 
 @torch.inference_mode()

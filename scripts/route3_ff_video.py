@@ -22,34 +22,11 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from src.ff_video_io import frames, image_paths
+
 DEFAULT = ROOT / "outputs/route3-feedforward-2026-12-16"
 NATIVE = 512
-
-
-def image_paths(path):
-    return [p for p in sorted(path.iterdir()) if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".bmp")]
-
-
-def frames(path):
-    if path.is_dir():
-        for p in image_paths(path):
-            img = cv2.imread(str(p), cv2.IMREAD_COLOR)
-            if img is None:
-                raise ValueError(f"Cannot read {p.name}")
-            yield img, 24.0
-    else:
-        stream = cv2.VideoCapture(str(path))
-        try:
-            fps = stream.get(cv2.CAP_PROP_FPS)
-            if not stream.isOpened():
-                raise ValueError(f"Cannot read {path}")
-            while True:
-                ok, img = stream.read()
-                if not ok:
-                    break
-                yield img, fps if np.isfinite(fps) and fps > 0 else 24.0
-        finally:
-            stream.release()
 
 
 def letters(img):

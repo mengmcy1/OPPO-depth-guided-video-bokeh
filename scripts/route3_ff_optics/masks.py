@@ -10,17 +10,7 @@ import torch
 
 from route3_ff_optics.data import DATA, OUT, ROOT, image, split, vda, windows
 
-
-def click(q):
-    h, w = q.shape
-    y, x = np.mgrid[:h, :w].astype("f")
-    # Keep floor and frame borders from monopolizing the prompt.
-    center = np.exp(-(((y / h - 0.44) / 0.37) ** 2 + ((x / w - 0.5) / 0.45) ** 2))
-    rel = q.astype("f") - cv2.GaussianBlur(q.astype("f"), (0, 0), 0.12 * w)
-    smooth = cv2.GaussianBlur(q.astype("f"), (0, 0), 2)
-    weight = (smooth + 0.5 * rel.clip(0)) * center
-    row, col = np.unravel_index(weight.argmax(), weight.shape)
-    return int(col), int(row)
+from src.ff_video_priors import click
 
 
 def load_model():

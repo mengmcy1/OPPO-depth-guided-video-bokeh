@@ -15,6 +15,14 @@ WIDTH = len(FIELDS)
 BRANCHES = 3
 
 
+def sensor_channels(raw, mask, q):
+    """RGB, quantized disparity and signed distance on the target grid."""
+    m = mask.astype("uint8")
+    dist = cv2.distanceTransform(m, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - m, cv2.DIST_L2, 5)
+    dist = (128 + np.rint(5 * dist)).clip(0, 255).astype("uint8")
+    return [raw, q[..., None], dist[..., None]]
+
+
 def coords(shape):
     y, x = np.mgrid[: shape[0], : shape[1]].astype("f")
     return np.stack([x, y], -1)

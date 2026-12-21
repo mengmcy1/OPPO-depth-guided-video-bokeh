@@ -10,6 +10,8 @@ import numpy as np
 
 from route3_ff_optics.data import DATA, OUT, dump, image, split, srgb, vda, windows
 
+from src.ff_query_observations import sensor_channels
+
 STOPS = (1.4, 2.0)
 
 
@@ -59,11 +61,9 @@ def flow_candidates(raw, q, other, d):
 
 
 def fields(raw, mask, q, neighbours):
-    m = mask.astype("uint8")
-    dist = cv2.distanceTransform(m, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - m, cv2.DIST_L2, 5)
-    dist = (128 + np.rint(5 * dist)).clip(0, 255).astype("uint8")
+    channels = sensor_channels(raw, mask, q)
     bank = [flow_candidates(raw, q, img, v) for img, v in neighbours]
-    return np.concatenate([raw, q[..., None], dist[..., None], *bank], axis=2)
+    return np.concatenate([*channels, *bank], axis=2)
 
 
 def prepare_one(args):

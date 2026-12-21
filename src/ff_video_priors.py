@@ -4,6 +4,25 @@ import cv2
 import numpy as np
 
 
+def quantize(disp):
+    lo, hi = disp.min(), disp.max()
+    if hi <= lo or not np.isfinite(disp).all():
+        raise ValueError("Invalid disparity range")
+    return ((disp - lo) / (hi - lo) * 255).astype(np.uint8)
+
+
+def click(q):
+    h, w = q.shape
+    y, x = np.mgrid[:h, :w].astype("f")
+    # Keep floor and frame borders from monopolizing the prompt.
+    center = np.exp(-(((y / h - 0.44) / 0.37) ** 2 + ((x / w - 0.5) / 0.45) ** 2))
+    rel = q.astype("f") - cv2.GaussianBlur(q.astype("f"), (0, 0), 0.12 * w)
+    smooth = cv2.GaussianBlur(q.astype("f"), (0, 0), 2)
+    weight = (smooth + 0.5 * rel.clip(0)) * center
+    row, col = np.unravel_index(weight.argmax(), weight.shape)
+    return int(col), int(row)
+
+
 def focus_curve(q, masks):
     if q.shape != masks.shape or q.dtype != np.uint8 or masks.dtype != bool:
         raise ValueError("A common uint8 disparity sequence and Boolean track are required")

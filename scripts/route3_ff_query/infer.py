@@ -30,49 +30,23 @@ from tempfile import TemporaryDirectory
 import cv2
 import numpy as np
 import torch
-from route3_ff_atb import quantize
-from route3_ff_optics.data import dump
-from route3_ff_optics.prepare import fields
-from route3_ff_video import frames
-from route3_ff_visuals import writer
 
 from src.ff_disparity import RADIUS
 from src.ff_exposure_query import ExposureQuery
 from src.ff_near import NearLayer
 from src.ff_quadrature import pupil
+from src.ff_query_flow import stream_banks
 from src.ff_query_inference import decode, layers, predict, resize, restore
+from src.ff_query_observations import sensor_channels
 from src.ff_rack import background_plane, pull_curve, reframe
 from src.ff_rack_near import use_blocker
 from src.ff_shutter import ShutterPlate
-from src.ff_video_priors import choose_prior, focus_cost, focus_curve
+from src.ff_video_io import dump, frames, read_clip, write_frame, writer
+from src.ff_video_models import dp2_disparity, load_dp2, load_raft, require_file, sammodel
+from src.ff_video_priors import choose_prior, focus_cost, focus_curve, quantize
+from src.ff_video_subjects import select_point, track
 
-from .assets import PORTABLE, add_paths, load_raft, require_file
-from .video_inputs import stream_banks
-
-
-def read_clip(source, limit):
-    batch = []
-    shape = None
-    for im, rate in frames(source):
-        if shape is None:
-            shape = im.shape
-            fps = rate
-        if im.shape != shape:
-            raise ValueError("The video changed resolution")
-        h, w = im.shape[:2]
-        scale = min(1280 / w, 720 / h)
-        a, b = round(w * scale / 10) * 10, round(h * scale / 10) * 10
-        if not a or not b:
-            raise ValueError("Invalid aspect ratio")
-        l, t = (1280 - a) // 2, (720 - b) // 2
-        small = cv2.resize(im, (a, b), interpolation=cv2.INTER_AREA if scale <= 1 else cv2.INTER_LINEAR)
-        sample = cv2.copyMakeBorder(small, t, 720 - b - t, l, 1280 - a - l, cv2.BORDER_REPLICATE)
-        batch.append(cv2.cvtColor(sample, cv2.COLOR_BGR2RGB))
-        if limit and len(batch) >= limit:
-            break
-    if len(batch) < 5:
-        raise ValueError("At least five video frames are needed")
-    return np.stack(batch), fps, shape, (l, t, a, b)
+from .assets import PORTABLE, add_paths
 
 
 def file(args, key):
@@ -94,9 +68,8 @@ def disparity(args, rgb):
                 cmd.extend(["--vda-checkpoint", str(args.vda_checkpoint)])
             subprocess.run(cmd, check=True)
             return np.load(path / "depth.npy")
-    from .sizes import load
 
-    net, transform, _ = load(
+    net, transform, _ = load_dp2(
         args.prior, dp_root=args.dp2_root or args.third_party / "ext-depthpro2",
         dp_weights=args.dp2_weights,
     )
@@ -106,41 +79,7 @@ def disparity(args, rgb):
         _, corrected, report = two_windows(net, transform, rgb)
         dump(args.dest / "window.json", report)
         return corrected
-    out = net.infer_video((transform(x) for x in rgb), window=16, overlap=4, mode="buffered")
-    return quantize(torch.stack([v["inverse_depth"] for v in out]).float().cpu().numpy())
-
-
-def select_point(rgb, q, roi, point=None, subject="motion", *, dino_repo=None, dino_checkpoint=None):
-    x, y, w, h = roi
-    if point is not None:
-        if not all(0 <= c <= 1 for c in point):
-            raise ValueError("Expected normalized --point coordinates")
-        return [x + round((w - 1) * point[0]), y + round((h - 1) * point[1])]
-    if subject in ("semantic", "multiple", "conservative"):
-        from .subjects import image_encoder, semantic_point
-
-        result = semantic_point(
-            rgb[:7, y : y + h, x : x + w],
-            q[:7, y : y + h, x : x + w],
-            image_encoder("cpu", repo=dino_repo, checkpoint=dino_checkpoint),
-            multiple=subject != "semantic",
-        )
-        if subject in ("multiple", "conservative"):
-            return [[x + i, y + j] for i, j in result]
-        return [x + result[0], y + result[1]]
-
-    from route3_ff_optics.masks import click
-
-    from src.ff_video_priors import motion_seed
-
-    # Compute an approximate focus from the RGB-only near-object detector.
-    # The given-focus DAVIS evaluation supplies a different, external target.
-    cropped = q[:, y : y + h, x : x + w]
-    px, py = click(cropped[0])
-    if len(q) >= 7:
-        interest = cropped[0, py, px] / 255.0
-        (px, py), _ = motion_seed(rgb[:7, y : y + h, x : x + w, ::-1], cropped[:7], np.full(7, interest))
-    return [x + px, y + py]
+    return quantize(dp2_disparity(net, transform, rgb))
 
 
 def controls(args, rgb, roi):
@@ -154,8 +93,6 @@ def controls(args, rgb, roi):
             raise ValueError("Controls must match the length and 720p grid")
         point, lost = None, []
     else:
-        from .more_inputs import sammodel, track
-
         q = disparity(args, rgb)
         point = select_point(
             rgb, q, roi, args.point, args.subject,
@@ -254,7 +191,7 @@ def motion(args, rgb, ctrl, disk, log):
         ref = predict(
             plate, x[:, :, ::-1].copy(), mask[j], guide, float(anchor[j]), 0.8 * RADIUS, blocker=blocker
         )
-        sensors = fields(x, mask[j], z[j], [])
+        sensors = np.concatenate(sensor_channels(x, mask[j], z[j]), axis=2)
         signal = torch.as_tensor(sensors, device="cuda").permute(2, 0, 1)[None]
         pred = refined(layers(ref), signal, bank)[0]
         if j in args.snapshot:
@@ -462,14 +399,7 @@ def run(args):
                     delta = int(cv2.absdiff(frame, image[i]).max())
                     if delta:
                         raise ValueError(("Closed pupil mismatch", i, delta))
-                shot = np.ascontiguousarray(frame[y : y + h, x : x + w])
-                if not cv2.imwrite(
-                    str(args.dest / f"take-{index:02}/{i:05}.png"),
-                    shot[:, :, ::-1],
-                    [cv2.IMWRITE_PNG_COMPRESSION, 1],
-                ):
-                    raise OSError(args.dest)
-                writers[index].append_data(shot)
+                write_frame(args.dest, index, i, frame, (x, y, w, h), writers[index])
             if (i + 1) % 10 == 0:
                 print(i + 1, round(time.monotonic() - tic, 2), flush=True)
     log["elapsed"] = time.monotonic() - tic

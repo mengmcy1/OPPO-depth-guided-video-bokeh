@@ -5,46 +5,24 @@ The optional evaluation code is in davis_score.
 """
 
 import argparse
-import os
 import time
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import patch
 
 import cv2
 import numpy as np
 import torch
-from route3_ff_optics.data import ROOT, dump
 
-from src.ff_semantic_seed import object_cue, rank
-from src.ff_video_priors import motion_seed
-
-from .assets import add_source, require_file
-
-
-def image_encoder(device, *, repo=None, checkpoint=None):
-    add_source(repo or ROOT.parent / "dinov2-depthsplat-r13", "dinov2")
-    weights = require_file(checkpoint or ROOT / "models/OVG-Net/dinov2_vits14_pretrain.pth")
-    with patch.dict(os.environ, {"XFORMERS_DISABLED": "1"}):
-        from dinov2.hub.backbones import dinov2_vits14
-
-        net = dinov2_vits14(pretrained=False)
-    state = torch.load(weights, map_location="cpu", weights_only=True)
-    net.load_state_dict(state, strict=True)
-    return net.eval().requires_grad_(False).to(device)
+from src.ff_semantic_seed import rank
+from src.ff_video_io import dump
+from src.ff_video_models import image_encoder
+from src.ff_video_priors import click, motion_seed
+from src.ff_video_subjects import semantic_prompt
 
 
 def semantic_point(rgb, q, net, compare=False, *, multiple=False):
-    if rgb.shape[:3] != q.shape or rgb.dtype != np.uint8:
-        raise ValueError("RGB and predicted depth on the same grid are required")
-    cue = object_cue(net, rgb[0])
-    motion = None
-    if len(rgb) >= 7:
-        motion = motion_seed(rgb[:7, :, :, ::-1], q[:7], None, raw=True)
-    result = rank(cue, q.shape[1:], q[0], motion, multiple=multiple)
+    result, cue = semantic_prompt(rgb, q, net, multiple=multiple)
     if not compare:
         return result
-    from route3_ff_optics.masks import click
-
     old = click(q[0])
     init = old
     if len(q) >= 7:

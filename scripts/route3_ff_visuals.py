@@ -1,14 +1,19 @@
 """Reproducible review panels from rendered RGB arrays; no retouching."""
 
+import sys
 from argparse import ArgumentParser
 from pathlib import Path
 
 import cv2
-import imageio.v2 as imageio
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.ff_video_io import writer
+
 FF = ROOT / "outputs/route3-feedforward-2026-12-16"
 OUT = ROOT / "outputs/route3-v2data-h2-layered-2026-12-16"
 PAIR = ROOT / "outputs/route3-v2data-stage1-da3-farhyp-2026-11-30-01/optical-support"
@@ -55,12 +60,6 @@ def video_frames(path, count):
         frames.append(x[:, :, ::-1].copy())
     v.release()
     return frames
-
-
-def writer(path, fps):
-    return imageio.get_writer(
-        str(path), fps=fps, codec="libx264", quality=9, macro_block_size=None, output_params=["-threads", "3"]
-    )
 
 
 def real():

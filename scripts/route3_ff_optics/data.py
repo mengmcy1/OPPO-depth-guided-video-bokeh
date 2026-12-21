@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -9,6 +10,11 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.ff_video_io import dump
+
 DATA = ROOT / "data/processed/route3-v2data-2026-11-20/B/v2"
 OUT = ROOT / "outputs/route3-ff-optical-gs-2026-12-17"
 SPLIT = ROOT / "outputs/route3-feedforward-2026-12-16/train-cache/split.json"
@@ -28,13 +34,6 @@ def split():
     if not all(s.startswith("training-") and Path(s).name == s for s in train + hold):
         raise ValueError("Only training units allowed")
     return train, hold
-
-
-def dump(path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x") as f:
-        json.dump(obj, f, indent=1, ensure_ascii=False, allow_nan=False)
-        f.write("\n")
 
 
 def srgb(linear):

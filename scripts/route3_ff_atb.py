@@ -7,6 +7,7 @@ Reuses the project's four-frame memory-limited inference adapter.
 import argparse
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -15,6 +16,11 @@ import numpy as np
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from src.ff_video_priors import quantize
+
 OUT = ROOT / "outputs/route3-ff-atb-2026-12-16"
 BASE = OUT.with_name("route3-ff-track-2026-12-16")
 EXTRA = OUT.with_name("route3-ff-transfer-2026-12-16")
@@ -28,13 +34,6 @@ def origin(code):
 def put(path, payload):
     with path.open("x") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2, allow_nan=False)
-
-
-def quantize(disp):
-    lo, hi = disp.min(), disp.max()
-    if hi <= lo or not np.isfinite(disp).all():
-        raise ValueError("Invalid disparity range")
-    return ((disp - lo) / (hi - lo) * 255).astype(np.uint8)
 
 
 def prepare(code, net, revision, *, workspace=None):
