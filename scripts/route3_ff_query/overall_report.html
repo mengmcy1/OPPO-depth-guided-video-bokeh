@@ -1,0 +1,160 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化 · 总体指标与下一步</title><link rel="icon" href="data:,">
+<style>
+:root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#162e34;background:#f4f7f6;--green:#066b61;--edge:#dce5e2}
+*{box-sizing:border-box}body{margin:0}main{max-width:1320px;margin:auto;padding:30px 35px 70px}
+header,.bar,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:21px;margin-bottom:6px}
+h3{font-size:17px}a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}a.dl{background:var(--green);color:white;padding:12px 18px;border-radius:7px;font-weight:600}
+header p,.caption,small,footer{font-size:14px;line-height:1.65;color:#587071}header p{margin-top:5px}
+nav{border-bottom:1px solid var(--edge);margin:22px 0 18px;gap:4px}
+button,select{font:inherit;color:inherit;cursor:pointer;padding:8px 12px;border:1px solid var(--edge);border-radius:6px;background:white}
+button[aria-pressed=true],select{color:var(--green);font-weight:600;background:#e4f3f0;border-color:#a2cec5}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:12px 16px}
+nav button[aria-pressed=true]{background:none;border-color:var(--green)}
+section{display:none}section.active{display:block}.panel{background:white;border:1px solid var(--edge);border-radius:11px;padding:20px 22px;margin:15px 0}
+.cards,.two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.cards .panel,.two .panel{margin:0}.cards b{display:block;font-size:30px;line-height:1.5;letter-spacing:-.8px}
+.cards span{color:var(--green);font-size:14px;font-weight:650}.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+div.table{overflow:auto;margin-top:14px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{text-align:right;padding:10px 11px;border-bottom:1px solid #e6edeb}td:first-child,th:first-child{text-align:left}
+th{position:sticky;top:0;background:#edf3f2;font-size:14px;color:#3a5754;font-weight:550}tr.active{background:#edfaf6;color:#064e47;font-weight:650}
+.stat{font-variant-numeric:tabular-nums}.primary{color:#006c5d}.warning{color:#a1432f}p,li{line-height:1.75}
+ul{padding-left:20px}li{margin:5px 0}article a{border-bottom:1px dotted #b6cbc6}
+.caption{margin:9px 0 0}figure{margin:14px auto 0}img{display:block;width:100%;border-radius:7px}
+figcaption{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding:8px 0;font-size:14px}
+#rows{max-height:600px}.bar{gap:7px}.bar label{font-size:14px;margin-right:4px}.banner{background:#143e3e;color:white;border-radius:10px;padding:20px 25px;margin-top:17px}
+.banner p{color:#cce6de;font-size:15px}.muted{font-size:13px;color:#647d7c}
+.tag{font-size:12px;letter-spacing:.7px;color:var(--green);font-weight:bold}footer{padding-top:22px}
+@media(max-width:850px){main{padding:16px 12px 50px}h1{font-size:24px}.two,.cards{grid-template-columns:1fr;gap:9px}.panel{padding:14px}
+.cards b{font-size:24px;display:inline-block;margin:0 10px}.cards small{display:block}nav button,button,select{padding:9px 8px;font-size:14px}th,td{font-size:13px;padding:8px}figcaption{font-size:11px}}
+</style></head><body><main>
+<header><div><div class="tag">OPPO · VIDEO BOKEH   /   2026.12.22</div><h1>视频虚化 · 总体指标与下一步</h1><p>版本 8890bcc　｜　控制画布 1280 × 720　｜　输出 1024 × 576　｜　每段 25 帧</p></div>
+<a class="dl" download href="overall.xlsx">下载 Excel 工作簿 ↓</a></header>
+<nav id="nav"><button data-tab="quality">合成画质</button><button data-tab="real">实拍视频</button><button data-tab="cost">参数与开销</button><button data-tab="review">遮挡分析</button><button data-tab="detail">逐段明细</button></nav>
+<div class="row"><div class="bar" id="probes"><label>深度先验</label><button data-prior="vda">VDA</button><button data-prior="dpL">Depth Pro 2 L</button></div>
+<div class="bar"><a href="../steps-more/clips.html#goat">实拍对照 ↗</a><a href="../rods/index.html#cross">绕杆复核 ↗</a></div></div>
+<section id="quality">
+<div class="cards" id="highlights"></div>
+<div class="panel"><h2>48 段完整拉焦</h2><p class="caption">每套先验 1,200 帧。对照组共享该先验的输入、焦点和标尺。先逐片计算 PSNR，再等权平均。轮廓和可露出区按总平方误差与评分权重合并，单位 dB。</p><div id="syn"></div>
+<p class="caption">上版为运动遮挡分层、Query 与前景边缘修正。通用修正增加背景断边与运动确认。绕杆规则在这 48 段未持续触发。可露出区为开大光圈后露出、其他输入帧有观测的位置。</p></div>
+<div class="two"><div class="panel"><h3>相对 ATB 的配对结果</h3><div id="pairs"></div><p class="caption">胜负按指标优劣方向计算。轮廓与可露出区的差值是合并 dB 差，置信区间见工作簿。</p></div>
+<div class="panel"><h3>通用修正的独立增量</h3><div id="increment"></div><p class="caption">保留全部持平片段，逐片重采样 10,000 次。当前数据不支持声称新模块能普遍提升全图分数。</p></div></div>
+<div class="panel"><h2>前后层与跨帧信息</h2><div id="sequence"></div><p class="caption">这是逐步加入组件的对比。运动遮挡这一步同时改变近层表示和跨帧补色，无法单独归因于高斯核。</p></div>
+</section>
+<section id="real">
+<div class="panel"><div class="row"><h2>实拍轮廓与时序</h2><select id="rset" aria-label="实拍子集"><option value="all">全部 50 段</option><option value="original_four">原四段</option><option value="extra46">扩展 46 段</option><option value="slalom">绕杆</option></select></div>
+<p id="rn" class="caption"></p><div id="rt"></div><p class="caption">视频边缘保真指标 VEPI 比较原片与成片在标注主体附近的边缘。边界残差扣除原片本身的变化后再做运动对齐。纹理比描述相对原片保留的高频量，远景比值降低也可能来自虚化更强。实拍没有光学真值。</p></div>
+<div class="two"><div class="panel"><h3>绕杆 · 测量自然颜色交界</h3><div id="rods"></div><p class="caption">每种先验各有 48 对连续有效观测。圆盘拟合用于检测虚化跳变，单段不能代表整批实拍。</p></div>
+<div class="panel"><h3>可直接核对的画面</h3><ul><li><a href="../rods/index.html#cross">绕杆 · 第 13 帧的杆身和狗背</a></li><li><a href="../steps-final/index.html?f=25#history">岩石 · 第 25 帧的外侧亮边</a></li><li><a href="../steps-more/clips.html#scooter-gray">摩托 · 头盔上缘</a></li><li><a href="../steps-more/index.html">扩展集 · 逐段改动量和最大变化裁块</a></li></ul></div></div>
+</section>
+<section id="cost">
+<div class="cards" id="counts"></div>
+<div class="panel"><h2>给定输入的完整处理时间</h2><div id="speed"></div><p class="caption">同一张 RTX 4090 D，原四段、两次计时，绕杆另列。给定控制，计时从读取 JPEG 到最终 CPU RGB8，不含模型加载、估深、跟踪或写盘。ATB 的窗口、重叠、解码分块为 4、2、2。显存为 PyTorch 分配峰值，设备采样峰值另列。</p></div>
+<div class="panel"><h2>自动主体 · 从原始 RGB 到视频文件</h2><div id="rgb"></div><p class="caption">山羊单段 25 帧，单独启动进程，命令行单一 1 倍光圈。含输入、模型加载、跟踪、估深、渲染和写盘。该路线使用命令行的自动标定，与给定控制的固定 K16 计时分开。</p></div>
+<div class="two"><div class="panel"><h3>组件参数量</h3><div id="inventory"></div></div><div class="panel"><h3>计算量与显存口径</h3><div id="ops"></div><p>参数量按唯一张量统计。整链为多点自动提示、跟踪、一个深度先验和带光流后端。各模型分阶段运行，参数不同时驻留显存。</p><p>绕杆是额外的几何逻辑，未增加网络参数。临时高斯点、颜色缓存和图像缓冲不计入权重。</p></div></div>
+</section>
+<section id="review">
+<div class="banner"><h2>优先验证遮挡物为何突然失去覆盖</h2><p>第一次确认时用主体邻近关系排除误检。确认后让同一物体在短时间内沿自己的轮廓和运动延续，并在证据冲突或被遮挡时退出。</p></div>
+<div class="panel"><h3>开大光圈后露出的区域</h3><div id="cohort"></div><p id="cohort-note" class="caption"></p></div>
+<div class="panel"><div class="row"><h3>take-18 · 拉焦中右侧杆突然变清晰</h3><div id="reviewBtns" class="bar"><button data-j="17">第 17 帧</button><button data-j="18">第 18 帧</button><button data-j="19">第 19 帧</button></div></div>
+<figure><figcaption><span>输入</span><span>光学参考</span><span>当前成片</span><span>近层候选覆盖</span></figcaption><img id="case" alt="take-18 同一时刻四格对照"></figure>
+<p id="case-note" class="caption"></p><div id="stage"></div><p class="caption">右侧为运动遮挡头通过规则后的覆盖图，不是总透射率。只放宽距离条件的统计没有写回成片，也没有重训模型。</p></div>
+<div class="panel"><h3>下一轮建议</h3><ol><li>把“靠近主体才能通过”改成首次确认条件。后续根据已确认的几何和双向运动延续，不能在主体退场时留下旧颜色。</li>
+<li>保持同一表面的身份与相对深度，单独用焦点计算离焦量。对焦变化不应导致遮挡顺序变化。</li>
+<li>增加前后次序切换、倾斜与交叉、近零层距的样例。控制相同的颜色、候选与层序，继续用同配置二维高斯对照。</li></ol></div>
+</section>
+<section id="detail">
+<div class="panel"><div class="row"><h2>同一片段的配对差异</h2>
+<div class="bar"><select id="set" aria-label="数据集"><option value="syn">48 段合成</option><option value="real">50 段实拍</option></select><select id="metric" aria-label="指标"></select><select id="base" aria-label="对照"><option value="ATB">对比 ATB</option><option value="previous">对比上版</option></select><select id="order" aria-label="排序"><option value="asc">较差在前</option><option value="desc">较好在前</option><option value="native">按片段名</option></select></div></div>
+<p class="caption">差值为当前减对照，颜色已按优劣方向区分。合成采用通用修正，实拍采用含绕杆专项的完整版本。</p><div id="rows"></div></div>
+</section>
+<footer>开发验证集 · VDA 与 DP2 L 两套控制分别评价。各列的样本不是独立新增视频。未使用独立 30 场测试集。</footer>
+</main><script>
+const data=__PAYLOAD__;
+const el=id=>document.getElementById(id);
+const names={vda:'VDA',dpL:'DP2 L',ATB:'ATB',previous:'上版',step:'通用修正',latest:'含绕杆专项',query:'初版 Query',cover:'运动遮挡',no_query:'关闭 Query',front:'前遮挡',middle:'中间遮挡',pan:'平移相机',translation:'主体平移'};
+const metrics={PSNR:'片均 PSNR ↑',full:'合并 PSNR ↑',boundary:'轮廓 ↑',visible:'可露出区 ↑',SSIM:'SSIM ↑',LPIPS:'LPIPS ↓',RM:'RM ↓',FD:'FD ↓',VEPI_public_mp4:'视频 VEPI ↑',VEPI_png:'PNG VEPI ↑',boundary_change:'边界残差 ↓',core_texture:'主体纹理比',exterior_texture:'远景纹理比',exterior_change:'远景残差 ↓'};
+const synKeys=['PSNR','full','boundary','visible','SSIM','LPIPS','RM','FD'];
+const realKeys=['VEPI_public_mp4','VEPI_png','boundary_change','core_texture','exterior_texture','exterior_change'];
+let prior='vda',j=18;
+const F=(n,d=3)=>n==null?'—':Number(n).toFixed(d);
+const fmt=(k,n)=>F(n,['SSIM','LPIPS','FD','RM','VEPI_public_mp4','VEPI_png'].includes(k)?5:3);
+const dec=k=>['LPIPS','RM','FD','boundary_change','exterior_change'].includes(k);
+function table(id,head,rows,hot=-1){
+ el(id).innerHTML='<div class="table"><table><thead><tr>'+head.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map((row,i)=>'<tr class="'+(hot===i?'active':'')+'">'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function cards(list){return list.map(([a,b,c])=>'<div class="panel"><span>'+a+'</span><b>'+b+'</b><small>'+c+'</small></div>').join('')}
+function block(id,src,arms,keys,hot){table(id,['版本',...keys.map(k=>metrics[k])],arms.map(a=>[names[a],...keys.map(k=>fmt(k,src[a][k]))]),hot)}
+function render(){
+ for(const b of el('probes').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.prior===prior);
+ const s=data.synthetic[prior],v=s.vs.ATB,inc=s.vs.previous;
+ el('highlights').innerHTML=cards([['片均 PSNR',F(s.scores.step.PSNR,2)+' dB','比同先验 ATB 高 '+F(v.PSNR.mean,2)+' dB'],
+  ['轮廓合并',F(s.scores.step.boundary,2)+' dB','比同先验 ATB 高 '+F(v.boundary.pooled,2)+' dB'],
+  ['可露出区',F(s.scores.step.visible,2)+' dB','比同先验 ATB 高 '+F(v.visible.pooled,2)+' dB']]);
+ block('syn',s.scores,['ATB','previous','step'],synKeys,2);
+ block('sequence',s.scores,['no_query','query','cover','previous','step'],['PSNR','boundary','visible','FD'],4);
+ for (const [name,ref] of [['pairs',v],['increment',inc]]) table(name,['指标','差值','中位差','胜 / 负 / 平'],['PSNR','boundary','visible','SSIM','LPIPS','FD'].map(k=>{
+  const d=ref[k];return [metrics[k],fmt(k,d.pooled??d.mean),fmt(k,d.median),[dec(k)?d.less:d.greater,dec(k)?d.greater:d.less,d.tie].join(' / ')]}));
+ const r=data.real[prior][el('rset').value];
+ block('rt',r.scores,['ATB','previous','step','latest'],realKeys,3);
+ el('rn').textContent=r.n+' 段，'+(r.n*25)+' 帧。逐片等权平均。若专项未触发，最后两行一致。';
+ table('rods',['规则','变化 p90','超过 3 px 次数'],['current','radius','series'].map((a,i)=>{const t=data.seam[prior][a];return [['上轮','只改半径','整杆修正'][i],F(t.p90_step,2)+' px',t.jumps_above_3]}),2);
+ const par=data.parameters,all=par.by_network;
+ el('counts').innerHTML=cards([['自研六个网络',F(par.native/1e6,3)+' M','含近层回退与两个断边头'],['含光流后端',F(par.with_flow/1e6,3)+' M','RAFT 占 '+F(all.raft*100/par.with_flow,1)+'%'],['完整自动链路',F(par.rgb_multiple[prior]/1e6,2)+' M',names[prior]+' + DINOv2 + SAM 2.1 + 后端']]);
+ const t=data.speed.cost[prior];
+ table('speed',['范围','Core 秒','每 25 帧秒','帧 / 秒','分配 GiB','设备 GiB'],['ATB','previous','step','latest','slalom_without','slalom_with'].map((k,i)=>{
+ const r=t[k];return [[names.ATB,names.previous,names.step,'含专项扫描','绕杆 · 通用','绕杆 · 整杆'][i],F(r.core_s),F(r.seconds),F(r.fps),F(r.allocated_gib),F(r.sample_gib)]}),2);
+ if(data.cold)table('rgb',['先验','总秒数','其中输入准备','帧 / 秒','设备 GiB'],['vda','dpL'].map(p=>{const u=data.cold[p];return[names[p],F(u.total_s,2),F(u.setup_s,2),F(u.fps),F(u.sampled_gib)]}),prior==='vda'?0:1);
+ else el('rgb').textContent='未测量';
+ const weights={plate:'颜色分离',query:'曝光 Query',cover:'最近层',near:'近层回退',step:'断边预测',verifier:'断边验证',raft:'RAFT',dino:'DINOv2-S/14',sam:'SAM 2.1',vda:'VDA',dpL:'DP2 L'};
+ const atbModel=par.operators.find(v=>v.method==='ATB');
+ const inventory=Object.entries(weights).map(([k,n])=>[n,all[k].toLocaleString('en-US')]);
+ inventory.push(['ATB 实际参与模块',atbModel.active_unique.toLocaleString('en-US')]);
+ table('inventory',['模型','参数个数'],inventory);
+ const ops=par.operators.find(v=>v.method==='ours'&&v.clip==='goat');
+ el('ops').innerHTML='<p>山羊 25 帧 VDA 实测，PyTorch 覆盖的算子约 '+F(ops.covered_gflops_per_frame,1)+' GFLOPs / 输出帧。RAFT 占 '+F(ops.classes.RAFT*100/ops.covered_gflops_per_frame,1)+'%。自定义 CUDA 投影等未计入，不能按这个比例分配耗时。</p>';
+ const g=s.groups;
+ table('cohort',['类型','片段','评分权重','剩余误差','可露出区 PSNR'],['front','middle','translation','pan'].map(k=>[names[k],g[k].n,F(100*g[k].visible_fraction[0],1)+'%',F(100*g[k].visible_fraction[1],1)+'%',F(g[k].step.visible,2)]));
+ el('cohort-note').textContent='有额外前挡或中间遮挡的 24 段，贡献可露出区 '+F(100*g.all_extra.visible_fraction[1],1)+'% 的剩余平方误差。即便去掉事后发现的最大误差片段 take-18，比例仍为 '+F(100*s.drop18.visible_fraction[1],1)+'%。';
+ drawFrame();detail();
+}
+function drawFrame(){
+ for(const b of el('reviewBtns').children)b.setAttribute('aria-pressed',+b.dataset.j===j);
+ const v=data.gate[prior],d=v.take18.find(t=>t.rod===1&&t.j===j);
+ el('case').src='take18-'+prior+'-'+j+'.png';
+ el('case-note').textContent='第 '+j+' 帧，右杆内部平均覆盖率从网络输出 '+F(100*d.raw,1)+'%，经过直线筛选为 '+F(100*d.line,1)+'%，只放宽与主体邻近的限制后，经原运动检查还剩 '+F(100*d.no_distance_after_motion,1)+'%。';
+ table('stage',['诊断项目','观测次数'],[['低覆盖的杆与帧组合',v.weak_rod_observations],['原始网络已低于 25%',v.breakdown.model],
+ ['直线筛选后才低于 25%',v.breakdown.line],['相对运动检查后才低于 25%',v.breakdown.relative],
+ ['放宽距离后恢复的组合',v.no_distance_survives_motion],['无前挡误触发帧，当前 / 放宽',v.false_active+' / '+v.relaxed_false_active+'（共 '+v.anchors_no_front+' 帧）']],2);
+}
+function resetMetric(){
+ el('metric').innerHTML='';
+ for(const k of (el('set').value==='syn'?synKeys.filter(k=>k!=='full'):realKeys.filter(k=>!k.includes('texture')))) el('metric').add(new Option(metrics[k],k));
+ detail();
+}
+function detail(){
+ const syn=el('set').value==='syn',k=el('metric').value;if(!k)return;
+ const base=el('base').value,now=syn?'step':'latest';
+ const rows=(syn?data.clips:data.footage)[prior].map(v=>{
+  const x=v.scores[now][k],b=v.scores[base][k];return {code:v.code,kind:v.kind,iou:v.iou,x,b,d:x-b}
+ });
+ if(el('order').value!=='native') rows.sort((a,b)=>(a.d-b.d)*(dec(k)?-1:1)*(el('order').value==='asc'?1:-1));
+ table('rows',['片段',syn?'类型':'跟踪交并比',names[base],names[now],'差值'],rows.map(v=>{
+  const d=dec(k)?-v.d:v.d;return [v.code,syn?names[v.kind]:F(v.iou),fmt(k,v.b),fmt(k,v.x),'<span class="'+(d<-1e-7?'warning':d>1e-7?'primary':'muted')+'">'+(v.d>0?'+':'')+fmt(k,v.d)+'</span>']
+ }))
+}
+function go(){
+ const hash=location.hash.substring(1);const name=['quality','real','cost','review','detail'].includes(hash)?hash:'quality';
+ for(const b of el('nav').children)b.setAttribute('aria-pressed',b.dataset.tab===name);
+ for(const sec of document.querySelectorAll('section'))sec.classList.toggle('active',sec.id===name);
+ window.scrollTo(0,0)
+}
+for(const b of el('nav').children)b.onclick=()=>{history.pushState(null,'','#'+b.dataset.tab);go()};
+for(const b of el('probes').querySelectorAll('button')) b.onclick=()=>{prior=b.dataset.prior;render()};
+for(const b of el('reviewBtns').children)b.onclick=()=>{j=+b.dataset.j;drawFrame()};
+el('set').onchange=resetMetric;el('metric').onchange=el('base').onchange=el('order').onchange=detail;
+el('rset').onchange=render;window.addEventListener('hashchange',go);window.addEventListener('load',()=>requestAnimationFrame(()=>window.scrollTo(0,0)));resetMetric();go();render()
+</script></body></html>
