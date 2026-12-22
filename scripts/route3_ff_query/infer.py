@@ -18,6 +18,11 @@ unsupported sharp detail to defocused backgrounds before lens integration.
 The two options work independently. Precomputed q + masks can replace the RGB
 front end. The separate 'given' path expects a stack of discrete disparities
 and a focus command, matching the controlled benchmark.
+
+Optional --step-weights points to the depth-step training output containing
+oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
+points at supported background discontinuities. An active --snapshot also
+stores a companion step file for src.ff_step_inference.load_patch.
 """
 
 import argparse
@@ -166,6 +171,17 @@ def snapshot(path, scene, amount):
 
 
 def motion(args, rgb, ctrl, disk, log):
+    step = None
+    if getattr(args, "step_weights", None) is not None:
+        from src.ff_step_inference import StepRenderer, store_patch
+
+        maximum = UNIT_RADIUS * max(1.5, max(args.scales))
+        step = StepRenderer(args.step_weights, disk, 0.8 * RADIUS, UNIT_RADIUS, maximum)
+        log["depth_steps"] = {
+            "weights": args.step_weights.name,
+            "maximum_radius": maximum,
+            "active_zero_based": [],
+        }
     occ, areas = use_blocker(ctrl.profile, ctrl.masks, ctrl.near)
     log["occluder"] = bool(occ)
     log["support"] = areas
@@ -185,18 +201,32 @@ def motion(args, rgb, ctrl, disk, log):
         compact=args.compact_flow,
         cover_weights=args.cover_weights,
         repair_edges=args.repair_edges,
+        step_renderer=step,
     )
     for j, scene in scenes:
         if scene.blocker_axes is not None:
             log["motion_cover"]["active_zero_based"].append(j)
         amount = float(ctrl.amount[j])
+        if step is not None and step.current is not None:
+            log["depth_steps"]["active_zero_based"].append(j)
         if j in args.snapshot:
             path = args.dest / f"scene-{j:05}.npz"
-            log.setdefault("scenes", []).append(snapshot(path, scene, amount))
-        yield [
+            row = snapshot(path, scene, amount)
+            if step is not None and step.current is not None:
+                companion = args.dest / f"step-{j:05}.npz"
+                store_patch(companion, step.current)
+                row["step_file"] = companion.name
+            log.setdefault("scenes", []).append(row)
+        frames_out = [
             decode(scene, amount, disk, "adaptive", True, radius=UNIT_RADIUS * scale)
             for scale in args.scales
         ]
+        if step is not None:
+            frames_out = [
+                step.render(value, UNIT_RADIUS * scale, 1.0 - amount)
+                for value, scale in zip(frames_out, args.scales, strict=True)
+            ]
+        yield frames_out
 
 
 def compare_atb(args, rgb, ctrl, disk, log):
@@ -339,6 +369,9 @@ def run(args):
         file(args, "plate")
         if args.cover_weights is not None:
             require_file(args.cover_weights)
+        if getattr(args, "step_weights", None) is not None:
+            for folder in ("oriented", "verify"):
+                require_file(args.step_weights / folder / "head.pt")
     elif args.engine in ("given", "adaptive"):
         file(args, "ordered" if args.engine == "given" else "light")
     args.dest.mkdir(parents=True)
@@ -421,6 +454,8 @@ if __name__ == "__main__":
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
     p.add_argument("--repair-edges", action="store_true",
                    help="Suppress unsupported foreground detail using depth and distinct donor times")
+    p.add_argument("--step-weights", type=Path,
+                   help="Enable motion-confirmed background depth steps using this experiment directory")
     p.add_argument(
         "--align-windows",
         action="store_true",
@@ -478,6 +513,8 @@ if __name__ == "__main__":
         p.error("The optional occluding surface applies only to the motion engine")
     if args.repair_edges and args.engine != "motion":
         p.error("--repair-edges requires the motion engine")
+    if args.step_weights is not None and args.engine != "motion":
+        p.error("--step-weights requires the motion engine")
     if args.hold and args.sweep:
         p.error("Use one focus trajectory")
     if args.prepared and args.point:

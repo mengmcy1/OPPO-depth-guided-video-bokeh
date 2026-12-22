@@ -97,7 +97,7 @@ def decode(out, amount, disk, method, filtered_output, radius=RADIUS, *, near_mo
 def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
-    repair_edges=False,
+    repair_edges=False, step_renderer=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -131,7 +131,8 @@ def motion_scenes(
         [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
     )
     for j, bank, *fields in stream_banks(
-        rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact, with_flow=cover is not None
+        rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact,
+        with_flow=cover is not None or step_renderer is not None,
     ):
         x = rgb[j]
         guide = resize(profile[j].astype("f") / 255.0)
@@ -156,9 +157,10 @@ def motion_scenes(
 
             current = repair_scene(base, current, mask, guide, anchors[j], RADIUS, j, SELECTED,
                                    x=signal, bank=bank)
-        if item is None:
-            yield j, current
-            continue
-        reverse = torch.as_tensor(np.stack([v[1] for v in flow]), device="cuda").permute(0, 3, 1, 2)
-        combined = recover(current, *retrieve(*alignment, reverse, opacity))
-        yield j, replace(combined, blocker_axes=pred.axes[0])
+        if item is not None:
+            reverse = torch.as_tensor(np.stack([v[1] for v in flow]), device="cuda").permute(0, 3, 1, 2)
+            combined = recover(current, *retrieve(*alignment, reverse, opacity))
+            current = replace(combined, blocker_axes=pred.axes[0])
+        if step_renderer is not None:
+            step_renderer.observe(j, x, guide, anchors[j], mask[j], current, fields[0])
+        yield j, current

@@ -1,0 +1,337 @@
+{
+ "id": "route3-pole-evidence-2026-12-22",
+ "date": "2026-12-22",
+ "status": "accepted_visual_candidate_only",
+ "code_base": "640e5af",
+ "question": "绕杆时，前排杆在与狗交叉时突然改变虚化，沿杆也有细线和虚实不连续。",
+ "method": "Separate research renderer. Frozen motion_gs, edge repair and motion-confirmed depth steps. Extract paired, near-vertical disparity ridges, require an ordered row of >=3 distinct supports, for a run of >=3 frames. Preserve local opposing RGB contours. Estimate one signed inverse-depth offset per visible post. Confirm endpoints from up to two preceding and two following frames. Use visible track to reject occupied locations; fill the side textures and render separate normalized GS sheets. No fitting on the evaluated frames, no color-keyed selection.",
+ "inputs": {
+  "clip": "dog-agility",
+  "priors": [
+   "vda",
+   "dpL"
+  ],
+  "frames": 25,
+  "source_wh": [
+   1280,
+   720
+  ],
+  "render_wh": [
+   1024,
+   576
+  ],
+  "settings": "fixed focus K16, 32 samples, frozen Layer + Query pipeline. Only optical diagnostics use the seam color. Depth trace is quantized at 1/256 px.",
+  "base": "route3-aperture-visibility-2026-12-22",
+  "calibration": "A positive defocus means nearer than the focus. Effective estimate at center uses alpha-weighted signed offsets, not the measured spread of the final picture."
+ },
+ "diagnostics": {
+  "vda": {
+   "scale": 10.601729625,
+   "nominal_radius": 19.980474023,
+   "clip_fallback": true,
+   "examples_upper_rod": [
+    {
+     "frame": 4,
+     "x": 499,
+     "raw_px": 0.4453125,
+     "effective_px": 7.827588848,
+     "blocker_mean": 0.991468738,
+     "step_mean": 0.0
+    },
+    {
+     "frame": 10,
+     "x": 315,
+     "raw_px": 0.7265625,
+     "effective_px": 7.929564951,
+     "blocker_mean": 0.995523492,
+     "step_mean": 0.0
+    },
+    {
+     "frame": 12,
+     "x": 301,
+     "raw_px": -0.484375,
+     "effective_px": 8.666666667,
+     "blocker_mean": 0.98427673,
+     "step_mean": 0.0
+    },
+    {
+     "frame": 14,
+     "x": 306,
+     "raw_px": -1.55078125,
+     "effective_px": 7.80725337,
+     "blocker_mean": 0.9481835,
+     "step_mean": 0.0
+    }
+   ],
+   "frames": 25,
+   "zero_max_byte": 0,
+   "changed_pixels": 3230481,
+   "range_lines": [
+    6,
+    8
+   ]
+  },
+  "dpL": {
+   "scale": 9.855897707,
+   "nominal_radius": 19.980474023,
+   "clip_fallback": true,
+   "examples_upper_rod": [
+    {
+     "frame": 4,
+     "x": 499,
+     "raw_px": 1.421875,
+     "effective_px": 7.364966299,
+     "blocker_mean": 0.993392527,
+     "step_mean": 0.0
+    },
+    {
+     "frame": 10,
+     "x": 315,
+     "raw_px": 1.27734375,
+     "effective_px": 7.423452819,
+     "blocker_mean": 0.995449501,
+     "step_mean": 0.0
+    },
+    {
+     "frame": 12,
+     "x": 301,
+     "raw_px": 0.53125,
+     "effective_px": 8.123606005,
+     "blocker_mean": 0.987288198,
+     "step_mean": 0.0
+    },
+    {
+     "frame": 14,
+     "x": 306,
+     "raw_px": -0.609375,
+     "effective_px": 7.256801471,
+     "blocker_mean": 0.966659267,
+     "step_mean": 0.0
+    }
+   ],
+   "frames": 25,
+   "zero_max_byte": 0,
+   "changed_pixels": 3718094,
+   "range_lines": [
+    9,
+    10
+   ]
+  }
+ },
+ "screens": {
+  "clips": {
+   "davis": 50,
+   "motion": 48
+  },
+  "frames_per_clip": 25,
+  "summary": "Number of frames before and after the consecutive-evidence criterion. Only nonempty entries shown. Depth-only screening, no synthetic quality claim.",
+  "nonempty": {
+   "davis": {
+    "vda": {
+     "dog-agility": [
+      25,
+      25
+     ]
+    },
+    "dpL": {
+     "dog-agility": [
+      25,
+      25
+     ],
+     "swing": [
+      1,
+      0
+     ]
+    }
+   },
+   "motion": {
+    "vda": {},
+    "dpL": {}
+   }
+  }
+ },
+ "metric": "Fit disk radius on a visible red-to-white transition inside the first three shafts. Use the input RGB integrated over 0..10 px in .25 px steps in linear light. Compare consecutive valid transitions on the same shaft. Median gap is to raw guide in the upper section, not ground truth. Samples in a video are dependent.",
+ "results": {
+  "vda": {
+   "raw": {
+    "n": 53,
+    "pairs": 48,
+    "median": 0.0,
+    "fit_residual_median": 0.0,
+    "median_gap": 3.625,
+    "p90_gap": 7.353125,
+    "median_step": 0.0,
+    "p90_step": 0.0,
+    "jumps_above_3": 0
+   },
+   "current": {
+    "n": 53,
+    "pairs": 48,
+    "median": 4.5,
+    "fit_residual_median": 2.4679e-05,
+    "median_gap": 0.40234375,
+    "p90_gap": 4.8390625,
+    "median_step": 0.5,
+    "p90_step": 3.325,
+    "jumps_above_3": 6
+   },
+   "radius": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.75,
+    "fit_residual_median": 1.0436e-05,
+    "median_gap": 0.3671875,
+    "p90_gap": 1.6375,
+    "median_step": 0.5,
+    "p90_step": 1.75,
+    "jumps_above_3": 1
+   },
+   "allowed": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.75,
+    "fit_residual_median": 1.0339e-05,
+    "median_gap": 0.34375,
+    "p90_gap": 1.50703125,
+    "median_step": 0.5,
+    "p90_step": 1.575,
+    "jumps_above_3": 1
+   },
+   "none": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 9.038e-06,
+    "median_gap": 0.29296875,
+    "p90_gap": 1.20078125,
+    "median_step": 0.25,
+    "p90_step": 1.075,
+    "jumps_above_3": 1
+   },
+   "post": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 8.603e-06,
+    "median_gap": 0.11328125,
+    "p90_gap": 0.2671875,
+    "median_step": 0.5,
+    "p90_step": 1.075,
+    "jumps_above_3": 0
+   },
+   "series": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 8.603e-06,
+    "median_gap": 0.11328125,
+    "p90_gap": 0.2671875,
+    "median_step": 0.5,
+    "p90_step": 1.075,
+    "jumps_above_3": 0
+   }
+  },
+  "dpL": {
+   "raw": {
+    "n": 53,
+    "pairs": 48,
+    "median": 0.0,
+    "fit_residual_median": 0.0,
+    "median_gap": 3.31640625,
+    "p90_gap": 6.7046875,
+    "median_step": 0.0,
+    "p90_step": 0.0,
+    "jumps_above_3": 0
+   },
+   "current": {
+    "n": 53,
+    "pairs": 48,
+    "median": 5.0,
+    "fit_residual_median": 1.1571e-05,
+    "median_gap": 0.2265625,
+    "p90_gap": 4.69375,
+    "median_step": 0.5,
+    "p90_step": 3.95,
+    "jumps_above_3": 8
+   },
+   "radius": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 1.0673e-05,
+    "median_gap": 0.18359375,
+    "p90_gap": 1.5484375,
+    "median_step": 0.5,
+    "p90_step": 1.575,
+    "jumps_above_3": 0
+   },
+   "allowed": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.75,
+    "fit_residual_median": 9.022e-06,
+    "median_gap": 0.1484375,
+    "p90_gap": 1.4125,
+    "median_step": 0.5,
+    "p90_step": 1.575,
+    "jumps_above_3": 0
+   },
+   "none": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 8.046e-06,
+    "median_gap": 0.1328125,
+    "p90_gap": 1.1359375,
+    "median_step": 0.5,
+    "p90_step": 1.325,
+    "jumps_above_3": 0
+   },
+   "post": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 6.64e-06,
+    "median_gap": 0.1015625,
+    "p90_gap": 0.21875,
+    "median_step": 0.5,
+    "p90_step": 1.5,
+    "jumps_above_3": 0
+   },
+   "series": {
+    "n": 53,
+    "pairs": 48,
+    "median": 3.5,
+    "fit_residual_median": 6.64e-06,
+    "median_gap": 0.1015625,
+    "p90_gap": 0.21875,
+    "median_step": 0.5,
+    "p90_step": 1.5,
+    "jumps_above_3": 0
+   }
+  }
+ },
+ "reviewer": "User judged the overall revised visual result good. Candidate kept separate and opt-in. No changes to the approved default model.",
+ "limitations": [
+  "Only one sustained positive real sequence, localized camera and repeated roughly vertical posts. Not evidence for a general matte or three-dimensional reconstruction.",
+  "Near intersections, true distance and background appearance remain uncertain. Limited temporal look-ahead. No real PSNR available."
+ ],
+ "evidence": {
+  "output": "outputs/route3-pole-evidence-2026-12-22",
+  "summary": "outputs/route3-pole-evidence-2026-12-22/汇总.md",
+  "web": "rods/index.html#cross",
+  "clips": [
+   "rods/dog-agility-vda.mp4",
+   "rods/dog-agility-dpL.mp4"
+  ],
+  "scripts": [
+   "pole_trace",
+   "pole_ablate",
+   "pole_render --series",
+   "pole_measure",
+   "pole_scan",
+   "pole_review"
+  ],
+  "official_code": "src/ff_repeated_posts.py"
+ }
+}

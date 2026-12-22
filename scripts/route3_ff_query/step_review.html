@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>岩石边缘 · 分层与遮挡</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../review/style.css">
+<style>
+main{max-width:1700px}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(100%,max(650px,calc((100dvh - 307px)*2.1667)));margin:auto}
+figure{border-radius:7px;border:1px solid var(--line);background:var(--panel);overflow:hidden;min-width:0}
+figcaption{display:flex;padding:3px 7px;gap:6px;justify-content:space-between;align-items:center}
+figcaption a{font-size:12px}
+figcaption select{padding:2px 3px;border:none;font-size:14px;max-width:85%}
+figure.mid{border-color:#548d82}figure.mid select{color:var(--accent)}
+canvas{display:block;width:100%;aspect-ratio:13/9;cursor:zoom-in}
+#grid.zoom canvas{cursor:zoom-out}
+#bar{display:flex;align-items:center;max-width:1100px;margin:10px auto;gap:8px}
+#f{flex:1;min-width:75px}#counter{width:70px;text-align:center}
+#state{color:var(--accent)}#buttons{gap:6px}button{font-size:14px}
+.notice{max-width:1100px;margin:8px auto}
+.tag{color:var(--accent)}
+@media(max-width:900px){#grid{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}figure{order:var(--phone)}figcaption{padding:3px}figcaption select{font-size:12px;max-width:100%;width:100%}figcaption a{display:none}#bar{position:sticky;bottom:0;background:var(--bg);padding:7px 0;flex-wrap:wrap;gap:5px}#f{order:-1;min-width:100%}button{font-size:13px}}
+</style></head>
+<body><main>
+<header><h1>非主体断边 · 岩石连续 25 帧</h1><nav><a href="../rock/index.html#source">上轮光晕来源</a><a href="../review/index.html?clip=goat#six">原六格</a><a href="../review/lens.html#goat">原版调焦</a><button id="full">全屏</button></nav></header>
+<nav class="bar" id="buttons">
+<button data-mode="result">边缘对照</button><button data-mode="evidence">断边位置</button><button data-mode="layers">硬切与软分层</button><button data-mode="gate">断层可信度</button><button data-mode="temporal">邻帧补色</button><button data-mode="large">1.5 倍</button><button data-mode="pull">连续拉焦</button><button data-mode="strong">1.5 倍拉焦</button>
+</nav>
+<div class="line meta"><span id="note"></span><span id="state" role="status"></span></div>
+<div id="grid"></div>
+<div id="bar"><button id="play" class="primary">播放</button><button id="back" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button><input type="range" id="f" min="1" max="25" value="13" aria-label="帧"><output id="counter"></output><select id="rate" aria-label="速度"><option value="2">慢放</option><option value="6.25" selected>1/4 速</option><option value="12.5">1/2 速</option><option value="25">原速</option></select><button id="zoom">放大</button><button id="reset">还原</button></div>
+<p class="notice meta">上排 VDA，下排 Depth Pro 2 L。窄屏按左右配对。按 Z 或点击图片同步放大，空格播放，方向键逐帧。每格标题可以切换。</p>
+<details class="notice"><summary>版本与限制</summary>
+<p>原版为上一轮修正后的视频。上轮诊断只处理无高斯投影、且反查跨到近处的光线。新方案在渲染前估计局部近远两面，先补出远面，再从每个光圈位置做高斯投影。</p>
+<p>硬切用深度决定归属，软分层网络输出连续覆盖率。可信度版要求原片也支持这条深度变化。邻帧补色是独立对照，使用双向光流和深度核验，不使用 ATB 像素。所有版本均在实验目录，默认模型保留。</p>
+<p>同一行的原始控制为 K16。只有“边缘对照”里的 ATB 是对应 K16 的正式对比。1.5 倍和连续拉焦用于验证同一几何表面的复用。拉焦从第 5 帧开始，到第 21 帧结束。实拍没有光学真值。</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tags={raw:'原片',original:'原版',diagnostic:'上轮诊断',hard:'深度硬切',color:'颜色分层',net:'小网络分层',checked:'增加可信度判断',time:'邻帧补色',hidden:'只补深处',sensor:'局部抗锯齿',matte:'仅训练覆盖率',atb:'ATB · 1×',edge:'几何断边',coverage:'局部近层覆盖率',check:'可信度范围'};
+const presets={
+ result:[['diagnostic','net','atb'],'对比浅色边缘的小突起、轮廓是否连贯，以及岩石纹理是否保留。'],
+ evidence:[['edge','coverage','check'],'黄线是候选断边。中间越亮表示近面占比越大。右侧青色表示保留，红色表示降低使用权重。'],
+ layers:[['raw','net','hard'],'用同一条几何断边，比较连续覆盖率与二值切分。'],
+ gate:[['original','checked','net'],'比较可信度判断对真实断边和假台阶的取舍。'],
+ temporal:[['net','hidden','time'],'右侧用邻帧观测恢复远景。中间只允许在遮挡更深的位置使用邻帧。']
+};
+for(const [k,name] of [['large','1.5×'],['pull','拉焦'],['strong','拉焦 1.5×']]){
+ tags[k]='原版 · '+name;tags[k+'_net']='小网络 · '+name;tags[k+'_checked']='可信度 · '+name;
+ presets[k]=[[k,k+'_net',k+'_checked'],'同一组局部表面，仅改变镜头控制。实验候选，未写入默认模型。']
+}
+const config=new URLSearchParams(location.search);
+let f=Math.max(1,Math.min(25,parseInt(config.get('f'))||13)),zoomed=config.get('z')==='1';
+let mode='result',serial=0,playing=false,timer=null,offset=[0,0],aim=[148,99];
+const cache=new Map(),cells=[];
+function stop(){playing=false;clearTimeout(timer);$('play').textContent='播放'}
+function play(){if(playing){stop();return}playing=true;$('play').textContent='暂停';paint()}
+function move(step){stop();f=(f-1+step+25)%25+1;paint()}
+function get(url){
+ if(cache.has(url))return cache.get(url);
+ const img=new Image();img.src=url;
+ const promise=img.decode().then(()=>img).catch(e=>{cache.delete(url);throw e});
+ cache.set(url,promise);if(cache.size>150)cache.delete(cache.keys().next().value);return promise;
+}
+function magnify(x,y){
+ if(!zoomed){aim=[x,y];offset=[Math.round(Math.max(0,Math.min(130,x-65))),Math.round(Math.max(0,Math.min(90,y-45)))]}
+ zoomed=!zoomed;paint()
+}
+for(const [p,name] of [['vda','VDA'],['dpL','DP2 L']]){
+ for(let k=0;k<3;k++){
+  const box=document.createElement('figure'),caption=document.createElement('figcaption'),list=document.createElement('select'),img=document.createElement('canvas'),link=document.createElement('a');
+  box.style.setProperty('--phone',2*k+(p==='dpL'?1:0));box.className=k===1?'mid':'';
+  list.setAttribute('aria-label',name+' 第 '+(k+1)+' 列');
+  for(const [a,b] of Object.entries(tags))list.add(new Option(name+' · '+b,a));
+  list.onchange=()=>{stop();$('note').textContent='自选对照。确认每格的镜头档位一致后再比较。';paint()};
+  link.textContent='原图 ↗';link.rel='noopener';link.target='_blank';
+  img.width=260;img.height=180;
+  img.onclick=e=>{const rect=img.getBoundingClientRect();magnify((e.clientX-rect.left)/rect.width*260,(e.clientY-rect.top)/rect.height*180)};
+  caption.append(list,link);box.append(caption,img);$('grid').append(box);
+  cells.push({img,list,link,p,k});
+ }
+}
+function paths(j){return cells.map(c=>String(j).padStart(2,'0')+'-'+c.p+'-'+c.list.value+'.webp')}
+async function paint(){
+ const id=++serial,now=performance.now(),files=paths(f);
+ const delay=setTimeout(()=>{if(id===serial)$('state').textContent='同步中…'},120);
+ try{
+  const images=await Promise.all(files.map(get));
+  if(id!==serial)return;
+  $('grid').classList.toggle('zoom',zoomed);$('zoom').textContent=zoomed?'还原大小':'放大';
+  cells.forEach(({img,link},i)=>{
+   const ctx=img.getContext('2d');ctx.imageSmoothingEnabled=true;
+   if(zoomed)ctx.drawImage(images[i],offset[0],offset[1],130,90,0,0,260,180);
+   else ctx.drawImage(images[i],0,0);
+   link.href=files[i]
+  });
+  $('counter').textContent=f+' / 25';$('f').value=f;$('state').textContent='无损裁块 · 已同步';
+  for(const file of paths(f%25+1))get(file).catch(()=>{});
+  clearTimeout(timer);
+  if(playing)timer=setTimeout(()=>{f=f%25+1;paint()},Math.max(10,1000/+$('rate').value-(performance.now()-now)));
+ }catch(e){if(id===serial){stop();$('state').textContent='读取失败，点击重试';console.error(e)}}
+ finally{clearTimeout(delay)}
+}
+function set(){
+ stop();const h=location.hash.slice(1);mode=Object.hasOwn(presets,h)?h:'result';
+ for(const b of $('buttons').children)b.setAttribute('aria-pressed',b.dataset.mode===mode);
+ for(const c of cells)c.list.value=presets[mode][0][c.k];
+ $('note').textContent=presets[mode][1];paint();
+}
+for(const b of $('buttons').children)b.onclick=()=>{if(mode===b.dataset.mode)set();else location.hash=b.dataset.mode};
+$('play').onclick=play;$('back').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('f').oninput=()=>{stop();f=+$('f').value;paint()};$('reset').onclick=()=>{zoomed=false;f=13;set()};
+$('zoom').onclick=()=>magnify(...aim);$('state').onclick=paint;
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
+addEventListener('keydown',e=>{if(e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.key===' '){e.preventDefault();play()}
+ if(e.key.toLowerCase()==='z')magnify(...aim);
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}
+});
+addEventListener('hashchange',set);if(zoomed)offset=[83,54];set()
+</script></body></html>

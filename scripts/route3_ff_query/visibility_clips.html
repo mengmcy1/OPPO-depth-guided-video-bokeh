@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实拍 · 断边修正前后</title><link rel="icon" href="data:,"><link rel="stylesheet" href="../review/style.css">
+<style>
+main{max-width:1640px}h1{font-size:20px}.controls,header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+canvas{display:block;width:100%;border-radius:6px;object-fit:contain;cursor:zoom-in}
+#whole canvas{aspect-ratio:16/9}#patch canvas{aspect-ratio:13/9}
+caption,figcaption{display:flex;align-items:center;justify-content:space-between;padding:4px 0;gap:4px;font-size:14px}
+#time{flex:1;min-width:125px}#play, #position{min-width:62px}#status{color:var(--accent);font-size:13px}
+#wrap{width:min(100%,max(740px,calc((100dvh - 300px)*2.39)));margin:auto}#patch a{font-size:12px}
+#wrap.large{width:100%}#wrap.large #whole{display:none}#wrap.large canvas{cursor:zoom-out}#wrap.large #patch figcaption span{display:inline}
+.controls{margin:8px auto;max-width:1190px}#patch figcaption span{display:none}p{line-height:1.55}
+@media(max-width:950px){#wrap{width:100%}#position{min-width:42px}figcaption{font-size:12px}#patch figcaption span{display:none!important}#time{order:3;min-width:100%}.controls{gap:5px}button{font-size:13px}header nav{justify-content:start}.controls.playback{position:sticky;bottom:0;background:var(--bg);padding:8px 0}}
+</style></head>
+<body><main>
+<header><h1>断边修正 · 实拍连续 25 帧</h1><nav><a href="index.html">扩展集</a><a href="../steps-final/index.html#result">岩石与 ATB</a><a href="../steps-final/cards.html">合成对照</a></nav></header>
+<div class="controls"><label>片段 <select id="clip" aria-label="片段"></select></label>
+<label>深度先验 <select id="prior"><option value="dpL">Depth Pro 2 L</option><option value="vda">VDA</option></select></label>
+<button id="peak">查看重点帧</button><button id="zoom">放大局部</button><span id="status" role="status"></span></div>
+<div id="wrap"><div class="row" id="whole"></div><div class="row" id="patch"></div></div>
+<div class="controls playback"><button id="play" class="primary">播放</button><button id="back">←</button><button id="next">→</button><input type="range" id="time" min="1" max="25" value="13" aria-label="帧序号"><span id="position">– / 25</span><select aria-label="播放帧率" id="speed"><option value="5">5 fps</option><option value="12">12 fps</option><option value="24">24 fps</option></select><button id="full">全屏</button></div>
+<p id="note" class="controls"></p>
+<p class="meta controls">上方为 512 × 288 预览，细节以下方无损裁块为准。每个片段内的裁块保持固定，不跟随运动。Z 放大，空格播放，左右键逐帧。扩展集按变化最大的局部展示，不能把变化直接当成改善。</p>
+</main><script>
+const examples=__EXAMPLES__;
+const $=id=>document.getElementById(id);
+const names={'goat':'山羊 · 岩石','dog-agility':'绕杆 · 障碍杆','scooter-gray':'摩托 · 头盔','horsejump-low':'跳马 · 帽檐','stroller':'推车 · 边缘','swing':'秋千 · 支架'};
+const notes={'goat':'看第 12–13 帧的右侧斜边和第 24–25 帧的过渡。','dog-agility':'看白色杆两侧的细亮边，并留意是否整根杆的清晰度一致。','scooter-gray':'看头盔上沿和前沿。对比原片，判断亮边与失焦的变化。','horsejump-low':'注意骑手的帽子和浅色衣服是否连贯。','stroller':'查看近处轮廓与远处细节的交界。'};
+for (const k of Object.keys(examples)) $('clip').add(new Option(names[k]||k,k));
+const columns=['输入原片','原版','断边修正'];
+const cells=[],cache=new Map();
+let current=13,serial=0,timer=null,playing=false;
+for (const kind of ['view','patch']) for(let i=0;i<3;i++){
+ const cap=document.createElement('figcaption'),box=document.createElement('figure'),label=document.createElement('span'),canvas=document.createElement('canvas'),link=document.createElement('a');
+ label.textContent=columns[i];cap.append(label);
+ if(kind==='patch'){link.textContent='无损局部 ↗';link.target='_blank';link.rel='noopener';cap.append(link)}
+ canvas.width=kind==='patch'?260:512;canvas.height=kind==='patch'?180:288;
+ canvas.onclick=()=>zoom();box.append(cap,canvas);$(kind==='patch'?'patch':'whole').append(box);
+ cells.push({kind,canvas,link,i});
+}
+function stop(){clearTimeout(timer);playing=false;$('play').textContent='播放'}
+function zoom(){const active=$('wrap').classList.toggle('large');$('zoom').textContent=active?'查看全图':'放大局部'}
+function key(c,j){return $('clip').value+'/'+$('prior').value+'-'+String(j).padStart(2,'0')+'-'+c.kind+'-'+c.i+'.webp'}
+function get(k){if(cache.has(k)) return cache.get(k);
+ const im=new Image();im.src=k;
+ const q=im.decode().then(()=>im).catch(e=>{cache.delete(k);throw e});
+ cache.set(k,q);if(cache.size>315)cache.delete(cache.keys().next().value);return q;
+}
+async function draw(){
+ const id=++serial,now=performance.now(),paths=cells.map(c=>key(c,current));
+ const pending=setTimeout(()=>{if(id===serial)$('status').textContent='同步中…'},125);
+ try{
+  const data=await Promise.all(paths.map(get));
+  if(id!==serial)return;
+  const record=examples[$('clip').value][$('prior').value];
+  cells.forEach(({kind,canvas,link},i)=>{
+    const ctx=canvas.getContext('2d');ctx.drawImage(data[i],0,0);link.href=paths[i];
+    if(kind==='view'){ctx.strokeStyle='#55ead6';ctx.lineWidth=1;ctx.strokeRect(record[0][1]/2,record[0][0]/2,130,90)}
+  });
+  $('status').textContent='已同步';$('position').textContent=current+' / 25';$('time').value=current;
+  $('note').textContent=notes[$('clip').value]||'观察画面中标出的区域。';
+  for (const c of cells) get(key(c,current%25+1)).catch(()=>{});
+  clearTimeout(timer);if(playing)timer=setTimeout(()=>{current=current%25+1;draw()},Math.max(8,1000/+$('speed').value-(performance.now()-now)));
+ }catch(e){if(id===serial){stop();$('status').textContent='读取失败，点击重试'}}
+ finally{clearTimeout(pending)}
+}
+function peak(){stop();current=examples[$('clip').value][$('prior').value][1]||13;draw()}
+function load(){const code=location.hash.slice(1);$('clip').value=Object.hasOwn(examples,code)?code:Object.keys(examples)[0];peak()}
+function move(x){stop();current=(current+x+24)%25+1;draw()}
+$('clip').onchange=()=>location.hash=$('clip').value;$('prior').onchange=peak;
+$('time').oninput=()=>{stop();current=+$('time').value;draw()};$('peak').onclick=peak;
+$('play').onclick=()=>{if(playing){stop();return}playing=true;$('play').textContent='暂停';draw()};
+$('back').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('zoom').onclick=zoom;$('status').onclick=draw;
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
+addEventListener('hashchange',load);addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return;
+ if(e.key===' '){e.preventDefault();$('play').click()}else if(e.key.toLowerCase()==='z')zoom();
+ else if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}
+});load();
+</script></body></html>

@@ -1,0 +1,85 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>绕杆 · 前排遮挡复核</title><link rel="icon" href="data:,"><link rel="stylesheet" href="../review/style.css">
+<style>
+main{max-width:1530px}header,.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:21px}.toolbar,.meta{max-width:1170px;margin:9px auto}
+#layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;width:min(100%,max(740px,calc((100dvh - 260px)*1.91)));margin:auto}
+canvas{display:block;width:100%;cursor:zoom-in}.native{width:68%;max-width:440px;margin:6px auto 0}
+figure{border:1px solid var(--line);background:var(--panel);border-radius:8px;overflow:hidden;padding-bottom:5px}
+figure:last-child{border-color:var(--accent)}figcaption{display:flex;padding:4px;align-items:center;justify-content:space-between}
+select{font-size:14px;max-width:84%;padding:4px}figcaption a{font-size:12px}
+#layout.zoom{width:min(95%,1220px)}#layout.zoom .overview{display:none}#layout.zoom .native{width:100%;cursor:zoom-out}
+#state{color:var(--accent)}#index{width:62px;text-align:center}
+#timeline{flex:1;min-width:140px}.playback{max-width:980px}#play{min-width:62px}
+@media(max-width:800px){#layout{gap:4px;width:100%}.native{width:100%}figcaption a{display:none}figcaption select{max-width:100%;font-size:12px}.toolbar{gap:4px}button{font-size:13px}#timeline{min-width:100%;order:4}.playback{position:sticky;bottom:0;padding:6px 0;background:var(--bg)}}
+</style></head><body><main>
+<header><h1>绕杆 · 前排虚化复核</h1><nav><a href="../steps-more/clips.html#dog-agility">上一轮实拍</a><a href="../steps-final/index.html">岩石</a><button id="full">全屏</button></nav></header>
+<div id="bars" class="toolbar"><button data-name="front">最近杆</button><button data-name="cross">第二根 · 狗身交叉</button><button data-name="third">第三根 · 狗头交叉</button><button data-name="fourth">第四根</button></div>
+<div class="toolbar"><label>先验 <select id="prior"><option value="dpL">Depth Pro 2 L</option><option value="vda">VDA</option></select></label>
+<button id="reset">原片对照</button><button id="ablate">半径对照</button><button id="end">跨帧对照</button>
+<button id="zoom">放大局部</button><span id="state"></span></div>
+<div id="layout"></div>
+<div class="toolbar playback"><button class="primary" id="play">播放</button><button id="prev">←</button><button id="next">→</button>
+<input id="timeline" aria-label="帧序号" type="range" min="1" max="25"><span id="index"></span><select id="rate"><option value="5">5 fps</option><option value="12">12 fps</option><option value="24">24 fps</option></select><button id="peak">重点帧</button></div>
+<p class="meta" id="note"></p>
+<p class="meta">上方全图是 512 × 288 预览，下方无损裁块跟着同一根杆移动。按 Z 或点图放大，空格播放，左右键逐帧。原片自带运动模糊，实拍没有虚化真值。</p>
+</main><script>
+const meta=__METADATA__;
+const $=id=>document.getElementById(id);
+const tags={raw:"输入原片",current:"上轮修正",series:"整杆修正",radius:"只改近层半径",allowed:"限近层接管",none:"关闭近遮挡",post:"逐帧整杆修正"};
+const modes={front:[0,4,"看最靠近镜头的杆，白色和红色两段是否都有自然的虚化，是否还残留两条细线。"],
+cross:[1,13,"看第 9–15 帧，重点观察杆的红白交界、狗背前方的细线，以及杆上下两段的清晰度。"],
+third:[2,4,"看第 3–7 帧，狗从杆后移到杆前，观察杆的清晰度变化和遮挡先后。"],
+fourth:[3,10,"看右侧的杆与后面几根杆是否连续变虚，尤其留意第 10 帧。"]};
+let running=false,serial=0,timer=null,mode='cross',j=13;const images=new Map(),cells=[];
+for(const [i,k]of ['raw','current','series'].entries()){
+ const box=document.createElement('figure'),cap=document.createElement('figcaption'),sel=document.createElement('select'),link=document.createElement('a');
+ for(const [key,name]of Object.entries(tags))sel.add(new Option(name,key));sel.value=k;
+ sel.setAttribute('aria-label','第 '+(i+1)+' 列');sel.onchange=()=>{pause();draw()};
+ link.textContent='原图 ↗';link.target='_blank';link.rel='noopener';cap.append(sel,link);box.append(cap);
+ function canvas(w,h,cls){const c=document.createElement('canvas');c.width=w;c.height=h;c.className=cls;c.onclick=zoom;box.append(c);return c}
+ cells.push({sel,link,all:canvas(512,288,'overview'),crop:canvas(220,322,'native')});$('layout').append(box);
+}
+function pause(){running=false;clearTimeout(timer);$('play').textContent='播放'}
+function move(s){pause();j=(j+s+24)%25+1;draw()}
+function path(c,k){const base=$('prior').value+'-'+String(k).padStart(2,'0')+'-'+c.sel.value+'-';return [base+'view.webp',base+modes[mode][0]+'.webp']}
+function request(key){
+ if(images.has(key))return images.get(key);const img=new Image();img.src=key;
+ const p=img.decode().then(()=>img).catch(e=>{images.delete(key);throw e});images.set(key,p);
+ if(images.size>330)images.delete(images.keys().next().value);return p;
+}
+async function draw(){
+ const id=++serial,t=performance.now(),files=cells.flatMap(c=>path(c,j));
+ const pending=setTimeout(()=>{if(serial===id)$('state').textContent='同步中…'},130);
+ try{
+  const data=await Promise.all(files.map(request));if(id!==serial)return;
+  const rect=meta[$('prior').value][j-1][modes[mode][0]];
+  cells.forEach((c,i)=>{
+    let ctx=c.all.getContext('2d');ctx.drawImage(data[i*2],0,0);
+    ctx.strokeStyle='#6ef1dc';ctx.strokeRect(...rect.map(x=>x/2));
+    c.crop.getContext('2d').drawImage(data[i*2+1],0,0);c.link.href=files[i*2+1]
+  });
+  $('state').textContent='已同步';$('timeline').value=j;$('index').textContent=j+' / 25';
+  for(const f of cells.flatMap(c=>path(c,j%25+1)))request(f).catch(()=>{});
+  clearTimeout(timer);if(running)timer=setTimeout(()=>{j=j%25+1;draw()},Math.max(8,1000/+$('rate').value-performance.now()+t));
+ }catch(e){if(id===serial){pause();$('state').textContent='读取失败，点击重试'}}
+ finally{clearTimeout(pending)}
+}
+function set(){pause();mode=Object.hasOwn(modes,location.hash.substring(1))?location.hash.substring(1):'cross';
+ for(const b of $('bars').children)b.setAttribute("aria-pressed",b.dataset.name===mode);
+ j=modes[mode][1];$('note').textContent=modes[mode][2];draw()}
+for(const b of $('bars').children)b.onclick=()=>{if(b.dataset.name===mode)set();else location.hash=b.dataset.name};
+function assign(keys){pause();cells.forEach((c,i)=>c.sel.value=keys[i]);draw()}
+function zoom(){const large=$('layout').classList.toggle('zoom');$('zoom').textContent=large?'还原大小':'放大局部'}
+$('zoom').onclick=zoom;$('peak').onclick=set;$('reset').onclick=()=>assign(['raw','current','series']);
+$('ablate').onclick=()=>assign(['current','radius','series']);$('end').onclick=()=>assign(['current','post','series']);
+$('prior').onchange=()=>{pause();draw()};$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('timeline').oninput=()=>{pause();j=+$('timeline').value;draw()};$('state').onclick=draw;
+$('play').onclick=()=>{if(running){pause();return}running=true;$('play').textContent='暂停';draw()};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return;
+ if(e.key===' '){e.preventDefault();$('play').click()}else if(e.key.toLowerCase()==='z')zoom();
+ else if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}
+});addEventListener('hashchange',set);set()
+</script></body></html>
