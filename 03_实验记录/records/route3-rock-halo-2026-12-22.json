@@ -1,0 +1,1723 @@
+{
+ "id": "route3-rock-halo-2026-12-22",
+ "date": "2026-12-22",
+ "code_base": "ed90310",
+ "status": "diagnostic_only",
+ "question": "山羊左下浅色岩石在 DP2 L 或增大光圈后出现光晕。核对两套先验的实际强度、后层光线取色与 ATB 差异。",
+ "inputs": {
+  "source": "outputs/route3-ff-edge-repair-2026-12-21/dual-real",
+  "synthetic": "analytic constant two-plane step",
+  "inputs_wh": [
+   1280,
+   720
+  ],
+  "output_wh": [
+   1024,
+   576
+  ],
+  "priors": [
+   "vda",
+   "dpL"
+  ],
+  "lens": "K16, 32 split samples, fixed subject focus",
+  "baselines": "Corrected motion_gs and fresh official ATB W4/O2/D2, same disparity and focus within prior.",
+  "strength_clips": [
+   "blackswan",
+   "goat",
+   "dog",
+   "libby"
+  ],
+  "primary": "goat",
+  "frames_per_clip": 25,
+  "split": "Four previously reviewed DAVIS clips. No training, no sealed scenes."
+ },
+ "protocol": {
+  "strength": "Common far background (both predicted farther than focus, >24 px outside same predicted mask and image border, then erode 2 px). Up to 8000 pixels per frame, seed 532+j. Fit a uniform disk on 8-bit display luminance, 0 to 20 px step 0.5. Fits [Y MSE, spatial difference MSE], clip medians. Do not interpret as calibrated optics.",
+  "sign": "rear CoC = unit radius * (1 - rear relative disparity), positive behind focus. Horizontal bidirectional displacement difference at one unit horizontal pupil offset = absolute difference of the signed displacements.",
+  "edge": "f013 bright right rock edge traced in original RGB, translated via normalized template matching then adjusted by an RGB-only path. Approximate inspection contour, no GT mask. 86 rows 434..519 relative to the f013 view. Offsets measured horizontally, to the right positive. 344 pixels in 3..6 band per frame. Equal frame weights.",
+  "bands_px": {
+   "near": [
+    -12,
+    -4
+   ],
+   "inner": [
+    -6,
+    -3
+   ],
+   "outer": [
+    3,
+    6
+   ],
+   "away": [
+    17,
+    23
+   ],
+   "far": [
+    7,
+    15
+   ]
+  },
+  "jump": "Far minus near median signed CoC. Frame-wise diagnostic aperture ratios never used for method scoring.",
+  "interventions": {
+   "one": "nominal",
+   "large": "1.5x",
+   "half": "0.5x",
+   "local8": "far side 8 px",
+   "jump8": "signed step 8 px",
+   "local12": "far side 12 px",
+   "jump12": "signed step 12 px",
+   "scaled": "constant per-prior gain computed from the common far background ATB-to-ours fitted radius ratio",
+   "plain": "disable prefilter",
+   "dense": "256 pupil points with 256-point prefilter",
+   "dense32": "256 points, retain 32-point prefilter"
+  },
+  "fields": {
+   "miss": "Average fraction of rays with rasterized alpha <=1e-6 on rear sheet.",
+   "cross": "Fraction of all rays with a miss AND fallback endpoint nearer by over 3 nominal px.",
+   "from_rock": "Estimated total rock weight. Binary source tag as extra channels passed through identical prefilter, projection and bilinear backward lookup. No effect on RGB or alpha.",
+   "hit_rock": "Direct rock-tag weight",
+   "miss_rock": "Rock-tag weight through missing-ray fallback only. Not a fraction of error.",
+   "miss_rock_eroded": "move source mask one pixel left",
+   "miss_rock_expanded": "move source mask one pixel right",
+   "miss_only": "Base rock weight minus rock weight using only valid hits",
+   "normal": "Mean output luma in display gray levels",
+   "valid": "Average only rays with hits",
+   "redirect": "For cross rays only, use the mean of valid rays at that pixel. Not a physical estimate of the occluded color.",
+   "center": "Replace cross rays by prefiltered center texture.",
+   "band_relief": "normal - redirect, display gray levels",
+   "excess_relative_to_atb": "(normal outer - normal away) - (ATB outer - ATB away). A contrast proxy, not absolute quality.",
+   "cross_only_relative_to_atb": "Same contrast with redirect instead of normal."
+  },
+  "card": "Opaque focused constant bright half-plane in front of a uniform dark plane. Simulate a step within the rear sheet vs physical separation. Values normal, valid, redirect, center, separate are deviations from known pinhole reference. See halo_trace.card."
+ },
+ "outcome": {
+  "strength": {
+   "blackswan": {
+    "common_pixel_count_range": [
+     296544,
+     341105
+    ],
+    "vda": {
+     "median_gap": 11.764170097108988,
+     "median_far": 12.772561114632651,
+     "median_exterior": 11.87132812171477,
+     "ours": {
+      "fit_median": [
+       13.5,
+       13.5
+      ],
+      "fit_q25_q75": [
+       [
+        13.5,
+        13.5
+       ],
+       [
+        13.5,
+        13.5
+       ]
+      ],
+      "retention": {
+       "far": 0.061846871671151674,
+       "exterior": 0.09902797456768406
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       11.0,
+       11.0
+      ],
+      "fit_q25_q75": [
+       [
+        10.5,
+        10.5
+       ],
+       [
+        11.0,
+        11.0
+       ]
+      ],
+      "retention": {
+       "far": 0.06569388987859194,
+       "exterior": 0.1145146462552041
+      }
+     }
+    },
+    "dpL": {
+     "median_gap": 7.895813205268242,
+     "median_far": 7.8130940428111435,
+     "median_exterior": 6.88219592257844,
+     "ours": {
+      "fit_median": [
+       8.5,
+       8.5
+      ],
+      "fit_q25_q75": [
+       [
+        8.5,
+        8.0
+       ],
+       [
+        9.0,
+        9.0
+       ]
+      ],
+      "retention": {
+       "far": 0.14322099430993274,
+       "exterior": 0.20976673689870473
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       7.0,
+       6.5
+      ],
+      "fit_q25_q75": [
+       [
+        6.5,
+        6.5
+       ],
+       [
+        7.0,
+        7.0
+       ]
+      ],
+      "retention": {
+       "far": 0.16164063362345948,
+       "exterior": 0.22569548384551097
+      }
+     }
+    },
+    "dpL_stronger_equal_weaker": [
+     [
+      0,
+      0,
+      25
+     ],
+     [
+      0,
+      0,
+      25
+     ]
+    ]
+   },
+   "goat": {
+    "common_pixel_count_range": [
+     296700,
+     364454
+    ],
+    "vda": {
+     "median_gap": 8.562455844450758,
+     "median_far": 8.640810644542732,
+     "median_exterior": 8.327391444174836,
+     "ours": {
+      "fit_median": [
+       8.5,
+       8.5
+      ],
+      "fit_q25_q75": [
+       [
+        8.0,
+        8.0
+       ],
+       [
+        9.0,
+        9.0
+       ]
+      ],
+      "retention": {
+       "far": 0.0975581235228406,
+       "exterior": 0.20259545407979795
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       7.0,
+       7.0
+      ],
+      "fit_q25_q75": [
+       [
+        7.0,
+        7.0
+       ],
+       [
+        7.5,
+        7.5
+       ]
+      ],
+      "retention": {
+       "far": 0.11417259733551449,
+       "exterior": 0.20926590158946481
+      }
+     }
+    },
+    "dpL": {
+     "median_gap": 12.67421408729721,
+     "median_far": 12.67421408729721,
+     "median_exterior": 12.67421408729721,
+     "ours": {
+      "fit_median": [
+       12.5,
+       12.5
+      ],
+      "fit_q25_q75": [
+       [
+        12.0,
+        12.5
+       ],
+       [
+        12.5,
+        13.0
+       ]
+      ],
+      "retention": {
+       "far": 0.09016687321967316,
+       "exterior": 0.19897468604382124
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       10.0,
+       10.5
+      ],
+      "fit_q25_q75": [
+       [
+        10.0,
+        10.0
+       ],
+       [
+        10.0,
+        10.5
+       ]
+      ],
+      "retention": {
+       "far": 0.0952396699274823,
+       "exterior": 0.20407416275311172
+      }
+     }
+    },
+    "dpL_stronger_equal_weaker": [
+     [
+      25,
+      0,
+      0
+     ],
+     [
+      25,
+      0,
+      0
+     ]
+    ]
+   },
+   "dog": {
+    "common_pixel_count_range": [
+     203425,
+     350632
+    ],
+    "vda": {
+     "median_gap": 4.968356423891942,
+     "median_far": 4.875331646352747,
+     "median_exterior": 3.2932326591656547,
+     "ours": {
+      "fit_median": [
+       4.5,
+       3.5
+      ],
+      "fit_q25_q75": [
+       [
+        4.0,
+        3.0
+       ],
+       [
+        4.5,
+        3.5
+       ]
+      ],
+      "retention": {
+       "far": 0.3073109036576057,
+       "exterior": 0.38839939219935365
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       3.5,
+       3.0
+      ],
+      "fit_q25_q75": [
+       [
+        3.5,
+        3.0
+       ],
+       [
+        3.5,
+        3.0
+       ]
+      ],
+      "retention": {
+       "far": 0.33161453096150706,
+       "exterior": 0.39337094873343526
+      }
+     }
+    },
+    "dpL": {
+     "median_gap": 4.130535970688494,
+     "median_far": 4.406002064761841,
+     "median_exterior": 2.921396037589186,
+     "ours": {
+      "fit_median": [
+       4.0,
+       3.5
+      ],
+      "fit_q25_q75": [
+       [
+        3.5,
+        3.0
+       ],
+       [
+        5.0,
+        4.0
+       ]
+      ],
+      "retention": {
+       "far": 0.33026850506638716,
+       "exterior": 0.4087990545135951
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       3.5,
+       3.0
+      ],
+      "fit_q25_q75": [
+       [
+        3.0,
+        3.0
+       ],
+       [
+        4.0,
+        3.0
+       ]
+      ],
+      "retention": {
+       "far": 0.3470496498601787,
+       "exterior": 0.40835659868610547
+      }
+     }
+    },
+    "dpL_stronger_equal_weaker": [
+     [
+      6,
+      5,
+      14
+     ],
+     [
+      7,
+      7,
+      11
+     ]
+    ]
+   },
+   "libby": {
+    "common_pixel_count_range": [
+     156575,
+     313051
+    ],
+    "vda": {
+     "median_gap": 1.704671359840972,
+     "median_far": 1.8598883010831693,
+     "median_exterior": 1.5872194733731062,
+     "ours": {
+      "fit_median": [
+       2.0,
+       2.0
+      ],
+      "fit_q25_q75": [
+       [
+        2.0,
+        2.0
+       ],
+       [
+        2.0,
+        2.0
+       ]
+      ],
+      "retention": {
+       "far": 0.5500734097394419,
+       "exterior": 0.6018336754961333
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       2.0,
+       2.0
+      ],
+      "fit_q25_q75": [
+       [
+        2.0,
+        2.0
+       ],
+       [
+        2.0,
+        2.0
+       ]
+      ],
+      "retention": {
+       "far": 0.5336227572648551,
+       "exterior": 0.5455552009783523
+      }
+     }
+    },
+    "dpL": {
+     "median_gap": 0.9589413031856212,
+     "median_far": 1.1022639857738563,
+     "median_exterior": 0.8837833789373997,
+     "ours": {
+      "fit_median": [
+       1.5,
+       1.0
+      ],
+      "fit_q25_q75": [
+       [
+        1.0,
+        1.0
+       ],
+       [
+        1.5,
+        1.5
+       ]
+      ],
+      "retention": {
+       "far": 0.6859415006360716,
+       "exterior": 0.7536936700726784
+      }
+     },
+     "ATB": {
+      "fit_median": [
+       1.5,
+       1.5
+      ],
+      "fit_q25_q75": [
+       [
+        1.5,
+        1.5
+       ],
+       [
+        1.5,
+        1.5
+       ]
+      ],
+      "retention": {
+       "far": 0.5848630745975981,
+       "exterior": 0.6032396856543533
+      }
+     }
+    },
+    "dpL_stronger_equal_weaker": [
+     [
+      0,
+      1,
+      24
+     ],
+     [
+      0,
+      1,
+      24
+     ]
+    ]
+   }
+  },
+  "rock": {
+   "vda": {
+    "one": {
+     "near": 0.8211049910262227,
+     "far": 7.360278606414795,
+     "jump": 6.539173615388572,
+     "gain": 1.0,
+     "outer": {
+      "miss": 0.06477107558139536,
+      "cross": 0.0611155523255814,
+      "no_hit": 0.0,
+      "from_rock": 0.06571780930566867,
+      "hit_rock": 0.0130839918153901,
+      "miss_rock": 0.05263381773357009,
+      "miss_rock_eroded": 0.03691992208722142,
+      "miss_rock_expanded": 0.06219110015552982,
+      "miss_only": 0.05165212907170914,
+      "normal": 119.91447191903757,
+      "valid": 114.28894314433255,
+      "redirect": 114.34189316416897,
+      "center": 114.14635022717853
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 109.27921039936153
+     },
+     "band_relief": {
+      "outer_shift_minus1": 7.533744759670522,
+      "outer": 5.572578754868619,
+      "outer_shift_plus1": 3.393750233317528,
+      "away": 0.0,
+      "inner": 0.03320942013762647
+     },
+     "excess_relative_to_atb": 6.436777477327772,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 0.8641987224591532,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "local8": {
+     "near": 0.8428231050849052,
+     "far": 8.0,
+     "jump": 7.157176894915094,
+     "gain": 1.0944347492510176,
+     "outer": {
+      "miss": 0.07978924418604652,
+      "cross": 0.07611918604651162,
+      "no_hit": 0.0,
+      "from_rock": 0.08120662577901949,
+      "hit_rock": 0.014673953949866642,
+      "miss_rock": 0.06653267203381953,
+      "miss_rock_eroded": 0.04861469834155682,
+      "miss_rock_expanded": 0.077169545532863,
+      "miss_only": 0.06531598010655137,
+      "normal": 121.73586157599162,
+      "valid": 114.67509395865507,
+      "redirect": 114.7340665143035,
+      "center": 114.50865562172822
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 109.27921039936153
+     },
+     "band_relief": {
+      "outer_shift_minus1": 8.937731694953387,
+      "outer": 7.00179506168809,
+      "outer_shift_plus1": 4.712695511219111,
+      "away": 0.0,
+      "inner": 0.040767316596452476
+     },
+     "excess_relative_to_atb": 8.113701887415889,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 1.1119068257277984,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "jump8": {
+     "near": 1.007232033944276,
+     "far": 9.007232033944275,
+     "jump": 8.0,
+     "gain": 1.223624187643126,
+     "outer": {
+      "miss": 0.09811773255813953,
+      "cross": 0.09441860465116278,
+      "no_hit": 0.0,
+      "from_rock": 0.10551170405869359,
+      "hit_rock": 0.020337694024233577,
+      "miss_rock": 0.0851740104540129,
+      "miss_rock_eroded": 0.06736141840051034,
+      "miss_rock_expanded": 0.09517030307054512,
+      "miss_only": 0.08300363058651453,
+      "normal": 124.44504805365274,
+      "valid": 115.66383688638378,
+      "redirect": 115.71098246818364,
+      "center": 115.32242258116257
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 109.27921039936153
+     },
+     "band_relief": {
+      "outer_shift_minus1": 10.272768059663996,
+      "outer": 8.734065585469091,
+      "outer_shift_plus1": 6.638347431449002,
+      "away": 0.00029322120438450837,
+      "inner": 0.04124767303466797
+     },
+     "excess_relative_to_atb": 10.507647636134761,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 1.7738752718700532,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "scaled": {
+     "near": 0.6762041102568892,
+     "far": 6.061405911165126,
+     "jump": 5.385201800908235,
+     "gain": 0.823529411764706,
+     "outer": {
+      "miss": 0.03904433139534884,
+      "cross": 0.036166424418604654,
+      "no_hit": 0.0,
+      "from_rock": 0.03653067188613468,
+      "hit_rock": 0.00816694347406368,
+      "miss_rock": 0.028363728474473535,
+      "miss_rock_eroded": 0.01684601899155688,
+      "miss_rock_expanded": 0.03685160651057726,
+      "miss_only": 0.027991114908504335,
+      "normal": 116.35140557311303,
+      "valid": 113.23599418551423,
+      "redirect": 113.27551860720612,
+      "center": 113.18082341748615
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 109.27921039936153
+     },
+     "band_relief": {
+      "outer_shift_minus1": 4.914230612821357,
+      "outer": 3.075886965906897,
+      "outer_shift_plus1": 1.4273959394942881,
+      "away": 0.0,
+      "inner": 0.02655499835346973
+     },
+     "excess_relative_to_atb": 3.376649053073007,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 0.3007620871661101,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "large": {
+     "near": 1.2316574865393342,
+     "far": 11.040417909622192,
+     "jump": 9.808760423082859,
+     "gain": 1.5,
+     "outer": {
+      "miss": 0.1332376453488372,
+      "cross": 0.1299345930232558,
+      "no_hit": 0.0,
+      "from_rock": 0.1505719736253985,
+      "hit_rock": 0.0291067228499432,
+      "miss_rock": 0.12146525122648459,
+      "miss_rock_eroded": 0.10419439312574268,
+      "miss_rock_expanded": 0.13044204813041463,
+      "miss_only": 0.11725606782074323,
+      "normal": 129.26682694102442,
+      "valid": 117.1474672911888,
+      "redirect": 117.19112089201461,
+      "center": 116.55215211025502
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 109.27921039936153
+     },
+     "band_relief": {
+      "outer_shift_minus1": 12.969080195759616,
+      "outer": 12.075706049009812,
+      "outer_shift_plus1": 10.280002751904865,
+      "away": 0.006183852895945847,
+      "inner": 0.04569325025691569
+     },
+     "excess_relative_to_atb": 14.963873642829565,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 2.894351446715699,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "rescaled_fit": [
+     7.0,
+     7.0
+    ],
+    "frame13": {
+     "one": {
+      "outer": {
+       "miss": 0.07639898255813954,
+       "cross": 0.07267441860465117,
+       "no_hit": 0.0,
+       "from_rock": 0.06205258292754981,
+       "hit_rock": 0.004064893240839069,
+       "miss_rock": 0.0579876903462779,
+       "miss_rock_eroded": 0.03834838113008219,
+       "miss_rock_expanded": 0.07111151442075447,
+       "miss_only": 0.0577388215685504,
+       "normal": 114.96831190863321,
+       "valid": 107.77194850389347,
+       "redirect": 107.83776536098746,
+       "center": 107.63334926339083
+      },
+      "near": 0.7857416868209839,
+      "far": 7.308779239654541,
+      "jump": 6.523037552833557
+     },
+     "half": {
+      "outer": {
+       "miss": 0.007176598837209302,
+       "cross": 0.005813953488372093,
+       "no_hit": 0.0,
+       "from_rock": 0.0012120097855740002,
+       "hit_rock": 0.00012848471280878275,
+       "miss_rock": 0.0010835250869602377,
+       "miss_rock_eroded": 4.363693969783041e-05,
+       "miss_rock_expanded": 0.0053180815418082,
+       "miss_only": 0.001083246137371295,
+       "normal": 104.82307944186898,
+       "valid": 104.60470150792321,
+       "redirect": 104.61648632759271,
+       "center": 104.61228574708451
+      },
+      "near": 0.39287084341049194,
+      "far": 3.6543896198272705,
+      "jump": 3.2615187764167786
+     },
+     "large": {
+      "outer": {
+       "miss": 0.1478015988372093,
+       "cross": 0.14398619186046513,
+       "no_hit": 0.0,
+       "from_rock": 0.14394737894885068,
+       "hit_rock": 0.013354169729598226,
+       "miss_rock": 0.13059320995519155,
+       "miss_rock_eroded": 0.10969543088021753,
+       "miss_rock_expanded": 0.14337726557345756,
+       "miss_only": 0.1284417114328853,
+       "normal": 125.9462627144747,
+       "valid": 111.67276582052541,
+       "redirect": 111.71810580408851,
+       "center": 110.87530025216036
+      },
+      "near": 1.1786125302314758,
+      "far": 10.963168859481812,
+      "jump": 9.784556329250336
+     },
+     "local8": {
+      "outer": {
+       "miss": 0.09347747093023256,
+       "cross": 0.09102470930232558,
+       "no_hit": 0.0,
+       "from_rock": 0.08089292884314588,
+       "hit_rock": 0.005814672057961855,
+       "miss_rock": 0.07507825708991221,
+       "miss_rock_eroded": 0.052554136176032655,
+       "miss_rock_expanded": 0.08936789416881322,
+       "miss_only": 0.07453917637584975,
+       "normal": 117.37913439994635,
+       "valid": 108.50647728942161,
+       "redirect": 108.54458190119544,
+       "center": 108.20018972352494
+      },
+      "near": 0.8600524504096233,
+      "far": 8.0,
+      "jump": 7.139947549590377
+     },
+     "local12": {
+      "outer": {
+       "miss": 0.16424418604651161,
+       "cross": 0.1620639534883721,
+       "no_hit": 0.0,
+       "from_rock": 0.16675134654005253,
+       "hit_rock": 0.01634256997359784,
+       "miss_rock": 0.15040877721337384,
+       "miss_rock_eroded": 0.129738568109027,
+       "miss_rock_expanded": 0.1606468859908366,
+       "miss_only": 0.14749055384485008,
+       "normal": 128.673457056977,
+       "valid": 112.77690798737282,
+       "redirect": 112.81228014480236,
+       "center": 111.6858299388442
+      },
+      "near": 1.290078675614435,
+      "far": 12.0,
+      "jump": 10.709921324385565
+     },
+     "jump8": {
+      "outer": {
+       "miss": 0.11210029069767442,
+       "cross": 0.10737645348837209,
+       "no_hit": 0.0,
+       "from_rock": 0.10263084796053173,
+       "hit_rock": 0.008355524308549595,
+       "miss_rock": 0.09427532392236593,
+       "miss_rock_eroded": 0.0725521486102613,
+       "miss_rock_expanded": 0.10697837645441956,
+       "miss_only": 0.09334686903419871,
+       "normal": 120.4091258603473,
+       "valid": 109.42822766858478,
+       "redirect": 109.49148357746213,
+       "center": 109.00708808455356
+      },
+      "near": 0.9636512811178453,
+      "far": 8.963651281117846,
+      "jump": 8.0
+     },
+     "jump12": {
+      "outer": {
+       "miss": 0.17523619186046513,
+       "cross": 0.17232921511627908,
+       "no_hit": 0.0,
+       "from_rock": 0.18266335049600796,
+       "hit_rock": 0.021020525002658826,
+       "miss_rock": 0.1616428255125187,
+       "miss_rock_eroded": 0.14484986065627012,
+       "miss_rock_expanded": 0.17152104810486699,
+       "miss_only": 0.15737907401134454,
+       "normal": 130.98293410900027,
+       "valid": 114.24283256087192,
+       "redirect": 114.28923376216444,
+       "center": 112.86341130456259
+      },
+      "near": 1.4454769216767678,
+      "far": 13.445476921676768,
+      "jump": 12.0
+     },
+     "plain": {
+      "outer": {
+       "miss": 0.07639898255813954,
+       "cross": 0.07267441860465117,
+       "no_hit": 0.0,
+       "from_rock": 0.06173455258587722,
+       "hit_rock": 0.0037761701691928213,
+       "miss_rock": 0.057958382321250904,
+       "miss_rock_eroded": 0.03834712079358639,
+       "miss_rock_expanded": 0.07118237022510839,
+       "miss_only": 0.05772526183051902,
+       "normal": 114.92922762937324,
+       "valid": 107.74433211393135,
+       "redirect": 107.80880595362464,
+       "center": 107.60080590359
+      },
+      "near": 0.7857416868209839,
+      "far": 7.308779239654541,
+      "jump": 6.523037552833557
+     },
+     "dense": {
+      "outer": {
+       "miss": 0.0797828851744186,
+       "cross": 0.07696675145348837,
+       "no_hit": 0.0,
+       "from_rock": 0.06591450621517926,
+       "hit_rock": 0.004433059205838335,
+       "miss_rock": 0.06148144709173763,
+       "miss_rock_eroded": 0.040494337264262444,
+       "miss_rock_expanded": 0.07536390995021996,
+       "miss_only": 0.06114000844874764,
+       "normal": 115.4181055689967,
+       "valid": 107.8488321526106,
+       "redirect": 107.90158493574276,
+       "center": 107.64450621050457
+      },
+      "near": 0.7857416868209839,
+      "far": 7.308779239654541,
+      "jump": 6.523037552833557
+     },
+     "dense32": {
+      "outer": {
+       "miss": 0.0797828851744186,
+       "cross": 0.07696675145348837,
+       "no_hit": 0.0,
+       "from_rock": 0.06615271721213478,
+       "hit_rock": 0.004645532739857992,
+       "miss_rock": 0.061507184935010936,
+       "miss_rock_eroded": 0.04049591122331654,
+       "miss_rock_expanded": 0.07526482611061765,
+       "miss_only": 0.061149478153678626,
+       "normal": 115.46200687940731,
+       "valid": 107.93892509992733,
+       "redirect": 107.97089887219806,
+       "center": 107.70453830097996
+      },
+      "near": 0.7857416868209839,
+      "far": 7.308779239654541,
+      "jump": 6.523037552833557
+     }
+    },
+    "point13": {
+     "x": 195,
+     "y": 456,
+     "reference": {
+      "raw": 89.9229965209961,
+      "atb": 83.60700225830078
+     },
+     "one": {
+      "miss": 0.0625,
+      "cross": 0.0625,
+      "no_hit": 0.0,
+      "from_rock": 0.06564760208129883,
+      "hit_rock": 0.003147596726194024,
+      "miss_rock": 0.0625,
+      "miss_rock_eroded": 0.03759574890136719,
+      "miss_rock_expanded": 0.0625,
+      "miss_only": 0.062290165573358536,
+      "normal": 101.54700469970703,
+      "valid": 92.72100067138672,
+      "redirect": 92.72100067138672,
+      "center": 92.02000427246094
+     }
+    }
+   },
+   "dpL": {
+    "one": {
+     "near": -0.3917322089523077,
+     "far": 12.688695945739745,
+     "jump": 13.080428154692054,
+     "gain": 1.0,
+     "outer": {
+      "miss": 0.18426235465116278,
+      "cross": 0.18378997093023258,
+      "no_hit": 0.0,
+      "from_rock": 0.23058035728595205,
+      "hit_rock": 0.05068314953300172,
+      "miss_rock": 0.17989720817178834,
+      "miss_rock_eroded": 0.1665531258590433,
+      "miss_rock_expanded": 0.18295733636028547,
+      "miss_only": 0.1686477577079409,
+      "normal": 136.47069076892942,
+      "valid": 119.5075996700553,
+      "redirect": 119.51879152963328,
+      "center": 118.28041107089021
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 108.65450560902441
+     },
+     "band_relief": {
+      "outer_shift_minus1": 18.573252089744397,
+      "outer": 16.951899239296136,
+      "outer_shift_plus1": 14.80579853501431,
+      "away": 0.018605371012640717,
+      "inner": 0.11743406340133447
+     },
+     "excess_relative_to_atb": 23.062835479051955,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 6.1295416107684675,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "local8": {
+     "near": -0.25866711917597635,
+     "far": 8.0,
+     "jump": 8.258667119175977,
+     "gain": 0.6313234113835253,
+     "outer": {
+      "miss": 0.09165334302325583,
+      "cross": 0.09132267441860466,
+      "no_hit": 0.0,
+      "from_rock": 0.11651007969498499,
+      "hit_rock": 0.031142931031812718,
+      "miss_rock": 0.08536714897231132,
+      "miss_rock_eroded": 0.06361060403635699,
+      "miss_rock_expanded": 0.09043888675009568,
+      "miss_only": 0.08195730175045622,
+      "normal": 125.06620051805363,
+      "valid": 116.41919148556022,
+      "redirect": 116.43132357486458,
+      "center": 115.96470460137657
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 108.65450560902441
+     },
+     "band_relief": {
+      "outer_shift_minus1": 11.28556224202001,
+      "outer": 8.634876943189045,
+      "outer_shift_plus1": 5.6003578638476,
+      "away": 0.0,
+      "inner": 0.09911276972571159
+     },
+     "excess_relative_to_atb": 12.543542458923948,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 3.908665515734904,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "jump8": {
+     "near": -0.2387781421074313,
+     "far": 7.7612218578925685,
+     "jump": 8.0,
+     "gain": 0.611613103476239,
+     "outer": {
+      "miss": 0.08122456395348837,
+      "cross": 0.0809375,
+      "no_hit": 0.0,
+      "from_rock": 0.10556758253580042,
+      "hit_rock": 0.029827352094135152,
+      "miss_rock": 0.07574023073811623,
+      "miss_rock_eroded": 0.05675688906984892,
+      "miss_rock_expanded": 0.08016628355242855,
+      "miss_only": 0.07273361971567548,
+      "normal": 123.95030885031058,
+      "valid": 116.24515656582145,
+      "redirect": 116.25551691188367,
+      "center": 115.82935863938441
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 108.65450560902441
+     },
+     "band_relief": {
+      "outer_shift_minus1": 10.492199399194051,
+      "outer": 7.694791938426883,
+      "outer_shift_plus1": 4.8397503351610744,
+      "away": 0.0,
+      "inner": 0.09369905693586361
+     },
+     "excess_relative_to_atb": 11.46658265668293,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 3.771790718256043,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "scaled": {
+     "near": -0.3133857671618462,
+     "far": 10.150956756591798,
+     "jump": 10.464342523753643,
+     "gain": 0.8000000000000002,
+     "outer": {
+      "miss": 0.13683139534883723,
+      "cross": 0.13637718023255815,
+      "no_hit": 0.0,
+      "from_rock": 0.17477880003286336,
+      "hit_rock": 0.04306876120115338,
+      "miss_rock": 0.13171003925822938,
+      "miss_rock_eroded": 0.11591629088212257,
+      "miss_rock_expanded": 0.13557525076759466,
+      "miss_only": 0.12467961912603197,
+      "normal": 131.02319554084954,
+      "valid": 118.19828668461291,
+      "redirect": 118.21036900276361,
+      "center": 117.37030425493106
+     },
+     "reference": {
+      "raw": 109.54736541814583,
+      "atb": 108.65450560902441
+     },
+     "band_relief": {
+      "outer_shift_minus1": 15.035310566924341,
+      "outer": 12.812826538085938,
+      "outer_shift_plus1": 10.267665599556858,
+      "away": 0.001049702286324532,
+      "inner": 0.11249335887820167
+     },
+     "excess_relative_to_atb": 17.971074228128327,
+     "positive_frames": 25,
+     "cross_only_relative_to_atb": 5.15929739232871,
+     "redirect_darker": 25,
+     "no_hit_peak": 0.0
+    },
+    "rescaled_fit": [
+     10.0,
+     10.0
+    ],
+    "frame13": {
+     "one": {
+      "outer": {
+       "miss": 0.18777252906976744,
+       "cross": 0.18577398255813954,
+       "no_hit": 0.0,
+       "from_rock": 0.22928113494674826,
+       "hit_rock": 0.04800995941881627,
+       "miss_rock": 0.18127117615712937,
+       "miss_rock_eroded": 0.1663488673782626,
+       "miss_rock_expanded": 0.18649579402665759,
+       "miss_only": 0.17031190708972688,
+       "normal": 134.6269430559735,
+       "valid": 117.13225060839986,
+       "redirect": 117.17718102211175,
+       "center": 115.2632626378259
+      },
+      "near": -0.41103726625442505,
+      "far": 12.674213409423828,
+      "jump": 13.085250675678253
+     },
+     "half": {
+      "outer": {
+       "miss": 0.04342296511627907,
+       "cross": 0.042877906976744186,
+       "no_hit": 0.0,
+       "from_rock": 0.056189383877368916,
+       "hit_rock": 0.018415107003449088,
+       "miss_rock": 0.037774276894414045,
+       "miss_rock_eroded": 0.02408143600345339,
+       "miss_rock_expanded": 0.042914415893773004,
+       "miss_only": 0.03671602800538896,
+       "normal": 113.76612288452858,
+       "valid": 109.57754414580589,
+       "redirect": 109.58845983549605,
+       "center": 109.35511954995089
+      },
+      "near": -0.20551863312721252,
+      "far": 6.337106704711914,
+      "jump": 6.542625337839127
+     },
+     "large": {
+      "outer": {
+       "miss": 0.26280886627906974,
+       "cross": 0.26262718023255816,
+       "no_hit": 0.0,
+       "from_rock": 0.3073284651564304,
+       "hit_rock": 0.0483146495881535,
+       "miss_rock": 0.2590138167142868,
+       "miss_rock_eroded": 0.2485305322550757,
+       "miss_rock_expanded": 0.2624241861752992,
+       "miss_only": 0.24308387213928062,
+       "normal": 143.2147667241651,
+       "valid": 119.51783490735431,
+       "redirect": 119.5202360374983,
+       "center": 116.42199221322703
+      },
+      "near": -0.6165558993816376,
+      "far": 19.011320114135742,
+      "jump": 19.62787601351738
+     },
+     "local8": {
+      "outer": {
+       "miss": 0.09193313953488372,
+       "cross": 0.09166061046511628,
+       "no_hit": 0.0,
+       "from_rock": 0.11246686411503622,
+       "hit_rock": 0.028759481187454614,
+       "miss_rock": 0.08370738259623596,
+       "miss_rock_eroded": 0.059996425700347085,
+       "miss_rock_expanded": 0.0913235536873947,
+       "miss_only": 0.08054607732798146,
+       "normal": 120.74611415419467,
+       "valid": 111.75436756222747,
+       "redirect": 111.76665822849718,
+       "center": 111.20357626537944
+      },
+      "near": -0.25944790606022206,
+      "far": 7.999999999999999,
+      "jump": 8.259447906060222
+     },
+     "local12": {
+      "outer": {
+       "miss": 0.17469113372093023,
+       "cross": 0.17469113372093023,
+       "no_hit": 0.0,
+       "from_rock": 0.21669499672472822,
+       "hit_rock": 0.04668195001287441,
+       "miss_rock": 0.17001304738927459,
+       "miss_rock_eroded": 0.15376855599995823,
+       "miss_rock_expanded": 0.17425318921612964,
+       "miss_only": 0.16021881865467444,
+       "normal": 133.02988471541295,
+       "valid": 116.41906237047772,
+       "redirect": 116.41906237047772,
+       "center": 114.69868686587311
+      },
+      "near": -0.38917185909033314,
+      "far": 12.0,
+      "jump": 12.389171859090334
+     },
+     "jump8": {
+      "outer": {
+       "miss": 0.08439316860465117,
+       "cross": 0.08375726744186046,
+       "no_hit": 0.0,
+       "from_rock": 0.10238797401705897,
+       "hit_rock": 0.027239696068745368,
+       "miss_rock": 0.07514827825841253,
+       "miss_rock_eroded": 0.052798606539870445,
+       "miss_rock_expanded": 0.08347042094981082,
+       "miss_only": 0.07227187983173386,
+       "normal": 119.62065503763598,
+       "valid": 111.46339352186337,
+       "redirect": 111.48149811944296,
+       "center": 110.98715190000313
+      },
+      "near": -0.25129806157610785,
+      "far": 7.748701938423892,
+      "jump": 8.0
+     },
+     "jump12": {
+      "outer": {
+       "miss": 0.1705123546511628,
+       "cross": 0.17033066860465115,
+       "no_hit": 0.0,
+       "from_rock": 0.20992951690717493,
+       "hit_rock": 0.04485589104679177,
+       "miss_rock": 0.16507362655558905,
+       "miss_rock_eroded": 0.14651337075913543,
+       "miss_rock_expanded": 0.16998692206648547,
+       "miss_only": 0.1558456715456275,
+       "normal": 132.18681739097417,
+       "valid": 115.98560273370077,
+       "redirect": 115.99057949421018,
+       "center": 114.38829189123109
+      },
+      "near": -0.3769470923641618,
+      "far": 11.623052907635838,
+      "jump": 12.0
+     },
+     "plain": {
+      "outer": {
+       "miss": 0.18777252906976744,
+       "cross": 0.18577398255813954,
+       "no_hit": 0.0,
+       "from_rock": 0.22982477392394876,
+       "hit_rock": 0.048472435664396386,
+       "miss_rock": 0.1813523382988087,
+       "miss_rock_eroded": 0.1663507668648002,
+       "miss_rock_expanded": 0.18723883141958436,
+       "miss_only": 0.1703116470666299,
+       "normal": 134.83050674615905,
+       "valid": 117.38382625579834,
+       "redirect": 117.43343373232109,
+       "center": 115.41193673777026
+      },
+      "near": -0.41103726625442505,
+      "far": 12.674213409423828,
+      "jump": 13.085250675678253
+     },
+     "dense": {
+      "outer": {
+       "miss": 0.18830623183139536,
+       "cross": 0.18804505813953487,
+       "no_hit": 0.0,
+       "from_rock": 0.23020493927909885,
+       "hit_rock": 0.046789414479145454,
+       "miss_rock": 0.18341552665413813,
+       "miss_rock_eroded": 0.16778669439169558,
+       "miss_rock_expanded": 0.18805873134108478,
+       "miss_only": 0.1720186281342839,
+       "normal": 134.8024511559065,
+       "valid": 117.16620170238406,
+       "redirect": 117.17030926637871,
+       "center": 115.09371895013854
+      },
+      "near": -0.41103726625442505,
+      "far": 12.674213409423828,
+      "jump": 13.085250675678253
+     },
+     "dense32": {
+      "outer": {
+       "miss": 0.18830623183139536,
+       "cross": 0.18804505813953487,
+       "no_hit": 0.0,
+       "from_rock": 0.22963669963267652,
+       "hit_rock": 0.04625913803262614,
+       "miss_rock": 0.1833775619174852,
+       "miss_rock_eroded": 0.16778535664428113,
+       "miss_rock_expanded": 0.18783770367329897,
+       "miss_only": 0.1721014157803946,
+       "normal": 134.65930302198544,
+       "valid": 116.96489336324292,
+       "redirect": 116.96726253420807,
+       "center": 115.01583243525306
+      },
+      "near": -0.41103726625442505,
+      "far": 12.674213409423828,
+      "jump": 13.085250675678253
+     }
+    },
+    "point13": {
+     "x": 195,
+     "y": 456,
+     "reference": {
+      "raw": 89.9229965209961,
+      "atb": 87.83499908447266
+     },
+     "one": {
+      "miss": 0.25,
+      "cross": 0.25,
+      "no_hit": 0.0,
+      "from_rock": 0.28174978494644165,
+      "hit_rock": 0.031749799847602844,
+      "miss_rock": 0.25,
+      "miss_rock_eroded": 0.23088932037353516,
+      "miss_rock_expanded": 0.25,
+      "miss_only": 0.2394167184829712,
+      "normal": 135.156005859375,
+      "valid": 112.73199462890625,
+      "redirect": 112.73199462890625,
+      "center": 107.31900024414062
+     }
+    }
+   }
+  },
+  "priors": {
+   "one": {
+    "dpL_minus_vda": 16.556218849891835,
+    "median_absolute": 16.959404413090198,
+    "min": 11.555584663568538,
+    "max": 20.49188691516254,
+    "dpL_brighter": 25
+   },
+   "local8": {
+    "dpL_minus_vda": 3.3303389420620237,
+    "median_absolute": 3.38193953314493,
+    "min": 2.320962085280314,
+    "max": 4.287325703820528,
+    "dpL_brighter": 25
+   },
+   "jump8": {
+    "dpL_minus_vda": -0.49473920334216986,
+    "median_absolute": 0.788470822711318,
+    "min": -3.0277703085611023,
+    "max": 1.2472792558891825,
+    "dpL_brighter": 9
+   },
+   "scaled": {
+    "dpL_minus_vda": 14.671789967736531,
+    "median_absolute": 14.961799754652858,
+    "min": 11.168130963347693,
+    "max": 17.017026169355518,
+    "dpL_brighter": 25
+   }
+  },
+  "card": {
+   "0-32": {
+    "outer": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.0,
+     "hit_rock": 0.0,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": 0.0,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 1.0,
+     "hit_rock": 1.0,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": 0.0,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    }
+   },
+   "0-256": {
+    "outer": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.0,
+     "hit_rock": 0.0,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": 0.0,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 1.0,
+     "hit_rock": 1.0,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": 0.0,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0
+    }
+   },
+   "4-32": {
+    "outer": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 2.6880214720748086e-10,
+     "hit_rock": 2.6880214720748086e-10,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": 0.0,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.9980054497718811,
+     "hit_rock": 0.9980054497718811,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": 0.0,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    }
+   },
+   "4-256": {
+    "outer": {
+     "miss": 0.0009765625,
+     "cross": 0.0009765625,
+     "no_hit": 0.0,
+     "from_rock": 0.000735938549041748,
+     "hit_rock": 0.0,
+     "miss_rock": 0.000735938549041748,
+     "miss_rock_eroded": 0.000735938549041748,
+     "miss_rock_expanded": 0.000735938549041748,
+     "miss_only": 0.000735938549041748,
+     "normal": 0.25,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.9968965649604797,
+     "hit_rock": 0.9968965649604797,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -0.25,
+     "valid": -0.25,
+     "redirect": -0.25,
+     "center": -0.25
+    }
+   },
+   "8-32": {
+    "outer": {
+     "miss": 0.1171875,
+     "cross": 0.1171875,
+     "no_hit": 0.0,
+     "from_rock": 0.11631804704666138,
+     "hit_rock": 1.5663828978944438e-30,
+     "miss_rock": 0.11631804704666138,
+     "miss_rock_eroded": 0.11631804704666138,
+     "miss_rock_expanded": 0.11631804704666138,
+     "miss_only": 0.11631804704666138,
+     "normal": 23.5,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.9478065371513367,
+     "hit_rock": 0.9478065371513367,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -4.000003814697266,
+     "valid": -4.000003814697266,
+     "redirect": -4.000003814697266,
+     "center": -4.000003814697266,
+     "separate": 0.0
+    }
+   },
+   "8-256": {
+    "outer": {
+     "miss": 0.1181640625,
+     "cross": 0.1181640625,
+     "no_hit": 0.0,
+     "from_rock": 0.11686857789754868,
+     "hit_rock": 4.368923707249908e-32,
+     "miss_rock": 0.11686857789754868,
+     "miss_rock_eroded": 0.11686857789754868,
+     "miss_rock_expanded": 0.11686857789754868,
+     "miss_only": 0.11686857789754868,
+     "normal": 23.5,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.9451905488967896,
+     "hit_rock": 0.9451905488967896,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -4.000003814697266,
+     "valid": -4.000003814697266,
+     "redirect": -4.000003814697266,
+     "center": -4.000003814697266
+    }
+   },
+   "12-32": {
+    "outer": {
+     "miss": 0.21875,
+     "cross": 0.21875,
+     "no_hit": 0.0,
+     "from_rock": 0.21773958206176758,
+     "hit_rock": 0.0,
+     "miss_rock": 0.21773958206176758,
+     "miss_rock_eroded": 0.21773958206176758,
+     "miss_rock_expanded": 0.21773958206176758,
+     "miss_only": 0.21773958206176758,
+     "normal": 40.5,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.9067018628120422,
+     "hit_rock": 0.9067018628120422,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -7.499992847442627,
+     "valid": -7.499992847442627,
+     "redirect": -7.499992847442627,
+     "center": -7.499992847442627,
+     "separate": 0.0
+    }
+   },
+   "12-256": {
+    "outer": {
+     "miss": 0.232421875,
+     "cross": 0.232421875,
+     "no_hit": 0.0,
+     "from_rock": 0.23144520819187164,
+     "hit_rock": 0.0,
+     "miss_rock": 0.23144520819187164,
+     "miss_rock_eroded": 0.23144520819187164,
+     "miss_rock_expanded": 0.23144520819187164,
+     "miss_only": 0.23144520819187164,
+     "normal": 42.75,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.9012045860290527,
+     "hit_rock": 0.9012045860290527,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -7.750004291534424,
+     "valid": -7.750004291534424,
+     "redirect": -7.750004291534424,
+     "center": -7.750004291534424
+    }
+   },
+   "16-32": {
+    "outer": {
+     "miss": 0.2890625,
+     "cross": 0.2890625,
+     "no_hit": 0.0,
+     "from_rock": 0.2883816361427307,
+     "hit_rock": 0.0,
+     "miss_rock": 0.2883816361427307,
+     "miss_rock_eroded": 0.2883816361427307,
+     "miss_rock_expanded": 0.2883816361427307,
+     "miss_only": 0.2883816361427307,
+     "normal": 50.75,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0,
+     "separate": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.8692806959152222,
+     "hit_rock": 0.8692806959152222,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -10.75,
+     "valid": -10.75,
+     "redirect": -10.75,
+     "center": -10.75,
+     "separate": 0.0
+    }
+   },
+   "16-256": {
+    "outer": {
+     "miss": 0.2939453125,
+     "cross": 0.2939453125,
+     "no_hit": 0.0,
+     "from_rock": 0.29308056831359863,
+     "hit_rock": 0.0,
+     "miss_rock": 0.29308056831359863,
+     "miss_rock_eroded": 0.29308056831359863,
+     "miss_rock_expanded": 0.29308056831359863,
+     "miss_only": 0.29308056831359863,
+     "normal": 51.5,
+     "valid": 0.0,
+     "redirect": 0.0,
+     "center": 0.0
+    },
+    "inner": {
+     "miss": 0.0,
+     "cross": 0.0,
+     "no_hit": 0.0,
+     "from_rock": 0.8773707747459412,
+     "hit_rock": 0.8773707747459412,
+     "miss_rock": 0.0,
+     "miss_rock_eroded": 0.0,
+     "miss_rock_expanded": 0.0,
+     "miss_only": 0.0,
+     "normal": -9.5,
+     "valid": -9.5,
+     "redirect": -9.5,
+     "center": -9.5
+    }
+   }
+  }
+ },
+ "checks": {
+  "input_alignment": "All 50 nominal crops match previous outputs byte-for-byte. The 48 non-snapshot frames were also rerun through the frozen network and checked full-frame. Focus, track and K checked against ATB.",
+  "replay": "One DP2 L worker returned SIGTERM after its completion line. Fresh 25 frame DP2 L rerun + 3 VDA frames produced identical complete statistics. Independent f013 DP2 L gain replay identical.",
+  "vda_original_query_off_vs_on_outer_channel_differences": 0,
+  "vda_outer_channel_count": 25800,
+  "current_repair_before_after_max_crop_byte": 0,
+  "tests": "Four tests passed including the gsplat step. Verified 481 WebP images and checked five views, play, seek, zoom and mobile layout in Firefox.",
+  "frames_with_positive_halo_vs_atb_for_both_priors": 25
+ },
+ "conclusions": [
+  "同一名义光圈下，山羊 DP2 L 背景更虚，天鹅和隔栏 VDA 更虚，跑犬差距较小。不能给 DP2 L 统一换倍率。",
+  "岩石和远山落在同一非主体层。光圈偏移产生无投影区，反查时从近侧岩石取回亮色。光圈强度和深度跳变量会放大这条路径。",
+  "对齐视频远景拟合半径后，ATB 的岩石外缘仍更干净。实拍无真值。只改错误反查减轻光晕，但不能完全解决直接投影与同层遮挡混合问题。",
+  "增加光圈点或单独取消预滤不消除亮边。后续建议优先核查非主体深度断边的远侧补全和可见性，再独立处理强度控制。未改默认版本。"
+ ],
+ "evidence": {
+  "local_root": "outputs/route3-rock-halo-2026-12-22",
+  "live_root": "outputs/route3-video-review-2026-12-21/web/rock/index.html",
+  "local_page": "http://127.0.0.1:8765/rock/index.html#source",
+  "code": [
+   "halo_strength",
+   "halo_trace",
+   "halo_report"
+  ],
+  "package": "scripts/route3_ff_query",
+  "history": "2026-12-16 step_backing and 2026-12-17 guard_steps were from other render paths, not directly applied to this scene.",
+  "replay": [
+   "halo_strength --data Q --real D --out O/strength",
+   "halo_trace {vda,dpL} --data Q --real D --archive M --source S --guard G --out O/rays",
+   "halo_trace card --out O/rays",
+   "halo_trace {vda,dpL} --data Q --real D --archive M --source S --guard G --out O/matched --match O/strength",
+   "halo_report --root O --web NEW_PAGE_DIR"
+  ],
+  "paths": "D=dual-real under 12-21 edge repair. Q=12-20 Query outputs with davis/controls. S=davis2016-v2. G=12-20 guard-davis.json. M=12-21 motion outputs. O=new diagnostic directory."
+ }
+}

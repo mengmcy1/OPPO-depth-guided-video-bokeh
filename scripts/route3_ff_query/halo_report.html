@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>山羊 · 岩石光晕诊断</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--base:#0a121b;--bg:#132432;--fg:#eff6fa;--muted:#b4c4d5;--hi:#90e4cc;--border:#2b4254}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--fg);font:15px/1.55 system-ui,'Microsoft YaHei',sans-serif}
+main{margin:auto;max-width:1620px;padding:14px 24px 38px}
+header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header,.row{justify-content:space-between}header{border-bottom:1px solid var(--border);padding-bottom:9px}header a{font-size:14px;margin-left:10px}
+h1,h2,p,figure{margin:0}h1{font-size:21px}h2{font-size:18px;margin-top:20px}a{color:var(--hi);text-decoration:none}a:hover{text-decoration:underline}
+button,select{font:inherit;font-size:14px;color:var(--fg);background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:5px 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--hi)}button[aria-pressed=true],#play{font-weight:600;color:#052d28;background:var(--hi)}
+#menu{margin:10px 0 5px}#status{font-size:13px;color:var(--hi)}
+p,.note{font-size:14px;color:var(--muted)}#desc{min-height:22px;margin:6px 0 10px}
+.grid{width:min(100%,max(644px,calc((100dvh - 320px) * 2.1667)));margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+figure{border:1px solid var(--border);background:var(--bg);border-radius:7px;overflow:hidden}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;font-size:14px}
+figcaption b{font-weight:500}figcaption span{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;aspect-ratio:13/9;cursor:zoom-in;background:#11202d}
+.grid[data-zoom="true"] canvas{cursor:zoom-out}
+.grid[data-step="true"] canvas{cursor:default;image-rendering:pixelated}
+[hidden]{display:none!important}#timeline{display:flex;align-items:center;gap:7px;margin:10px auto;max-width:1110px;flex-wrap:wrap}
+input{flex:1;accent-color:var(--hi);min-width:80px}output{font-variant-numeric:tabular-nums;min-width:74px;text-align:center}
+.details{max-width:1150px;margin:auto}#detail{padding:8px 0 11px;border-bottom:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}.scroll{overflow-x:auto}
+summary{cursor:pointer;color:var(--hi);font-size:14px;padding:10px 0}.accent{color:var(--hi)}#pos{color:#ffe256}
+main:fullscreen{background:var(--base);max-width:100%;overflow:auto}
+@media(max-height:850px) and (min-width:960px){main{padding:8px 15px}#menu{margin:7px 0 4px}.grid{width:min(100%,max(720px,calc((100dvh - 281px) * 2.1667)))}#desc{margin:3px 0 6px}}
+@media(max-width:820px){main{padding:10px}button,select{font-size:12px;padding:5px 7px}.grid{width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.grid[data-pairs=true] figure{order:var(--order)}figcaption{font-size:12px;flex-wrap:wrap;gap:2px;padding:3px 5px}#timeline{position:sticky;bottom:0;padding:7px 0;background:var(--base);gap:4px}input{min-width:100%;order:-1}#detail,p{font-size:13px}header a{margin-left:0}h1{font-size:18px}}
+</style></head>
+<body><main>
+<header><h1>山羊 · 岩石外缘的光晕</h1><nav><a href="../review/index.html?clip=goat&crop=b#six">原六格</a><a href="../review/lens.html#goat">交互调焦</a><a href="../scores.html#real">实拍指标</a><button id="fs">全屏</button></nav></header>
+<div class="row"><nav id="menu"><button data-mode="original">原始设置</button><button data-mode="source">光晕来源</button><button data-mode="align">对齐离焦</button><button data-mode="atb">匹配 ATB 强度</button><button data-mode="card">已知答案测试</button></nav><span id="status" role="status"></span></div>
+<p id="desc"></p><div class="grid" id="grid"></div>
+<div id="timeline"><button id="play">播放</button><button id="prev" aria-label="前一帧">←</button><button id="next" aria-label="后一帧">→</button>
+<input type="range" min="1" max="25" step="1" value="13" id="seek" aria-label="帧序号"><output id="counter">13 / 25</output>
+<select id="speed" aria-label="速度"><option value="2">慢放</option><option value="6.25" selected>1/4 速</option><option value="12.5">1/2 速</option><option value="25">原速</option></select><button id="center">第 13 帧</button><button id="zoom">放大</button></div>
+<div class="details">
+<p id="detail"></p>
+<h2>四段实拍的背景虚化强度</h2>
+<p>从成片反推最接近的均匀圆盘半径，单位为输出像素。越大越虚。用同一批共同远景逐帧拟合，表中为每段 25 帧的中位数。</p>
+<div class="scroll"><table><thead><tr><th>场景</th><th>本方法 VDA</th><th>本方法 DP2 L</th><th>ATB VDA</th><th>ATB DP2 L</th><th>本方法 DP2 L 更强</th></tr></thead><tbody id="scores"></tbody></table></div>
+<h2>岩石外侧 · 同一区域</h2>
+<p>对照原始输入手选的岩石右缘，用原片追踪位置。图中<span id="pos">黄线之间</span>为向右 3–6 px 的外侧带，青线之间为 17–23 px 的远侧带。实拍无虚化真值，亮度不等同画质分数。</p>
+<div class="scroll"><table><thead><tr><th>25 帧均值</th><th>两侧位移差 px</th><th>无投影光线</th><th>反查带入的岩石权重</th><th>外侧亮度</th><th>只改跨层反查后</th></tr></thead><tbody id="summary"></tbody></table></div>
+<details><summary>读数和诊断边界</summary>
+<p>“两侧位移差”取岩石内 3–12 px 与岩石外 7–15 px 的带符号离焦半径中位数之差的绝对值，表示沿单位光圈偏移看时，两侧的相对移动量。“对齐离焦”先分别固定山坡半径、再固定两侧位移差，只作诊断。</p>
+<p>岩石来源图用原片估计的分界给像素做标记，标记随实际的预滤、投影和双线性反查一起传播。测量区以外的热图不参与判断。反查若跨到明显更近的表面，诊断图就用同一输出位置其余有投影的光线均值代替。这个替换会改变采样分布，可能损失纹理，尚未用于正式成片。</p>
+<p>ATB 强度对照按远景拟合半径之比给每套先验一个整段统一倍率。它匹配背景总体强度，不能保证每个位置的光斑一致。细看请点击图像或按 Z 放大，空格播放，左右键逐帧。六格同时切换，全部为无损裁块。</p>
+</details>
+</div></main>
+<script>
+const data=__ROCK__;
+const $=k=>document.getElementById(k);
+const clips={goat:'山羊',blackswan:'天鹅',dog:'跑犬',libby:'隔栏奔跑'};
+const priors={vda:'VDA',dpL:'DP2 L'};
+const fmt=(x,n=1)=>x.toFixed(n);
+function row(id,arr,highlight=false){const r=$(id).insertRow();if(highlight)r.className='accent';for(const x of arr)r.insertCell().textContent=x}
+for(const [c,label] of Object.entries(clips)){
+ const a=data.strength[c];row('scores',[label,...['ours','ATB'].flatMap(t=>['vda','dpL'].map(p=>fmt(a[p][t].fit_median[0]))),a.dpL_stronger_equal_weaker[0][0]+' / 25'],c==='goat')
+}
+for(const [p,t,k]of [['vda','VDA 1×','one'],['vda','VDA 1.5×','large'],['dpL','DP2 L 1×','one']]){
+ const r=data.rock[p][k],z=r.outer;row('summary',[t,fmt(r.jump,2),fmt(100*z.miss)+'%',fmt(100*z.miss_rock)+'%',fmt(z.normal),fmt(z.redirect)])
+}
+const cells=[];
+for(let j=0;j<6;j++){
+ const fig=document.createElement('figure'),cap=document.createElement('figcaption'),name=document.createElement('b'),value=document.createElement('span'),img=document.createElement('canvas');
+ fig.style.setProperty('--order',2*(j%3)+Math.floor(j/3));
+ img.width=260;img.height=180;cap.append(name,value);fig.append(cap,img);$('grid').append(fig);
+ img.onclick=()=>magnify();cells.push({name,value,img});
+}
+const desc={
+ original:'先看 VDA 从 1 倍到 1.5 倍，再看同一时刻的 DP2 L 和 ATB。每格右上角是岩石外侧的平均亮度。',
+ source:'左侧为当前结果，中间用黄色标出无投影时反查进来的岩石颜色，右侧只改这些跨层反查。诊断图没有写入模型。',
+ align:'第一列是原始强度，第二列把局部山坡半径都调到 8 px，第三列把岩石与山坡的相对位移都调到 8 px。',
+ atb:'把本方法的整段远景模糊量调到接近对应 ATB。第二列与第三列的背景强度已近似匹配，请比较岩石外缘。',
+ card:'左半是清晰亮面，右半是均匀暗面。焦点固定在亮面，正确输出应保持原来的硬边。右上角为暗面外侧多出的亮度。'
+};
+let mode='original',j=12,token=0,playing=false,zoom=false,timer=null;
+const cache=new Map();
+function get(src){
+ if(cache.has(src))return cache.get(src);
+ const img=new Image();img.src=src;
+ const promise=img.decode().then(()=>img).catch(e=>{cache.delete(src);throw e});
+ cache.set(src,promise);if(cache.size>120)cache.delete(cache.keys().next().value);return promise;
+}
+function layout(t){
+ const result=[];
+ function put(p,key,label,metric='Y'){
+  const q=data.frames[p][t],v=q[key],a=q.one;
+  const value=metric==='Y'?fmt(typeof v==='number'?v:v.Y):metric==='mass'?fmt(a.rock*100)+'%':metric==='redirect'?fmt(a.redirect):metric==='jump'?fmt(v.jump,1)+' px':'';
+  result.push([String(t+1).padStart(2,'0')+'-'+p+'-'+key+'.webp',label,value]);
+ }
+ if(mode==='card'){
+  for(const gap of [8,12])for(const [tag,n,title]of [['normal',32,'32 点'],['dense',256,'256 点'],['separate',32,'分层 · 32 点']]){
+   const r=data.card[gap+'-'+n].outer;
+   result.push(['card-'+gap+'-'+tag+'.webp',gap+' px · '+title,'+'+fmt(r[tag==='separate'?tag:'normal'],2)]);
+  }
+ }else if(mode==='original'){
+  put('vda','one','VDA · 1×');put('vda','large','VDA · 1.5×');put('dpL','one','DP2 L · 1×');
+  put('vda','strip','输入与测量带','');put('vda','atb','ATB · VDA');put('dpL','atb','ATB · DP2 L')
+ }else for(const [p,label] of Object.entries(priors)){
+  put(p,'one',label+' · 当前',mode==='align'?'jump':'Y');
+  if(mode==='source'){put(p,'mass',label+' · 错取来源','mass');put(p,'redirect',label+' · 诊断替换','redirect')}
+  if(mode==='align'){put(p,'local8',label+' · 山坡半径对齐','jump');put(p,'jump8',label+' · 位移差对齐','jump')}
+  if(mode==='atb'){put(p,'scaled',label+' · 匹配强度');put(p,'atb','ATB · '+label)}
+ }
+ return result;
+}
+function stop(){playing=false;clearTimeout(timer);$('play').textContent='播放'}
+function magnify(){if(mode!=='card'){zoom=!zoom;paint()}}
+function advance(delta){stop();j=(j+delta+25)%25;paint()}
+function toggle(){if(mode==='card')return;if(playing){stop();return}playing=true;$('play').textContent='暂停';paint()}
+async function paint(){
+ const id=++token,t0=performance.now(),step=mode==='card';
+ $('grid').dataset.step=step;$('grid').dataset.pairs=mode!=='original';$('grid').dataset.zoom=zoom&&!step;
+ $('timeline').hidden=step;$('zoom').textContent=zoom?'还原':'放大';
+ $('desc').textContent=desc[mode];$('seek').value=j+1;
+ const items=layout(j);
+ try{
+  const pics=await Promise.all(items.map(x=>get(x[0])));
+  if(id!==token)return;
+  for(const [i,b]of cells.entries()){
+   const [,label,val]=items[i];b.name.textContent=label;b.value.textContent=val;
+   const ctx=b.img.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=!step;
+   if(step)ctx.drawImage(pics[i],0,0,100,64,0,0,260,180);
+   else if(zoom)ctx.drawImage(pics[i],98,50,130,90,0,0,260,180);
+   else ctx.drawImage(pics[i],0,0)
+  }
+  $('counter').textContent=(j+1)+' / 25';$('status').textContent=step?'已知几何 · 亮面合焦':'无损局部 · 点击放大';
+  const a=data.frames.vda[j],b=data.frames.dpL[j];
+  const gap=q=>fmt(q.jump,1)+' px';
+  $('detail').textContent=({
+   original:'第 '+(j+1)+' 帧的两侧位移差依次为 '+[a.one,a.large,b.one].map(gap).join('、')+'。下排 ATB 均为原始 K16。',
+   source:'当前帧，VDA 和 DP2 L 外侧分别有 '+fmt(100*a.one.miss)+'% 和 '+fmt(100*b.one.miss)+'% 的光线没有高斯投影。中间一列显示其中来自岩石的平均权重。黄色越亮，权重越高。',
+   align:'右上角标注两侧相对位移。第三列在 25 帧中的平均亮度差为 '+fmt(Math.abs(data.priors.jump8.dpL_minus_vda),2)+'，两种先验原设置下相差 '+fmt(data.priors.one.dpL_minus_vda,2)+'。',
+   atb:'统一缩放光圈后，VDA 和 DP2 L 的远景等效半径中位数分别为 '+fmt(data.rock.vda.rescaled_fit[0])+' 和 '+fmt(data.rock.dpL.rescaled_fit[0])+' px。此处使用 ATB 成片确定倍率，只用于对照。',
+   card:'每行只改变采样数或前后景的表示。分开两层并给出完整暗面后，亮度偏差为零。这是理想对照，不代表实拍能取回正确背景。'
+  })[mode];
+  clearTimeout(timer);
+  if(!step)for(const item of layout((j+1)%25))get(item[0]).catch(()=>{});
+  if(playing)timer=setTimeout(()=>{j=(j+1)%25;paint()},Math.max(10,1000/+$('speed').value-(performance.now()-t0)))
+ }catch(e){if(id===token){stop();$('status').textContent='读取失败，点击重试';console.error(e)}}
+}
+function choose(){stop();mode=Object.hasOwn(desc,location.hash.slice(1))?location.hash.slice(1):'original';
+ for(const b of $('menu').children)b.setAttribute('aria-pressed',mode===b.dataset.mode);paint()}
+for(const b of $('menu').children)b.onclick=()=>{location.hash=b.dataset.mode};
+$('seek').oninput=()=>{stop();j=+$('seek').value-1;paint()};
+$('play').onclick=toggle;$('next').onclick=()=>advance(1);$('prev').onclick=()=>advance(-1);
+$('center').onclick=()=>{stop();j=12;paint()};$('status').onclick=paint;$('zoom').onclick=magnify;
+$('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('main').requestFullscreen();
+addEventListener('hashchange',choose);
+addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||mode==='card')return;
+ if(e.key===' '){e.preventDefault();toggle()}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();advance(e.key==='ArrowRight'?1:-1)}
+ if(e.key.toLowerCase()==='z')magnify()
+});
+choose();
+</script></main></body></html>
