@@ -1,0 +1,146 @@
+<!doctype html><html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>双先验 · 实拍同步对比</title>
+<style>
+:root{color-scheme:dark;--base:#0b131c;--line:#2b4050;--plate:#12212f;--mint:#96e6cd;--ink:#f4f6fc;--dim:#abc0d1;--gold:#f9c67c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.53 "Noto Sans CJK SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{padding:18px 24px 38px;max-width:1620px;margin:auto}
+nav,header,.row,.actions,.picker{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h1{font-size:23px;letter-spacing:1px;margin:0}a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;padding:6px 11px;background:var(--plate);cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button[aria-pressed=true],#play{color:#0b2321;background:var(--mint);border-color:var(--mint)}
+nav{gap:5px;margin:10px 0}nav button{font-size:14px;padding:5px 10px}
+header div{display:flex;gap:17px}#status{margin-left:auto;color:var(--mint);font-size:14px}
+.actions{margin:13px 0 9px}.hint,small,p{color:var(--dim)}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--plate)}
+figcaption{display:flex;justify-content:space-between;gap:6px;align-items:center;font-size:14px;padding:6px 10px}
+figcaption span{font-weight:600;letter-spacing:.3px}
+figcaption b{color:var(--mint);font-size:13px;font-weight:550}
+figure:nth-child(n+4) figcaption b{color:#9fc5ff}
+canvas{width:100%;max-height:29vh;display:block;object-fit:contain;background:#050c12;cursor:zoom-in}
+#grid.zoom canvas{width:100%;max-height:34vh;image-rendering:auto;cursor:zoom-out}
+#grid.native canvas{cursor:zoom-in}
+#grid.zoom figure{border-color:#38666a}
+#grid.inspect figure:not(.chosen){display:none}#grid.inspect{display:block}
+#grid.inspect figure{max-width:1040px;margin:auto}#grid.inspect canvas{max-height:68vh}
+#grid.inspect canvas{cursor:zoom-out}
+#seek{min-width:160px;flex:1;accent-color:var(--mint)}
+#count{width:65px}#play{min-width:70px}#note{font-size:15px;color:var(--ink);margin:8px 0}p{margin:4px 0}
+#note b{font-weight:600;color:var(--gold);margin-right:9px}#method{font-size:14px}
+kbd{border:1px solid var(--line);padding:0 4px;border-radius:3px}
+@media(max-width:820px){main{padding:12px}.row,nav,.actions{gap:6px}h1{font-size:19px}body,button,select{font-size:14px}button,select,nav button{padding:5px 7px}figcaption{display:block;min-height:64px;padding:4px 6px;font-size:13px}figcaption a{display:none}figcaption b{display:block;font-size:12px}#grid{gap:4px}#status{margin-left:0}#note,#method{font-size:14px}}
+@media(max-width:540px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}figure:nth-child(1){order:1}figure:nth-child(2){order:3}figure:nth-child(3){order:5}figure:nth-child(4){order:2}figure:nth-child(5){order:4}figure:nth-child(6){order:6}figcaption{min-height:50px}#seek{min-width:94px}#play{min-width:56px}nav button{font-size:13px}#count{width:48px}}
+</style>
+</head>
+<body><main>
+<header><h1>实拍视频虚化　/　同焦对比</h1><div><a href="../subject-films/index.html#swing">主体选择 ↗</a><a href="../dec23/index.html">合成指标 ↗</a></div></header>
+<nav id="scenes" aria-label="视频"></nav>
+<div class="row">
+<label>对照组　<select id="mode"></select></label>
+<button id="zoom">无损局部 Z</button><button id="prevscene">上一段</button><button id="nextscene">下一段</button>
+<span id="status" aria-live="polite">加载中</span>
+</div>
+<div id="note"></div><div id="grid" class="native"></div>
+<div class="actions">
+<button id="play">播放</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button>
+<input id="seek" type="range" min="1" max="25" aria-label="帧">
+<span id="count"></span><select id="rate" aria-label="播放速度"><option>2 fps</option><option>5 fps</option><option selected>10 fps</option><option>15 fps</option><option>25 fps</option></select>
+</div>
+<p id="method"></p>
+<p><small>同一视频的两套深度使用同一个自动主体。每套先验内的焦点和强度对齐。整图为预览，局部保留原始像素。<kbd>空格</kbd> 播放，<kbd>←</kbd> <kbd>→</kbd> 逐帧，<kbd>Z</kbd> 切换裁块。点画面单独放大，再点恢复。</small></p>
+</main><script>
+const clips=__DATA__;
+const modes={
+ main:['同输入 · ATB 与本方法',['raw','atb','gs'],'相同深度、焦点与强度下对比。两种先验的实际光斑半径可能不同。'],
+ subject:['主体覆盖 · 提示与标注',['initial','track','label'],'绿色为覆盖区。标注含多个对象，只用于评价。'],
+ change:['主体选择 · 旧版与新规则',['raw','old','gs'],'只改变自动选择策略及相应的对焦距离。选择相同的片段会逐像素一致。'],
+ kernel:['投影核 · 固定几何',['tent','gs','tent_diff'],'同一组预测表面、颜色、两档深度与光圈位置。仅替换主投影核，二维前投没有重新训练。'],
+ local:['局部增层',['gs','local','local_diff'],'保留原方法，再加近层颜色修正和有前后次序的局部表面。黑色表示没有发生变化。'],
+ query:['遮挡后方取色',['no','gs','no_diff'],'只关闭已确认运动遮挡物后方的跨帧颜色恢复。原图像特征和其他 Query 保留，未触发时完全相同。'],
+ split:['增层与颜色分开',['gs','color','local'],'比较原有近层的颜色分解和新增表面的净作用。'],
+ prev:['同一主体的附属物',['raw','before_parts','gs'],'从人物扩展到持续接触并共同运动的附属物。'],
+ retry:['误选背景 · 事后诊断',['gs','islands','retry'],'仅针对跨越两侧画框的错误主体进行复查。重选后焦点随之改变，不计入正式分数。'],
+ repair:['重选后的覆盖范围',['track','islands_mask','retry_mask'],'取大面积背景内的闭合空洞作候选，并以其内部点提示 SAM 2.1。两个深度先验沿用同一组候选。']
+};
+const labels={raw:'原片',gs:'3DGS',old:'旧主体选择',atb:'ATB',local:'局部增层＋颜色',color:'仅颜色修正',outer:'保留远处表面',no:'关闭遮挡取色',tent:'二维前投',tent_diff:'核差异 × 6',local_diff:'增层变化 × 6',no_diff:'取色变化 × 6',track:'当前自动主体',initial:'旧自动主体',label:'DAVIS 标注',before_parts:'只换主体',islands:'采用空洞',retry:'重新给点',islands_mask:'空洞范围',retry_mask:'重新给点范围'};
+const $=n=>document.getElementById(n),names=Object.keys(clips),slots=[],cache=new Map();
+let key,info,frame=0,playing=false,timer=0,ticket=0,zoomed=false;
+function stop(){playing=false;clearTimeout(timer);$('play').textContent='播放'}
+function fetchImage(url){
+ if(cache.has(url))return cache.get(url);
+ const x=new Image();x.src=url;const p=x.decode().then(()=>x).catch(err=>{cache.delete(url);throw err});
+ cache.set(url,p);if(cache.size>245)cache.delete(cache.keys().next().value);return p
+}
+function ref(fr,prior,k){return info.rows[fr][prior+'-'+k]||info.rows[fr][k]}
+function images(fr){
+ return slots.map(t=>ref(fr,t.p,modes[$('mode').value][1][t.col])+(zoomed?'-z.webp':'-s.webp'))
+}
+async function draw(){
+ const serial=++ticket;
+ clearTimeout(timer);const start=performance.now(),paths=images(frame);
+ const notice=setTimeout(()=>{if(serial===ticket)$('status').textContent='同步读取中 · 保留上帧'},220);
+ try{
+  const imgs=await Promise.all(paths.map(fetchImage));
+  if(serial!==ticket)return;
+  const [name,keys,why]=modes[$('mode').value];
+  $('method').textContent=why;
+  for(const [i,t]of slots.entries()){
+   const img=imgs[i],c=t.c,key=keys[t.col];
+   c.width=img.naturalWidth;c.height=img.naturalHeight;
+   t.title.textContent=labels[key];t.link.href=ref(frame,t.p,key)+'-z.webp';
+   const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+   if(!zoomed){ctx.strokeStyle='#ffc574';ctx.lineWidth=1.3;ctx.strokeRect(...info.box.map(x=>.5*x))}
+  }
+  $('grid').classList.toggle('zoom',zoomed);
+  $('grid').classList.toggle('native',!zoomed);
+  $('zoom').textContent=zoomed?'回到整图 Z':'无损局部 Z';
+  $('count').textContent=String(frame+1).padStart(2,'0')+' / 25';$('seek').value=frame+1;
+  $('status').textContent=zoomed?'已同步 · 310 × 258 无损裁块':'已同步 · 512 × 288 预览';
+  $('note').textContent='';const b=document.createElement("b");b.textContent=(info.previous?'原 50 段':'新增 40 段')+'　'+info.title;
+  $('note').append(b,document.createTextNode(info.note));
+  for(const dt of [1,2,3,-1])for(const path of images((frame+25+dt)%25))fetchImage(path).catch(()=>{});
+  if(playing)timer=setTimeout(()=>{frame=(frame+1)%25;draw()},Math.max(1,1000/parseInt($('rate').value)-(performance.now()-start)));
+ }catch(e){if(serial===ticket){stop();$('status').textContent='读取失败 · 点击场景重试'}}
+ finally{clearTimeout(notice)}
+}
+for(const n of names){
+ const b=document.createElement('button');b.textContent=clips[n].title;b.dataset.key=n;
+ b.onclick=()=>{if(key!==n)location.hash=n;else pick()};$('scenes').append(b);
+}
+function collapse(){for(const t of slots)t.fig.classList.remove('chosen');$('grid').classList.remove('inspect')}
+for(const p of ['vda','dpL'])for(let col=0;col<3;col++){
+ const fig=document.createElement('figure');fig.innerHTML='<figcaption><b></b><span></span><a target="_blank" rel="noopener">裁块 ↗</a></figcaption><canvas width="512" height="288"></canvas>';
+ fig.querySelector('b').textContent=p==='vda'?'VDA':'Depth Pro 2 L';
+ const c=fig.querySelector('canvas');
+ c.onclick=()=>{const expand=!fig.classList.contains('chosen');collapse();if(expand){fig.classList.add('chosen');$('grid').classList.add('inspect')}};
+ slots.push({p,col,fig,c,title:fig.querySelector('span'),link:fig.querySelector('a')});$('grid').append(fig);
+}
+function pick(){
+ stop();collapse();key=location.hash.slice(1);
+ if(!Object.hasOwn(clips,key))key='gold-fish';
+ info=clips[key];frame=info.frame-1;
+ const previous=$('mode').value;$('mode').replaceChildren();
+ for(const [name,[label,methods]]of Object.entries(modes))if(methods.every(m=>ref(0,'vda',m)&&ref(0,'dpL',m)))$('mode').add(new Option(label,name));
+ if(previous&&[...$('mode').options].some(o=>o.value===previous))$('mode').value=previous;
+ for(const b of $('scenes').children)b.setAttribute('aria-pressed',String(b.dataset.key===key));
+ draw()
+}
+function play(){if(playing){stop();return}playing=true;$('play').textContent='暂停';draw()}
+function step(i){stop();frame=(frame+25+i)%25;draw()}
+function zoom(){zoomed=!zoomed;draw()}
+$('play').onclick=play;$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('zoom').onclick=zoom;$('seek').oninput=e=>{stop();frame=Number(e.target.value)-1;draw()};
+$('mode').onchange=()=>{stop();collapse();draw()};
+$('prevscene').onclick=()=>location.hash=names[(names.indexOf(key)+names.length-1)%names.length];
+$('nextscene').onclick=()=>location.hash=names[(names.indexOf(key)+1)%names.length];
+window.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowLeft')step(-1);else if(e.key==='ArrowRight')step(1);else if(e.code==='Space')play();
+ else if(e.key.toLowerCase()==='z')zoom();else if(e.key==='Escape')collapse();else return;e.preventDefault();
+});
+window.addEventListener('hashchange',pick);pick();
+</script></body></html>

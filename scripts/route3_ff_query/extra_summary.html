@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>视频虚化研究 · 90 段实拍复核</title>
+<style>
+:root{--ink:#152d3c;--muted:#526c7a;--bg:#eff4f5;--line:#d8e3e7;--teal:#087360;--coral:#a54435;--ice:#dbf5ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1370px;margin:auto;padding:0 30px}
+header{background:#102c3a;color:white;padding:24px 0 25px}
+a{color:var(--teal);text-underline-offset:4px;font-weight:650}
+header a{color:#96ead1}
+h1,h2,h3,p{margin:0} h1{font-size:clamp(25px,3vw,37px);letter-spacing:.02em;line-height:1.4}
+h2{font-size:22px;margin:0 0 10px}h3{font-size:18px;margin-bottom:7px}
+header p,.subtitle{color:#bfd3dd;margin-top:7px}
+.flex,nav,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+nav{gap:16px}
+.flex{justify-content:space-between}
+.topline{font-size:14px;color:#b9ecde;letter-spacing:.06em;margin-bottom:9px}
+main{padding-bottom:40px}
+p,.note,small{color:var(--muted);font-size:15px}
+select,button,input{font:inherit;background:white;color:inherit;border:1px solid #bdcdd4;border-radius:8px;padding:6px 12px}
+button,select{cursor:pointer}
+button[aria-pressed=true],button:hover{background:var(--ink);color:white}
+:is(button,a,select,input):focus-visible{outline:3px solid #e9a448;outline-offset:3px}
+section,details{margin:16px 0;padding:20px 22px;background:white;border:1px solid var(--line);border-radius:12px}
+summary{cursor:pointer;font-size:18px;font-weight:650}
+details[open]>summary{margin-bottom:14px}
+details p+p,details .columns{margin-top:12px}
+.tabs{display:flex;gap:5px;flex-wrap:wrap}
+#controls{margin:18px 0 16px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{padding:17px 20px;background:white;border-radius:12px;border:1px solid var(--line)}
+.card strong{font-size:clamp(23px,2.4vw,33px);display:block;margin:5px 0}
+.card strong span{font-size:.73em;color:var(--muted);font-weight:500}
+.card small{display:block;font-size:14px}
+.good{color:var(--teal)}.bad{color:var(--coral)}
+.cards b{font-size:16px}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.table{overflow:auto}
+table{width:100%;font-size:15px;border-collapse:collapse;white-space:nowrap;text-align:right}
+td,th{padding:8px;border-bottom:1px solid var(--line)}
+th{background:#f4f8f9;font-weight:600}
+th:first-child,td:first-child{text-align:left}
+tbody tr:last-child td{border-bottom:none}
+tfoot{font-weight:700;border-top:2px solid var(--line)}
+#chart{display:grid;align-items:center;grid-template-rows:88px;gap:2px;margin:12px 0 4px}
+#chart button{background:transparent;border:none;position:relative;height:100%;padding:0;border-radius:3px}
+#chart button:after{content:"";height:1px;width:100%;background:#8599a3;position:absolute;top:50%;left:0}
+#chart i{background:var(--teal);position:absolute;left:5%;right:5%;border-radius:2px}
+#chart .negative i{background:#c86552}
+#chart button:hover,#chart button.current{background:#c8dde5;outline:2px solid #638999}
+#barText{min-height:24px;padding-bottom:3px}
+#films{scroll-margin-top:8px}
+#films .flex a{font-size:15px}
+#films nav{margin:12px 0 6px;gap:7px}
+#films .thumb{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;cursor:zoom-in;background:#cbd7dc}
+#images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+figure{margin:0}
+figcaption{padding:5px 8px;background:#153647;color:#fff;font-size:15px;display:flex;justify-content:space-between}
+figcaption span{color:#a7efd9}
+#clipInfo{margin:5px 0 13px}
+#clipFoot{margin-top:8px}
+#films nav button{font-size:14px;padding:4px 8px}
+#movie.disabled{display:none}
+#iso{max-height:450px;overflow:auto}
+#iso th{position:sticky;top:0}
+#iso tr.sel{background:var(--ice)}
+#iso button{border:0;padding:2px;color:var(--teal);font-weight:600;background:none}
+#iso button:hover{text-decoration:underline}
+.dialogTitle{padding:6px 8px;color:white}
+dialog{border:0;border-radius:10px;padding:7px;width:min(1260px,98vw);background:#102c3a}
+dialog::backdrop{background:#071727d9}
+dialog img{width:100%;max-height:75vh;object-fit:contain;display:block}
+dialog button{padding:4px 9px;background:#1d4456;color:white}
+#insight{margin-top:10px;font-size:16px;color:#234659}
+#filter{max-width:190px}
+.fine{font-size:14px}
+footer{padding:6px 0}
+@media(max-width:920px){main,header>div{padding-left:14px;padding-right:14px}.columns{grid-template-columns:1fr}.card{padding:12px}#chart{gap:1px}section,details{padding:14px}.card small{font-size:13px}.cards{gap:7px}#images{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.cards{grid-template-columns:1fr}.card strong{display:inline-block;margin:3px 10px 0 0}.card b{display:block}.card small{display:block}h2{font-size:19px}#images{grid-template-columns:1fr}button,select{padding:5px 8px}.note,td,th{font-size:14px}#chart{gap:0}#clip{max-width:100%}#controls{gap:9px}}
+.card small b{display:inline;font-size:inherit}
+#sample{margin:11px 0 0;color:var(--ink)}
+@media(max-width:760px){.card small b{white-space:nowrap}}
+</style></head>
+<body>
+<header><div>
+<div class="topline flex"><span>OPPO　/　视频虚化研究　　2026.12.23</span><nav><a href="../paired90/index.html#gold-fish">同步视频 ↗</a><a href="../dec23/index.html">高斯与分层 ↗</a></nav></div>
+<h1>90 段实拍中的主体与焦外</h1>
+<p>DAVIS 2017 开发对照，前 25 帧共 2,250 帧。每段分别使用两套深度，配对比较 3DGS 与 Any-to-Bokeh。</p>
+</div></header>
+<main>
+<div class="flex" id="controls">
+<div class="tabs" id="prior" role="group" aria-label="深度先验"><button data-p="vda">VDA</button><button data-p="dpL">Depth Pro 2 L</button></div>
+<div class="tabs" id="subset" role="group" aria-label="开发分组"><button data-s="all">全部 90 段</button><button data-s="original">原 50 段</button><button data-s="extra">新增 40 段</button></div>
+</div>
+<div class="cards" id="metrics"></div>
+<section>
+<div class="flex"><h2>每段的边缘保留差值</h2><div class="note"><b class="bad">■ ATB 较高</b>　　 <b class="good">■ 3DGS 较高</b></div></div>
+<p>按 3DGS 减 ATB 的 VEPI 排序。悬停看差值，点击条形看同一帧。该指标比较标注区与原片的梯度相关性，保留原片本身可得满分。</p>
+<div id="chart"></div><p id="barText"></p>
+<p id="insight"></p>
+</section>
+<section id="films">
+<div class="flex"><h2>实拍第 13 帧</h2><div class="controls"><button id="prev">上一段</button><select id="clip" aria-label="视频"></select><button id="next">下一段</button><a id="movie" href="#">播放 25 帧 ↗</a></div></div>
+<nav id="filters"></nav><p id="clipInfo"></p>
+<div id="images"></div>
+<p id="sample"></p>
+<p class="fine" id="clipFoot">绿色标出覆盖范围。点击画面查看 1024 × 576 无损图。15 段另有同步视频。</p>
+</section>
+<section>
+<div class="columns">
+<div>
+<h2>边缘差异分布</h2><div id="breakdown" class="table"></div>
+<p>各格为正式 VEPI 差值的分项。列按输入深度推算的光斑半径分组。比较在标注区内完成，跟踪范围来自自动主体。</p>
+</div>
+<div>
+<h2>成片的等效光斑半径</h2><div class="table" id="fit"></div>
+<p>单位为输出像素。用原片的纹理估计，越大越虚。括号里是有合格图块的段数。约 1 像素以下难以细分。</p>
+</div></div>
+</section>
+<details open><summary>全部实拍的单目标与多目标</summary>
+<div id="categories" class="table"></div>
+<p>目标数按前 25 帧出现过的标注编号统计。此处固定使用全部 90 段。新增 40 段有 37 段含多个标注对象，原 50 段为 20 段。两组题材也有差异，不能只按目标数量解释得分。</p>
+</details>
+<details><summary>逐段指标与原片分辨率</summary>
+<div class="flex"><p>逐段等权。边界残差越低越好。交并比取自动主体和标注并集。</p><input type="search" id="filter" placeholder="按片名筛选" aria-label="按片名筛选"></div><div id="iso"></div>
+</details>
+<details><summary>新增 40 段的模块贡献</summary>
+<div id="ablate" class="table"></div>
+<p>同权重替换主投影的比较保留断边和成排杆后处理。跨帧取色项只关闭运动遮挡层的直接取色，其他 Query 仍在。更换主体会同步改变焦点。局部增层为可选分支。</p>
+</details>
+<details><summary>合成光圈与推理成本</summary>
+<div class="columns"><div><h3>48 段合成拉焦</h3><div id="syn" class="table"></div></div>
+<div><h3>4090 D 给定输入</h3><div class="table" id="cost"></div></div></div>
+<p>成本复用同卡四段 25 帧的热启动测量，包含 JPEG 解码、光流和光学渲染，不计深度、主体跟踪、载入权重和编码。显存为 PyTorch 峰值分配。<a href="../dec23/index.html">查看分层实验和动态遮挡对照</a></p>
+</details>
+<details><summary>评价口径与局限</summary>
+<p>这一批实拍没有理想镜头下的虚化真值。VEPI 越高，标注区边缘与原片越相似。视频边界残差用原片光流对齐相邻帧，计算虚化引入的亮度变化，区域为标注边界内外 4 像素。两者都受虚化强度影响。</p>
+<p>每段先用 VDA 提示生成共同主体。在同一先验内，两方法共享深度、焦点和名义强度 K=16。两种先验对应的焦点和实际半径可以不同。控制图为 1280 × 720，输出为 1024 × 576，3DGS 使用 32 个光圈样本，ATB 使用 W4、重叠 2、解码分块 2。</p>
+<p>分项计算保留每帧整个标注区的均值与范数，将归一化梯度之差的平方和除以 2。各区取 ATB 误差减去 3DGS 误差，再对视频等权平均。分项之和还原正式差值，无法代替改变该区域后的真实收益。</p>
+<p>光斑估计使用第 3、13、23 帧，选纹理充足且深度变化较小的内部 24 × 24 图块。以均值移除后的线性亮度拟合原片圆盘模糊，段内和段间均取中位。标注仅供评价。<a href="https://davischallenge.org/davis2017/code.html" target="_blank" rel="noopener">DAVIS 官方数据说明 ↗</a></p>
+</details>
+<footer><nav><a href="../paired90/index.html#tuk-tuk">15 段同步视频</a><a href="../subject-films/index.html#seat">主体范围</a><a href="../switches/index.html#leaves">隔栏连续帧</a><a href="../surfaces/index.html#long">局部增层</a><a href="../through/index.html#leaves">断边修正</a></nav></footer>
+</main>
+<dialog id="zoom"><div class="dialogTitle flex"><b id="zt"></b><div class="controls"><button id="zl">前一张</button><button id="zr">后一张</button><button id="close">关闭</button></div></div><img id="full" alt="无损局部"></dialog>
+<script>
+const D=__RESULTS__,V=D.videos,$=s=>document.getElementById(s),f=(x,d=4)=>x.toFixed(d),s=(x,d=4)=>(x>0?'+':'')+f(x,d);
+const delta=(x,d=4,dir=1)=>'<b class="'+(dir*x>0?'good':dir*x<0?'bad':'')+'">'+s(x,d)+'</b>';
+const table=(cols,rows)=>'<table><thead><tr>'+cols.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const sum=xs=>xs.reduce((a,b)=>a+b,0);
+let p='vda',group='all',pick=V.findIndex(v=>v.id===(location.hash.slice(1)||'lindy-hop')),order=[],active=0,names=[];
+const T=()=>D.priors[p],row=i=>T().clips[i],m=i=>row(i).base[0]-row(i).atb[0],all=()=>V.map((_,i)=>i).filter(i=>group==='all'||V[i].set===group);
+function cards(){
+ const g=T().groups[group],a=g.metrics.VEPI_public_mp4,b=g.metrics.boundary_change,c=g.change_previous;
+ const card=(title,x,y,n)=>'<div class="card"><b>'+title+'</b><strong>'+x+' <span>/ '+y+'</span></strong><small>'+n+'</small></div>';
+ $('metrics').innerHTML=card('边缘保留 VEPI ↑　3DGS / ATB',f(a.a),f(a.b),'均差 '+delta(a.mean)+'　逐片中位 '+s(a.median))+
+ card('边界时序残差 ↓　3DGS / ATB',f(b.a,2),f(b.b,2),'变化 '+delta((b.a/b.b-1)*100,1,-1)+'%　'+b.less+'/'+g.n+' 段更低')+
+ card('自动主体 VEPI ↑　关联 / 原版',f(c.a),f(c.b),c.greater+' 段提升，'+c.less+' 段下降，'+c.tie+' 段持平');
+ $('insight').textContent='3DGS 在 '+a.greater+' / '+g.n+' 段的 VEPI 较高。视频配对重采样得到的平均差值 95% 区间为 ['+a.ci95_mean.map(x=>s(x,5)).join(', ')+']。';
+ const bgt=g.account.tracking.delta;
+ $('breakdown').innerHTML=table(['位置','≤ 1 px','1–3 px','> 3 px','小计'],bgt.map((r,i)=>[i?'范围外':'范围内',...r.map(x=>delta(x,5)),delta(sum(r),5)]).concat([['合计',...g.account.tracking.by_band.map(x=>delta(x,5)),delta(a.mean,5)]]));
+ $('fit').innerHTML=table(['区域（段）','引导值','3DGS','ATB'],['tracked','untracked','exterior'].map((k,i)=>{
+ const r=g.radius[k];return [['跟踪对象','未跟踪标注','外部背景'][i]+'（'+r.videos+'）',...r.medians.slice(0,3).map(x=>f(x,2))]}));
+ $('categories').innerHTML=table(['分组','段数','3DGS','ATB','差值','逐片中位','3DGS 较高'],['single','multiple','all'].map((k,i)=>{const x=T().groups[k].metrics.VEPI_public_mp4;return [['单目标','多目标','全部'][i],x.n,f(x.a),f(x.b),delta(x.mean),s(x.median),x.greater]}));
+ $('ablate').innerHTML=table(['比较','VEPI 差值','逐片中位','高 / 低 / 平','边界残差差值'],Object.entries(T().extra.ablations).map(([k,t],i)=>{
+ const x=t.VEPI_public_mp4;return [['关联选择 − 原选择','近层颜色 − 原版','局部增层 − 仅颜色','增层和颜色 − 原版','高斯 − 二维前投','直接取色开 − 关','保留远处近层 − 原版'][i],delta(x.mean,6),s(x.median,6),[x.greater,x.less,x.tie].join(' / '),delta(t.boundary_change.mean,5,-1)]}));
+ const syn=D.previous_studies.synthetic48[p],cost=D.previous_studies.backend.cost;
+ $('syn').innerHTML=table(['方法','PSNR ↑','SSIM ↑','LPIPS ↓'],['base','live','atb'].map((k,i)=>[['原版','局部增层','ATB'][i],f(syn[k].PSNR,2),f(syn[k].SSIM),f(syn[k].LPIPS)]));
+ $('cost').innerHTML=table(['方法','秒 / 25 帧','帧 / 秒','显存 GiB'],[cost.ordinary.base,cost.ordinary.compact,cost.atb_archived].map((r,i)=>[['原版','局部增层','ATB'][i],f(r.seconds,2),f(r.fps,2),f(i===2?r.allocated_gib:r.peaks.allocated,2)]));
+}
+function barLabel(i){return V[i].id+'　'+s(m(i),5)+'　　3DGS '+f(row(i).base[0])+'　 ATB '+f(row(i).atb[0])}
+function graph(){
+ const chart=$('chart');chart.replaceChildren();chart.style.gridTemplateColumns='repeat('+order.length+',minmax(0,1fr))';
+ const range=Math.max(.001,...order.map(i=>Math.abs(m(i))));
+ for(const i of order){
+ const d=m(i),b=document.createElement('button'),v=document.createElement('i');
+ b.dataset.num=i;b.title=barLabel(i);b.setAttribute('aria-label',b.title);if(d<0)b.classList.add('negative');
+ v.style.height=Math.max(.9,47*Math.abs(d)/range)+'%';v.style[d<0?'top':'bottom']='50%';
+ b.append(v);b.onfocus=b.onmouseenter=()=>{$('barText').textContent=barLabel(i)};b.onclick=()=>select(i,true);chart.append(b)
+ }
+ chart.onmouseleave=()=>{$('barText').textContent=barLabel(pick)}
+}
+function list(){
+ const query=$('filter').value.toLowerCase();
+ $('iso').innerHTML=table(['片名','原片','目标数','跟踪 IoU','3DGS','ATB','VEPI 差值','残差差值'],order.filter(i=>V[i].id.includes(query)).map(i=>{
+ const v=V[i],r=row(i);
+ return ['<button data-i="'+i+'">'+v.id+'</button>',v.wh.join(' × '),v.ids,f(v.linked,3),f(r.base[0]),f(r.atb[0]),delta(m(i)),delta(r.base[2]-r.atb[2],2,-1)]
+ }));
+ for(const b of $('iso').querySelectorAll('button')){const i=Number(b.dataset.i);if(i===pick)b.closest('tr').classList.add('sel');b.onclick=()=>select(i,true)}
+}
+function focus(j){
+ active=(j+names.length)%names.length;const [k,label]=names[active];
+ $('zt').textContent=V[pick].id+'　'+label+'　1024 × 576';$('full').src='frame/'+V[pick].id+'/'+k+'-full.webp';
+ if(!$('zoom').open)$('zoom').showModal()
+}
+function select(i,scroll=false){
+ pick=i;const v=V[i],r=row(i);$('clip').value=i;const prof=p==='vda'?'VDA':'Depth Pro 2 L';
+ history.replaceState(null,'','#'+v.id);$('movie').classList.toggle('disabled',!v.video);$('movie').href='../paired90/index.html#'+v.id;
+ $('barText').textContent=barLabel(i);
+ for(const b of $('chart').children)b.classList.toggle('current',Number(b.dataset.num)===i);
+ for(const b of $('filters').children)b.setAttribute('aria-pressed',String(Number(b.dataset.num)===i));
+ $('clipInfo').textContent=v.id+'　'+(v.set==='extra'?'新增组':'原组')+'　'+v.wh.join(' × ')+'　'+v.ids+' 个标注对象　跟踪 IoU '+f(v.linked,3)+'　'+prof+' 下整段 VEPI 差值 '+s(m(i));
+ names=[['raw','原片'],['track','共同自动跟踪'],['labels','全部标注'],[p+'-atb','ATB'],[p+'-base','3DGS'],[(p==='vda'?'dpL':'vda')+'-base','3DGS · 另一先验']];
+ $('images').replaceChildren();
+ names.forEach(([k,label],j)=>{
+ const fig=document.createElement('figure'),img=new Image(),cap=document.createElement('figcaption');
+ const side=j<3?'':j<5?prof:(p==='vda'?'Depth Pro 2 L':'VDA');
+ cap.innerHTML=label+'<span>'+side+'</span>';img.className='thumb';img.src='frame/'+v.id+'/'+k+'.webp';img.alt=label;img.tabIndex=0;
+ img.onclick=()=>focus(j);img.onkeydown=e=>{if(e.key==='Enter')focus(j)};fig.append(cap,img);$('images').append(fig)
+ });
+ const radii=r.exterior[0]===null?'无合格背景图块':'背景等效半径 '+f(r.exterior[1],2)+' / '+f(r.exterior[2],2)+' px';
+ $('sample').textContent='整段均值　3DGS / ATB　　VEPI '+f(r.base[0])+' / '+f(r.atb[0])+'　　边界残差 '+f(r.base[2],2)+' / '+f(r.atb[2],2)+'　　'+radii;
+ list();if(scroll)$('films').scrollIntoView({behavior:'smooth'});
+}
+function update(){
+ for(const b of document.querySelectorAll('[data-p]'))b.setAttribute('aria-pressed',String(b.dataset.p===p));
+ for(const b of document.querySelectorAll('[data-s]'))b.setAttribute('aria-pressed',String(b.dataset.s===group));
+ order=all().sort((i,j)=>m(i)-m(j));if(!order.includes(pick))pick=order[0];
+ $('clip').replaceChildren();for(const i of order)$('clip').add(new Option(V[i].id,i));
+ $('filters').replaceChildren();
+ for(const [id,label] of Object.entries({'shooting':'绳子','lindy-hop':'双人舞','crossing':'过街','snowboard':'雪地','gold-fish':'金鱼','swing':'秋千','goat':'山羊','libby':'隔栏','dog-agility':'绕杆'})){
+ const i=V.findIndex(v=>v.id===id);if(!order.includes(i))continue;
+ const b=document.createElement('button');b.textContent=label;b.dataset.num=i;b.onclick=()=>select(i);$('filters').append(b)
+ }
+ cards();graph();select(pick)
+}
+function move(d){select(order[(order.indexOf(pick)+order.length+d)%order.length])}
+for(const b of document.querySelectorAll('[data-p]'))b.onclick=()=>{p=b.dataset.p;update()};
+for(const b of document.querySelectorAll('[data-s]'))b.onclick=()=>{group=b.dataset.s;update()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('clip').onchange=()=>select(Number($('clip').value));
+$('filter').oninput=list;$('zl').onclick=()=>focus(active-1);$('zr').onclick=()=>focus(active+1);$('close').onclick=()=>$('zoom').close();
+window.addEventListener('keydown',e=>{
+ if(e.target.matches('select,input'))return;const d=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
+ if(d){e.preventDefault();if($('zoom').open)focus(active+d);else move(d)}
+});
+window.addEventListener('hashchange',()=>{pick=V.findIndex(v=>v.id===location.hash.slice(1));group='all';update()});
+update();
+</script></body></html>
