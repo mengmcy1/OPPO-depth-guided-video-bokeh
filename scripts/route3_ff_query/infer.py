@@ -32,6 +32,8 @@ surfaces. --surface-mode full renders the learned four-layer model throughout.
 Both accept --surface-weights DIR produced by route3_ff_query.signed_export.
 --separate-exterior with --cover-weights uses only the safer occluder color
 decomposition away from tracked subject support. No new surface is required.
+--cross-step shared is an experimental correction for two defocused surfaces
+on opposite sides of the subject. It requires --step-weights.
 Use --snapshot J to keep an editable LocalGS scene for frame J (zero based).
 In local mode the default guard requires two supporting depth edges and
 leaves already occupied areas alone. With this guard --separate-occluder
@@ -211,7 +213,12 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         from src.ff_step_inference import StepRenderer, store_patch
 
         maximum = UNIT_RADIUS * max(1.5, max(args.scales))
-        step = StepRenderer(args.step_weights, disk, 0.8 * RADIUS, UNIT_RADIUS, maximum)
+        if getattr(args,"cross_step",None):
+            from src.ff_cross_step import CrossingRenderer
+            step=CrossingRenderer(args.step_weights,disk,0.8*RADIUS,UNIT_RADIUS,maximum,args.cross_step)
+            log["cross_step"]={"mode":args.cross_step,"active_zero_based":[]}
+        else:
+            step = StepRenderer(args.step_weights, disk, 0.8 * RADIUS, UNIT_RADIUS, maximum)
         log["depth_steps"] = {
             "weights": args.step_weights.name,
             "maximum_radius": maximum,
@@ -254,6 +261,9 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         if step is not None and step.current is not None:
             log["depth_steps"]["active_zero_based"].append(j)
         replacement = None if surface_video is None else surface_video.scene
+        if getattr(args,"cross_step",None):
+            step.complete(scene,replacement)
+            if step.other is not None:log["cross_step"]["active_zero_based"].append(j)
         if j in args.snapshot and replacement is None:
             path = args.dest / f"scene-{j:05}.npz"
             row = snapshot(path, scene, amount)
@@ -269,6 +279,10 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
                 decode(scene, amount, disk, "adaptive", True, radius=UNIT_RADIUS * scale)
                 for scale in args.scales
             ]
+        if getattr(args,"cross_step",None) and step.other is not None and j in args.snapshot:
+            extra=args.dest/f"cross-{j:05}.npz"
+            store_patch(extra,step.other)
+            log["scenes"][-1]["cross_file"]=extra.name
         if step is not None:
             frames_out = [
                 step.render(value, UNIT_RADIUS * scale, 1.0 - amount)
@@ -539,6 +553,8 @@ if __name__ == "__main__":
                    help="Suppress unsupported foreground detail using depth and distinct donor times")
     p.add_argument("--step-weights", type=Path,
                    help="Enable motion-confirmed background depth steps using this experiment directory")
+    p.add_argument("--cross-step",choices=("net","review","shared","motion"),
+                   help="Experiment with depth jumps straddling the subject. Requires --step-weights.")
     p.add_argument(
         "--align-windows",
         action="store_true",
@@ -610,6 +626,8 @@ if __name__ == "__main__":
         p.error("--repair-edges requires the motion engine")
     if args.step_weights is not None and args.engine != "motion":
         p.error("--step-weights requires the motion engine")
+    if args.cross_step and args.step_weights is None:
+        p.error("--cross-step requires --step-weights")
     if args.hold and args.sweep:
         p.error("Use one focus trajectory")
     if args.prepared and args.point:

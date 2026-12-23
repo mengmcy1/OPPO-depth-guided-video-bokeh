@@ -22,17 +22,32 @@ from src.ff_video_io import dump
 
 def load(path, *, raw=False):
     scene = LocalGS.load(path)
-    companion = path.with_name("step-" + path.name[6:]) if path.name.startswith("scene-") else None
-    block = load_patch(companion) if not raw and companion is not None and companion.is_file() else None
-    return scene, block
+    blocks=[]
+    if not raw and path.name.startswith("scene-"):
+        for prefix in ("step-","cross-"):
+            companion=path.with_name(prefix+path.name[6:])
+            if companion.is_file():blocks.append(load_patch(companion))
+    if len(blocks)>1:return scene,tuple(blocks)
+    return scene,blocks[0] if blocks else None
+
+
+def patches(block):
+    if block is None:return ()
+    return block if isinstance(block,tuple)else (block,)
+
+
+def limit(block):
+    return min(b.bank.maximum for b in patches(block))
 
 
 def shot(scene, block, disk, focus, scale, *, cull=False):
     radius = RADIUS * scale
-    if block is not None and (radius > block.bank.maximum + 1e-5 or not 0.0 <= focus <= 1.0):
+    if block is not None and (radius > limit(block) + 1e-5 or not 0.0 <= focus <= 1.0):
         raise ValueError("Outside saved patch range. Use --raw for the Gaussian surfaces alone.")
     im = render_byte(scene, disk, focus, radius, cull=cull)
-    return composite(im, block, disk, radius, focus)
+    for surface in patches(block):
+        im=composite(im,surface,disk,radius,focus)
+    return im
 
 
 @torch.inference_mode()
@@ -45,7 +60,7 @@ def run(args):
     if any(abs(x) > 4 for x in args.focus):
         raise ValueError("Focus outside local camera range")
     if block is not None and (
-        max(args.scales) * RADIUS > block.bank.maximum + 1e-5 or min(args.focus) < 0 or max(args.focus) > 1
+        max(args.scales) * RADIUS > limit(block) + 1e-5 or min(args.focus) < 0 or max(args.focus) > 1
     ):
         raise ValueError("Camera outside saved step range. Use --raw for the Gaussian surfaces alone.")
     disk = pupil(args.samples, 1.0, device="cuda", dtype=torch.float32, scheme="split")
@@ -64,6 +79,7 @@ def run(args):
             source=args.source.name,
             k=args.samples,
             patch=block is not None,
+            patch_count=len(patches(block)),
             cull=args.cull_transparent,
             layers=4 if scene.middle is not None else 3 if scene.blocker is not None else 2,
             frames=shots,

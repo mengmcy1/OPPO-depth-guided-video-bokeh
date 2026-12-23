@@ -88,8 +88,13 @@ class Proposal:
         return Layers(fg, rear, matte, d, params, torch.zeros_like(d))
 
 
-def propose(rgb, height, excluded, unit, model, *, verifier=None):
-    """One prediction per frame, RGB in [0,1], B=1. No labels, crops or ATB."""
+def propose(rgb, height, excluded, unit, model, *, verifier=None, crossing=False):
+    """One prediction per frame, RGB in [0,1], B=1. No labels, crops or ATB.
+
+    The optional second pass fits a gap straddling the nominal subject
+    plane. Both surfaces are substantially out of focus. Controls remain
+    fixed on a rack focus or aperture sweep.
+    """
     if len(rgb) != 1 or excluded.shape != height.shape or unit <= 0:
         raise ValueError("Expected one aligned view")
     ctx = features(rgb, height)
@@ -126,7 +131,8 @@ def propose(rgb, height, excluded, unit, model, *, verifier=None):
     discontinuity = span(height, 3)
     abrupt = (discontinuity > 1.15) & (discontinuity > 0.28 * ctx.width)
     mid = ((height - far) / jump.clamp_min(1.0)).clamp(0.0, 1.0)
-    gate = (jump >= 3.0) & (near.abs() < 3.0) & (far < -2.0) & (to_dev(dn + df) < 14)
+    position = near > 2.0 if crossing else near.abs() < 3.0
+    gate = (jump >= 3.0) & position & (far < -2.0) & (to_dev(dn + df) < 14)
     gate &= (ctx.width > 2.8) & (span(mid, 5) > 0.64) & ~excluded
     detect = gate & (peak(abrupt.float(), 3) > 0)
     edges = coherent(to_np(detect))
@@ -151,7 +157,8 @@ def propose(rgb, height, excluded, unit, model, *, verifier=None):
     # prediction into the selected subject or an unrelated surface.
     def supported(band):
         m = band * smooth((width - 3.0) / 2.0) * agreement * safety
-        return m * (1 - smooth((nh.abs() - 2.0) / 1.0)) * smooth((-fh - 2.0) / 1.5)
+        front = smooth((nh - 2.0) / 1.5) if crossing else 1 - smooth((nh.abs() - 2.0) / 1.0)
+        return m * front * smooth((-fh - 2.0) / 1.5)
 
     envelope = supported(1.0)
     mask = supported(smooth((width + 4.0 - dist) / 4.0))

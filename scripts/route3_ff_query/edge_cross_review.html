@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>失焦边缘 · 局部核对</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--teal:#93e6cf;--bg:#09131d;--line:#284152;--ink:#f6f9fa;--dim:#b5c8d7;--card:#112331}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}
+main{max-width:1420px;margin:auto;padding:24px 28px 70px}
+h1,h2,p{margin:0}h1{font-size:28px}h2{font-size:22px;margin:27px 0 10px}p{color:var(--dim);margin:10px 0}
+header,.tools,.head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-bottom:15px;border-bottom:1px solid var(--line)}
+a{color:var(--teal);text-decoration:none}
+button,select{font:inherit;color:inherit;cursor:pointer;background:var(--card);border-radius:7px;border:1px solid var(--line);padding:7px 12px}
+button.active{color:#071f22;background:var(--teal);border-color:var(--teal)}
+select:hover,button:hover{border-color:var(--teal)}
+.tools>div{display:flex;flex-wrap:wrap;gap:6px}
+#main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+figure{margin:0;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figcaption{padding:6px 10px;display:flex;justify-content:space-between;gap:5px;align-items:center}
+figcaption select{min-width:0;max-width:100%;padding:5px 8px}
+canvas{display:block;width:100%;background:#14232e}
+#lower{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+#lower img{display:block;width:100%;aspect-ratio:1}
+#lower figure{padding:7px}
+#caption{border-left:3px solid var(--teal);padding:7px 12px;color:var(--ink)}
+#table{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 13px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--dim)}th:first-child,td:first-child{text-align:left}
+td:nth-child(6){color:var(--teal)}tr:last-child td{border-bottom:0}
+small{font-size:14px;color:var(--dim)}
+@media(max-width:780px){main{padding:15px 10px}h1{font-size:23px}.tools{align-items:start}#lower{grid-template-columns:1fr 1fr}#main{grid-template-columns:1fr}button,select,small,p{font-size:14px}th,td{padding:8px}}
+</style></head>
+<body><main>
+<header><h1>焦平面两侧的轮廓</h1><a href="../surfaces/index.html#long">打开隔栏全片 ↗</a></header>
+<h2>实拍 · 隔栏跑犬第 27 帧</h2>
+<p>先看左侧浅绿色叶尖。细暗线沿着轮廓延伸，原始虚化越强越容易看见。基准为带顺序约束的局部增层版，右侧单独增加断边分层。</p>
+<div class="tools"><div id="views"></div><div><button id="swap">交换左右</button><button id="all">整帧</button><button id="reset">恢复对比</button></div></div>
+<div id="main"></div>
+<p id="caption"></p>
+<small>两幅图用同一裁块。切换列头可查看输入、审核前后或有效区域。带符号离焦图中暖色更靠近镜头，冷色更远。直接分层用于验证原因，实拍没有虚化真值。</small>
+<h2>合成断边 · 参考与反例</h2>
+<div class="tools"><div id="items"></div><label>前侧半径占比　<select id="focus"><option>32%</option><option selected>50%</option><option>68%</option></select></label></div>
+<div id="lower"></div>
+<p>场景与焦点可切换。光学参考使用 512 个独立于预测的镜头采样位置，每个位置先遮挡合成再积分。细杆和错位深度仍可能失败。错误台阶只有一面，不应在此增层。</p>
+<div id="table"></div>
+<p>表中为 4 像素轮廓带的合并 PSNR，单位 dB，越高越好。每张卡片三个焦点，“审核通过”统计有像素通过神经验证的卡片数。未触发的区域保留单层成片。另有 4 张平面纹理和 4 张斜面，均未触发。</p>
+</main>
+<script>
+const d=__DATA__,id=k=>document.getElementById(k),loaders={};
+let mode=0,sample=0,wide=false,epoch=0;
+function set(s,options,initial){for(const k of options)s.add(new Option(d.labels[k],k));s.value=initial}
+function menu(parent,values,pick){values.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>{pick(i);draw()};parent.append(b)})}
+menu(id('views'),d.shots.map(z=>z.title),i=>mode=i);
+menu(id('items'),d.items.map(z=>z.kind),i=>sample=i);
+const pairs=[];
+for(const item of ['base','net']){
+ const f=document.createElement('figure');f.innerHTML='<figcaption><select aria-label="图像选择"></select><a target="_blank" rel="noopener">原图 ↗</a></figcaption><canvas></canvas>';id('main').append(f);
+ const e=f.querySelector('select');set(e,Object.keys(d.shots[0].images),item);e.onchange=draw;
+ pairs.push([e,f.querySelector('canvas'),f.querySelector('a')]);
+}
+const cards=[];
+for(const k of ['target','base','snap','net']){
+ const f=document.createElement('figure');f.innerHTML='<figcaption><select aria-label="卡片条件"></select></figcaption><img alt="合成边缘对照">';id('lower').append(f);
+ const s=f.querySelector('select');set(s,Object.keys(d.items[0].variants[0]),k);s.onchange=draw;
+ cards.push([s,f.querySelector('img')]);
+}
+id('focus').onchange=draw;
+id('all').onclick=()=>{wide=!wide;draw()};
+id('reset').onclick=()=>{mode=0;wide=false;pairs[0][0].value='base';pairs[1][0].value='net';draw()};
+id('swap').onclick=()=>{const [a,b]=pairs.map(p=>p[0]);[a.value,b.value]=[b.value,a.value];draw()};
+async function draw(){
+ const t=++epoch;
+ for(const [k,i]of [['views',mode],['items',sample]])[...id(k).children].forEach((e,j)=>e.classList.toggle('active',i===j));
+ id('all').textContent=wide?'叶尖局部':'整帧';
+ for(const [s,img]of cards){img.src=d.items[sample].variants[id('focus').selectedIndex][s.value]}
+ const names=pairs.map(([sel])=>d.shots[mode].images[sel.value]);
+ const images=await Promise.all(names.map(src=>{if(!loaders[src]){const i=new Image();i.src=src;loaders[src]=i.decode().then(()=>i)}return loaders[src]}));
+ if(t!==epoch)return;
+ const rect=wide?[0,0,1024,576]:[489,0,365,196];
+ for(const [n,[s,c,a]]of pairs.entries()){
+    c.width=rect[2];c.height=rect[3];c.getContext('2d').drawImage(images[n],...rect,0,0,c.width,c.height);a.href=names[n];
+ }
+ id('caption').textContent=mode===3?'镜头关闭时，各分层版本与输入逐像素相同。':'只改未跟踪的断边，保留已识别的主体。放大后可见右侧少数叶尖仍有细线。';
+ id('main').dataset.view=String(mode);
+}
+const tab=document.createElement('table');id('table').append(tab);
+const row=tab.createTHead().insertRow();
+for(const name of ['分组','卡片数','单层','原范围','只吸附深度','两侧分层','审核后','同层二维核','审核通过']){const th=document.createElement('th');th.textContent=name;row.append(th)}
+const body=tab.createTBody();
+for(const [k,z]of Object.entries(d.stats)){
+ const tr=body.insertRow();for(const v of [({steps:"真断边",clean:"清楚断边",shift:"深度错位",soft:"软边缘",rail:"细杆",false:"错误台阶"})[k],z.total,...['base','nominal','snap','split','review','tent'].map(a=>z.values[a].toFixed(2)),z.verified])tr.insertCell().textContent=v;
+}
+draw();
+</script></body></html>
