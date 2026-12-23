@@ -110,7 +110,8 @@ def posts(args, code, p, ctrl, raw, j):
 def plan(args, code, p):
     root = args.out / args.selection / args.series / code
     with np.load(root / (p + ".npz")) as z:
-        return {k: np.unpackbits(z[k], axis=2).astype(bool) for k in ("base", *args.arms)}
+        keys = ("base",) if args.arms == ["local"] else ("base", *args.arms)
+        return {k: np.unpackbits(z[k], axis=2).astype(bool) for k in keys}
 
 
 @torch.no_grad()
@@ -133,10 +134,18 @@ def run(args):
                     continue
                 raise FileNotFoundError(code)
             labels = {p: plan(args, code, p) for p in PRIORS}
-            changed = {
-                p: np.logical_or.reduce([(d[k] != d["base"]).any((1, 2)) for k in args.arms])
-                for p, d in labels.items()
-            }
+            local = args.arms == ["local"]
+            if local:
+                # Freeze the original trigger including its whole-frame
+                # fallback. Only recalibrate a confirmed motion proposal.
+                from src.ff_surface_separation import separate
+
+                changed = {p: d["base"].any((1, 2)) for p, d in labels.items()}
+            else:
+                changed = {
+                    p: np.logical_or.reduce([(d[k] != d["base"]).any((1, 2)) for k in args.arms])
+                    for p, d in labels.items()
+                }
             flags = {p: {k: 0 for k in args.arms} for p in PRIORS}
             n_active = sum(int(v.sum()) for v in changed.values())
             n_checks = 0
@@ -193,12 +202,18 @@ def run(args):
                         variants = {"base": frozen}
                         payload = {}
                         for tag in args.arms:
-                            sel = choices[tag][j]
-                            seen = next((k for k in variants if np.array_equal(choices[k][j], sel)), None)
-                            if seen is not None:
-                                variants[tag] = variants[seen]
+                            if local:
+                                assert before.blocker is not None
+                                scene = separate(before)
                             else:
-                                scene = original(rgb, c, j, flow, nets, head, pool, selected=sel)
+                                sel = choices[tag][j]
+                                seen = next((k for k in variants if np.array_equal(choices[k][j], sel)), None)
+                                scene = None
+                                if seen is not None:
+                                    variants[tag] = variants[seen]
+                                else:
+                                    scene = original(rgb, c, j, flow, nets, head, pool, selected=sel)
+                            if scene is not None:
                                 variants[tag] = compose(scene, c, unit, step, post, rgb, j)
                                 n_checks += 1
                             # Maintain exact equality to the released RGB8 on unchanged pixels.

@@ -97,7 +97,7 @@ def decode(out, amount, disk, method, filtered_output, radius=RADIUS, *, near_mo
 def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
-    repair_edges=False, step_renderer=None,
+    repair_edges=False, step_renderer=None, separate_occluder=False,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -114,6 +114,8 @@ def motion_scenes(
     from .ff_shutter import ShutterPlate
     from .ff_video_models import load_raft
 
+    if separate_occluder and cover_weights is None:
+        raise ValueError("Occluder color separation needs motion cover weights")
     query = restore(ExposureQuery(), motion_weights)
     plate = restore(ShutterPlate(), plate_weights)
     blocker = restore(NearLayer(), near_weights) if near_weights is not None else None
@@ -163,4 +165,10 @@ def motion_scenes(
             current = replace(combined, blocker_axes=pred.axes[0])
         if step_renderer is not None:
             step_renderer.observe(j, x, guide, anchors[j], mask[j], current, fields[0])
+        if separate_occluder and item is not None:
+            # Freeze step placement and the original fallback choice. This
+            # color decomposition is shared by all subsequent lens settings.
+            from .ff_surface_separation import separate
+
+            current = separate(current)
         yield j, current

@@ -23,6 +23,9 @@ Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
 points at supported background discontinuities. An active --snapshot also
 stores a companion step file for src.ff_step_inference.load_patch.
+
+--separate-occluder with --cover-weights tries local linear color separation
+on the detected front layer. It leaves fallback frames and depth unchanged.
 """
 
 import argparse
@@ -187,6 +190,8 @@ def motion(args, rgb, ctrl, disk, log):
     log["support"] = areas
     if args.cover_weights is not None:
         log["motion_cover"] = {"weights": args.cover_weights.name, "active_zero_based": []}
+        if getattr(args, "separate_occluder", False):
+            log["motion_cover"]["color_separation"] = "local"
     if args.repair_edges:
         from src.ff_edge_repair import SELECTED
 
@@ -202,6 +207,7 @@ def motion(args, rgb, ctrl, disk, log):
         cover_weights=args.cover_weights,
         repair_edges=args.repair_edges,
         step_renderer=step,
+        separate_occluder=getattr(args, "separate_occluder", False),
     )
     for j, scene in scenes:
         if scene.blocker_axes is not None:
@@ -452,6 +458,8 @@ if __name__ == "__main__":
     )
     p.add_argument("--prepared", type=Path, help="q + masks on 1280x720, or q + focus + K for given")
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
+    p.add_argument("--separate-occluder", action="store_true",
+                   help="Estimate local foreground coverage and the color behind an accepted motion occluder")
     p.add_argument("--repair-edges", action="store_true",
                    help="Suppress unsupported foreground detail using depth and distinct donor times")
     p.add_argument("--step-weights", type=Path,
@@ -511,6 +519,8 @@ if __name__ == "__main__":
         p.error("Reciprocal flow reuse requires the motion engine")
     if args.cover_weights is not None and args.engine != "motion":
         p.error("The optional occluding surface applies only to the motion engine")
+    if args.separate_occluder and args.cover_weights is None:
+        p.error("--separate-occluder requires --cover-weights")
     if args.repair_edges and args.engine != "motion":
         p.error("--repair-edges requires the motion engine")
     if args.step_weights is not None and args.engine != "motion":

@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../review/style.css"><link rel="icon" href="data:,">
+<title>杆边残线 · 覆盖率与背景色</title>
+<style>
+main{max-width:1420px;margin:auto;padding:17px 22px}
+header,nav,#ops,.methods{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+header{justify-content:space-between}h1{font-size:22px;margin:8px 0}p{margin:8px 0;color:var(--quiet)}
+#options{font-size:15px}#ops{margin:12px auto}#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:5px auto}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figcaption{font-weight:bold;font-size:15px;padding:8px 9px;display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap}
+img{width:100%;display:block}.stage{position:relative}.slice{position:absolute;left:0;right:0;top:48%;height:4%;background:#ffdb7444;border:1px solid #ffdb74cc}
+#grid:not(.scan) .slice{display:none}small{color:var(--accent);font-weight:normal}
+#graph{width:100%;height:auto;display:block;max-width:1060px;margin:4px auto}
+#graph text{font-family:system-ui,sans-serif;fill:var(--quiet);font-size:14px}
+#state{font-size:14px;color:var(--accent)}.methods{justify-content:center}
+p.foot{text-align:center;font-size:14px}#method{color:var(--ink)}#reason{margin:14px auto 8px;line-height:1.75}
+@media(max-width:860px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:10px}select{max-width:96%}#graph text{font-size:19px}}
+</style>
+</head><body><main>
+<header><h1>杆边残线 · 覆盖率与背景色</h1><a href="../continuity/index.html#take-18">回到连续帧 ↗</a></header>
+<p>同一帧、相同的深度与光圈。右上数字是两根杆边缘 ±3 px 的 PSNR，单位 dB，越高越好。</p>
+<div id="ops"><select id="options" aria-label="片段与深度"></select>
+<button id="init">双杆第 18 帧</button>
+<button id="image">成片</button><button id="matte">覆盖率</button>
+<label><input type="checkbox" id="mark">标出取样行</label><span id="state"></span></div>
+<section id="grid"></section>
+<p id="reason"></p>
+<svg id="graph" viewBox="0 0 980 215" role="img" aria-label="沿横向穿过两根杆的值"></svg>
+<div id="legend" class="methods"></div>
+<p class="foot" id="hint"></p>
+<p class="foot">“修正前”和“局部联合修正”均只用可观测输入。真值替换只做诊断。这里固定已检出的杆，未应用额外断边覆盖。</p>
+</main><script>
+const data=__METADATA__;
+const $=k=>document.getElementById(k);
+const tags={raw:'输入原片',base:'修正前',alpha:'只换真值覆盖率',back:'只换真值后层',both:'真值同时替换',feasible:'真值后层与下界',gt:'光学参考',local:'局部联合修正',
+mask_pred:'原覆盖率',mask_alpha:'真值曝光覆盖率',mask_lower:'真值后层所需下限',mask_local:'局部修正后'};
+const start='take-18-dpL-18';
+for(const [k,o]of Object.entries(data))$('options').add(new Option(o.name+' · '+(o.p==='dpL'?'DP2 L':'VDA')+' · 第 '+o.idx+' 帧',k));
+let mask=false,serial=0;
+async function render(){
+ const id=++serial, key=$('options').value,row=data[key];
+ const cols=mask?['raw','mask_pred','mask_lower','mask_local','mask_alpha']:['base','alpha','back','local','gt'];
+ const art=cols.map(k=>{const im=new Image();im.src=row.key+'-'+k+'.webp';im.alt=tags[k];return im});
+ try{await Promise.all(art.map(im=>im.decode()))}catch{$('state').textContent='加载失败，请重试';return}
+ if(id!==serial)return;
+ $('state').textContent=row.actual?'有细杆检测':'原备用近层';
+ $('image').setAttribute('aria-pressed',String(!mask));$('matte').setAttribute('aria-pressed',String(mask));
+ $('grid').replaceChildren();
+ for(const [i,k]of cols.entries()){
+  let fig=document.createElement('figure'),t=document.createElement('figcaption'),small=document.createElement('small'),box=document.createElement('div'),line=document.createElement('div');
+  t.textContent=tags[k];small.textContent=row.scores[k]!==undefined?row.scores[k].toFixed(2):'';
+  box.className='stage';line.className='slice';box.append(art[i],line);t.append(small);fig.append(t,box);$('grid').append(fig)
+ }
+ const values=mask?['mask_pred','mask_lower','mask_local','mask_alpha']:['base','local','gt'];
+ const cols2=['#feb06d','#8decce','#bed1ff','#f9e5b6'];
+ let svg='';
+ for(const y of [0,64,128,192,255]){
+  const v=187-y*0.66;
+  svg+='<path d="M44 '+v+'H965" stroke="#253a49"/><text x="34" text-anchor="end" y="'+(v+5)+'">'+y+'</text>';
+ }
+ $('legend').replaceChildren();
+ for(const [i,k]of values.entries()){
+  const pts=row.lines[k].map((v,j)=>(44+921*j/251).toFixed(1)+','+(187-v*.66).toFixed(1)).join(' ');
+  svg+='<polyline points="'+pts+'" stroke="'+cols2[i]+'" stroke-width="2.5" fill="none"/>';
+  const a=document.createElement('span');a.style.color=cols2[i];a.textContent='━ '+tags[k];$('legend').append(a);
+ }
+ $('graph').innerHTML=svg;$('reason').textContent=mask?'白色表示不透明。若原覆盖率小于后层颜色所需下限，在保持输入原图的条件下，残余杆色必然进入后层。下限不等于真实覆盖率。':
+ '观察右杆的两侧是否有多余的细线。固定已检出的像素，同时换真值覆盖率和后层色，本帧为 '+row.scores.both.toFixed(2)+' dB。';
+ $('hint').textContent=mask?'横轴为图像列，纵轴为覆盖率 × 255。取中间 9 行的均值。':'横轴为图像列，纵轴为显示 RGB 三通道均值，取中间 9 行。注意边缘处额外的波谷。';
+}
+$('init').onclick=()=>{$('options').value=start;mask=false;render()};
+$('image').onclick=()=>{mask=false;render()};$('matte').onclick=()=>{mask=true;render()};
+$('mark').onchange=()=>$('grid').classList.toggle('scan',$('mark').checked);
+$('options').onchange=render;$('init').click();
+</script></body></html>
