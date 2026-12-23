@@ -26,6 +26,7 @@ from . import pupil_eval
 from .angular_eval import inspect
 from .assets import PORTABLE
 from .static_width import parser, ray_ground, setup, train
+from .stats import read
 
 
 def calibration(x):
@@ -44,6 +45,22 @@ def prepare(plate, x, guide, anchor):
     return layers(exposure)
 
 
+def learned_plates(root, names):
+    """Load updated shutter parameters only when requested by a fit."""
+    result = {}
+    for k in names:
+        folder = root / f"motion/{k}"
+        cfg = read(folder / "config.json")
+        if not (folder / "complete.json").is_file():
+            raise ValueError("Incomplete training")
+        path = folder / "plate.pt"
+        if bool(cfg.get("update_plate")) != path.is_file():
+            raise ValueError("Shutter checkpoint mismatch")
+        if path.is_file():
+            result[k] = restore(ShutterPlate(), path)
+    return result
+
+
 def check(args):
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
@@ -53,6 +70,7 @@ def check(args):
     queries.DEST = args.banks
     plate = restore(ShutterPlate(), args.portable / "plate.pt")
     extras = {name: restore(ExposureQuery(), args.out / f"motion/{name}/ema.pt") for name in args.motion}
+    plates = learned_plates(args.out, args.motion)
     if not extras:
         extras = {"video": restore(ExposureQuery(), args.portable / "motion.pt")}
     unit = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
@@ -69,7 +87,10 @@ def check(args):
             x = batch[0][:, :5].contiguous()
             bank = queries.load_bank(k, (0, 0, 512, 0), x, "long")
             base = prepare(plate, x, q, near)
-            scenes = {key: (net(base, x, bank)[0], "adaptive") for key, net in extras.items()}
+            scenes = {}
+            for key, net in extras.items():
+                plate_result = prepare(plates[key], x, q, near) if key in plates else base
+                scenes[key] = (net(plate_result, x, bank)[0], "adaptive")
             if not args.motion:
                 scenes["no_reader"] = base, "adaptive"
                 scenes["shuffle"] = (

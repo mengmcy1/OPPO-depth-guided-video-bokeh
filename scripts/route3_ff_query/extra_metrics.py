@@ -148,8 +148,7 @@ def score(job):
     print(code, side, p, len(frames), flush=True)
 
 
-def score_arrays(args, p, code, dst, frames, mapping, focus, *, atb_dir=None):
-    root = args.root
+def score_arrays(args, p, code, dst, frames, mapping, focus, *, atb_dir=None, prepared=None):
     import imageio_ffmpeg
     from evaluate_davis_vepi import author_module, scores
 
@@ -157,16 +156,22 @@ def score_arrays(args, p, code, dst, frames, mapping, focus, *, atb_dir=None):
 
     config = read(Path(__file__).resolve().parents[2] / "configs/davis-eval-v2.json")
     config["vepi"]["author_repository"] = str(args.vepi_repo.resolve())
-    config["derived"] = str((root / "source").resolve())
+    if prepared is None:
+        root = args.root
+        source = root / "source"
+        with np.load(root / "controls/vda" / code / "accepted.npz") as z:
+            mask = np.unpackbits(z["m"], axis=-1).astype(bool)
+        with np.load(root / "controls" / p / code / "q.npz") as z:
+            q = z["q"]
+    else:
+        source, mask, q = prepared
+    config["derived"] = str(source.resolve())
     if imageio_ffmpeg.__version__ != config["vepi"]["codec"]["imageio_ffmpeg"]:
         raise ValueError("Unexpected video codec")
     author = author_module(config)
-    with np.load(root / "controls/vda" / code / "accepted.npz") as z:
-        mask = np.unpackbits(z["m"], axis=-1).astype(bool)
-    with np.load(root / "controls" / p / code / "q.npz") as z:
-        np.testing.assert_array_equal(np.asarray(focus), focus_curve(z["q"], mask))
+    np.testing.assert_array_equal(np.asarray(focus), focus_curve(q, mask))
     gray = [{k: cv2.cvtColor(u[j], cv2.COLOR_RGB2GRAY) for k, u in frames.items()} for j in range(25)]
-    report = region_metrics(root / "source/eval" / code, mask, gray.__getitem__)
+    report = region_metrics(source / "eval" / code, mask, gray.__getitem__)
     public = {}
     values = {}
     dst.parent.mkdir(parents=True, exist_ok=True)

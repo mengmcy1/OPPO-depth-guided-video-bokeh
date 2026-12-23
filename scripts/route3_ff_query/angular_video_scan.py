@@ -48,11 +48,27 @@ def variants(root, names):
     return {x: restore(ExposureQuery(), root / f"motion/{x}/ema.pt") for x in names}
 
 
+def with_plates(nets, head, readers, plates, rgb, camera, frame, flow, pool):
+    """Share geometry only between readers which actually share their plate."""
+    from copy import copy
+
+    fixed = {k: q for k, q in readers.items() if k not in plates}
+    if fixed:
+        yield from states(nets, head, fixed, rgb, camera, frame, flow, pool)
+    for name, plate in plates.items():
+        candidate = copy(nets)
+        candidate.plate = plate
+        yield from states(candidate, head, {name: readers[name]}, rgb, camera, frame, flow, pool)
+
+
 @torch.inference_mode()
 def run(args):
+    from .angular_motion import learned_plates
+
     start = time.monotonic()
     nets = Models()
     readers = dict(base=nets.query, **variants(args.out, args.models))
+    plates = learned_plates(args.out, args.models)
     head = read_heads(args.archive / "models", ["motion_gs"])["motion_gs"][0]
     disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
     home = args.out / "video-probe" / args.name
@@ -72,7 +88,7 @@ def run(args):
                 for j in TIMES:
                     flow = np.load(flow_path(args.archive, code, j), mmap_mode="c")
                     out = {}
-                    for method, scene in states(nets, head, readers, raw, c, j, flow, pool):
+                    for method, scene in with_plates(nets, head, readers, plates, raw, c, j, flow, pool):
                         pin = decode(scene, 0.0, disk[:1], "adaptive", True, radius=0.0)
                         diff = cv2.absdiff(pin, raw[j])
                         if diff.max():

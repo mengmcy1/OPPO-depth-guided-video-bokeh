@@ -1,6 +1,7 @@
 """Fine-tune the actual, portable video Query with a mixture of exposure pairs and B clips.
 
-Video plate, motion layer, priors and flow stay fixed. Use the original
+Motion occluder, priors and flow stay fixed. The default also freezes
+the video plate. Optionally let rendered losses train both. Use the original
 exposure objective on A and the same predicted input conventions for B.
 After training, the learned head has exactly the original inference API.
 """
@@ -72,7 +73,7 @@ def source_items(args, need_rgb):
                 raise
             ignored.append(k)
             continue
-        if need_rgb and validate_capture(args.out, k, item.meta) != selected(idx):
+        if need_rgb and validate_capture(args.captures or args.out, k, item.meta) != selected(idx):
             raise ValueError(k)
         valid[k] = item, profile, anchor, idx
     if not args.probe and len(valid) != 264:
@@ -89,7 +90,10 @@ def run(args):
     begin = time.monotonic()
     color = args.kind in ("rgb", "paired")
     data, ignored = source_items(args, color) if args.kind != "proxy" else ({}, [])
-    plate = restore(ShutterPlate(), args.portable / "plate.pt").requires_grad_(False)
+    if args.targeted_color and not color:
+        raise ValueError("Targeted color needs off-axis photographs")
+    plate = restore(ShutterPlate(), args.portable / "plate.pt").requires_grad_(args.update_plate)
+    plate.train(args.update_plate)
     model = restore(ExposureQuery(), args.portable / "motion.pt").train()
     root = args.out / ("motion-probe" if args.probe else "motion") / (args.kind + args.suffix)
     root.mkdir(parents=True)
@@ -105,6 +109,10 @@ def run(args):
         training_scenes=len(data),
         ignored=ignored,
         rgb=0.25 if color else 0.0,
+        targeted_color=args.targeted_color,
+        update_plate=args.update_plate,
+        trainable_plate=sum(x.numel() for x in plate.parameters() if x.requires_grad),
+        plate_multiplier=0.45 if args.update_plate else 0.0,
         coverage=0.04 if args.kind == "paired" else 0.0,
         extra_weight=0.10,
         recipe="relative_rgb",
@@ -120,23 +128,32 @@ def run(args):
 
         extra = copy(normal)
         extra.rng = np.random.default_rng(args.seed + 2)
-    ema = [v.detach().clone() for v in model.parameters()]
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0001, fused=True)
+    groups = [dict(params=list(model.parameters()))]
+    if args.update_plate:
+        groups.append(dict(params=list(plate.parameters())))
+    params = [w for group in groups for w in group["params"]]
+    ema = [v.detach().clone() for v in params]
+    opt = torch.optim.AdamW(groups, lr=args.lr, weight_decay=0.0001, fused=True)
     lens = np.random.default_rng(args.seed + 17)
     rng = random.Random(args.seed + 401)
     view_rng = random.Random(args.seed + 402)
     todo = []
     plan = []
+    # A crop outside all contours is fixed by the original layer split.
+    # Check connectivity across crops, never require each crop to be active.
+    grad_counts = {"A": [0, 0], "B": [0, 0]}
     with (root / "loss.jsonl").open("x") as log:
         for step in range(1, steps + 1):
             opt.zero_grad(set_to_none=True)
             opt.param_groups[0]["lr"] = (
                 args.lr * min(1.0, step / 80.0) * (0.15 + 0.85 * 0.5 * (1 + math.cos(math.pi * step / steps)))
             )
+            if args.update_plate:
+                opt.param_groups[1]["lr"] = opt.param_groups[0]["lr"] * cfg["plate_multiplier"]
             nodes = disk(16, lens)
             do_b = bool(data) and step % 2 == 0
             if not do_b:
-                with torch.no_grad():
+                with torch.set_grad_enabled(args.update_plate):
                     batch = (normal if step % 2 else extra).exposure(plate)
                 x, base, bank = batch[:3]
                 prediction = model(base, x, bank)
@@ -164,30 +181,49 @@ def run(args):
                 slots = slots + [k0 + 4 for k0 in slots]
                 plan.append([idx, *item.last_crop, choice, *slots])
                 if color:
-                    xy, views, flags = truth_batch(args.out, item.last_crop, k, slots, idx, True, "cuda")
+                    xy, views, flags = truth_batch(
+                        args.captures or args.out, item.last_crop, k, slots, idx, True, "cuda"
+                    )
                     add, detail = angular(pred, batch[3], y[3], views, flags, xy, cfg)
                     loss = loss + add
                     terms.update(detail)
             loss.backward()
-            norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 0.3, error_if_nonfinite=True)
+            if args.update_plate:
+                grads = [p.grad for p in plate.parameters() if p.grad is not None]
+                if not grads:
+                    raise ValueError("Detached shutter module")
+                grad = torch.linalg.vector_norm(torch.stack(torch._foreach_norm(grads)))
+                counts = grad_counts["B" if do_b else "A"]
+                counts[0] += 1
+                counts[1] += int(grad.detach() > 0)
+                terms["plate_grad"] = grad
+            norm = torch.nn.utils.clip_grad_norm_(params, 0.3, error_if_nonfinite=True)
             opt.step()
             with torch.no_grad():
-                torch._foreach_lerp_(ema, list(model.parameters()), max(0.025, 1.0 / step))
+                torch._foreach_lerp_(ema, params, max(0.025, 1.0 / step))
             if step <= 4 or step in (10, 50, steps) or step % 200 in (0, 1):
                 info = {j: float(v.detach()) for j, v in dict(terms, loss=loss, norm=norm).items()}
                 info.update(step=step, source="B" if do_b else "A", seconds=time.monotonic() - begin)
                 log.write(json.dumps(info, allow_nan=False) + "\n")
                 log.flush()
                 print(step, info["source"], round(info["seconds"], 2), round(info["optics"], 6), flush=True)
+    if args.update_plate and not args.probe and any(n > 0 and live == 0 for n, live in grad_counts.values()):
+        raise ValueError("No gradient reached shutter across a whole data source")
     with (root / "plan.npy").open("xb") as f:
         np.save(f, np.asarray(plan, "i4"))
-    torch.save(dict(zip((k for k, _ in model.named_parameters()), ema, strict=True)), root / "ema.pt")
+    total = len(groups[0]["params"])
+    torch.save(dict(zip((k for k, _ in model.named_parameters()), ema[:total], strict=True)), root / "ema.pt")
+    if args.update_plate:
+        torch.save(
+            dict(zip((k for k, _ in plate.named_parameters()), ema[total:], strict=True)), root / "plate.pt"
+        )
     dump(
         root / "complete.json",
         dict(
             seconds=time.monotonic() - begin,
             device=torch.cuda.get_device_name(),
             peak_allocated_gib=torch.cuda.max_memory_allocated() / 2**30,
+            plate_batches=grad_counts if args.update_plate else None,
         ),
     )
 
@@ -196,6 +232,9 @@ if __name__ == "__main__":
     cli = parser()
     cli.add_argument("--kind", choices=CONDITIONS, required=True)
     cli.add_argument("--portable", type=Path, default=PORTABLE)
+    cli.add_argument("--captures", type=Path)
+    cli.add_argument("--update-plate", action="store_true")
+    cli.add_argument("--targeted-color", action="store_true")
     cli.add_argument("--steps", type=int, default=2640)
     cli.add_argument("--lr", type=float, default=0.0001)
     cli.add_argument("--suffix", default="")

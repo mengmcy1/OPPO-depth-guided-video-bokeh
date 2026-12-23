@@ -112,6 +112,20 @@ def label_crop(root, k, crop, rays):
     return target
 
 
+def area_crop(root, name, crop, slots):
+    """Read only training data. Channel zero is the central sensor view."""
+    y, x, n, aug = crop
+    v = np.load(root / "train" / name / "counts.npy", mmap_mode="r")
+    if v.shape != (17, 512, 512) or v.dtype != np.uint8:
+        raise ValueError("Invalid area targets")
+    tile = crop_tensor(v[..., None], x, y, n, aug)[..., 0]
+    if tile.max() > 64:
+        raise ValueError("Unexpected supersample count")
+    center = tile[0].astype("f") / 64.0
+    exposures = tile[1:].reshape(2, 8, n, n)[:, slots].astype("f") / 64.0
+    return center, exposures
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     for key in ("data", "split", "out"):

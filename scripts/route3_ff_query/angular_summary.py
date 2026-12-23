@@ -78,7 +78,7 @@ SEEDS = (1217, 17)
 
 
 def selected(root, seed, names, tag):
-    src = root / f"evaluation/{LOCATIONS[tag]}/{seed}/metrics"
+    src = root / f"evaluation/{LOCATIONS.get(tag, tag)}/{seed}/metrics"
     q = [read(src / (name + ".json")) for name in names]
     if not all(r["scene"] == k and r["pinhole"][tag] == 0 for k, r in zip(names, q, strict=True)):
         raise ValueError("Mismatched scenes or failed central view")

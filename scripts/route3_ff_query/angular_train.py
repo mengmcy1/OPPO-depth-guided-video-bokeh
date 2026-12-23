@@ -10,6 +10,7 @@ import math
 import os
 import random
 import time
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -40,6 +41,15 @@ RECIPES = {
     "single": (True, True, "adaptive", "local"),
     "tent_native": (True, True, "push_gated", "long"),
     "single_native": (True, True, "adaptive", "local"),
+    "box_rays": (True, True, "adaptive", "long"),
+    "box_all": (True, True, "adaptive", "long"),
+    "ray_color": (True, False, "adaptive", "long"),
+    "box_color": (True, True, "adaptive", "long"),
+    "axial_zero": (True, True, "tangent", "long"),
+    "ray_push": (True, False, "push_gated", "long"),
+    "ray_single": (True, False, "adaptive", "local"),
+    "reader_only": (True, False, "adaptive", "long"),
+    "axial_disk": (True, True, "isotropic", "long"),
 }
 
 
@@ -69,6 +79,9 @@ def profile(args):
         match=0.00035,
         rgb=0.25 if photo else 0.0,
         coverage=0.04 if coverage else 0.0,
+        area_rays=args.recipe in ("box_rays", "box_all", "box_color"),
+        area_center=args.recipe in ("box_all", "box_color"),
+        targeted_color=args.recipe in ("ray_color", "box_color", "ray_push", "ray_single", "reader_only"),
         extra_weight=0.10,
         rays=4,
         pupil=12,
@@ -76,7 +89,7 @@ def profile(args):
     )
 
 
-def losses(x, y, gauge, ctrl, base, pred, target, bank, batch, ids, disk, cfg):
+def losses(x, y, gauge, ctrl, base, pred, target, bank, batch, ids, disk, cfg, *, center=None):
     loss, terms = objective(pred, bank, base, target, batch, ids, disk, cfg)
     a, z, b, bound = y.unbind()
     scale = ctrl[0, 1]
@@ -91,7 +104,11 @@ def losses(x, y, gauge, ctrl, base, pred, target, bank, batch, ids, disk, cfg):
     terms.update(
         front=avg(penalty((fg * near + (1 - fg) * far) * scale + gauge - z)),
         behind=avg(rear * penalty(far * scale + gauge - b)),
-        alpha=avg(F.binary_cross_entropy(fg.clamp(1.0e-6, 1.0 - 1.0e-6), a, reduction="none")),
+        alpha=avg(
+            F.binary_cross_entropy(
+                fg.clamp(1.0e-6, 1.0 - 1.0e-6), a if center is None else center, reduction="none"
+            )
+        ),
         geometry=pred.base.gs.square().mean(),
     )
     total = (
@@ -134,7 +151,7 @@ def visibility_error(alpha, fore, valid, relative):
     return diff.square()
 
 
-def angular(model_out, ctrl, edge, images, flags, xy, cfg):
+def angular(model_out, ctrl, edge, images, flags, xy, cfg, *, area=None):
     commands = ctrl[[0, 2]]
     pairs = [render_views(model_out, cfg["project"], cmd, xy) for cmd in commands]
     rgb, alpha = [torch.stack(v) for v in zip(*pairs, strict=True)]
@@ -145,7 +162,11 @@ def angular(model_out, ctrl, edge, images, flags, xy, cfg):
         return average(x[keep], w[keep])
 
     score = {}
-    coverage = visibility_error(alpha, fore, valid, cfg["recipe"] in ("relative", "relative_rgb"))
+    # Hold the hard evaluation groups and the geometry target constant.
+    # Change only the target of the corresponding coverage loss.
+    coverage = visibility_error(
+        alpha, fore if area is None else area, valid, cfg["recipe"] in ("relative", "relative_rgb")
+    )
     weight = valid * (1.0 + 4.0 * edge)
     # Background label 0 is not a reliable foreground-vs-background cue
     # on its own. Retain valid reference hits only, as in the label loader.
@@ -158,8 +179,13 @@ def angular(model_out, ctrl, edge, images, flags, xy, cfg):
         # Weight by the fixed central edge band and validity only. The
         # additional disocclusion labels enter only the coverage term.
         diff = display(rgb) - images
-        score["ray"] = avg((penalty(diff) + diff.square()).mean(2), valid * (1.0 + 2.0 * edge))
+        err = (penalty(diff) + diff.square()).mean(2)
+        score["ray"] = avg(err, valid * (1.0 + 2.0 * edge))
         value = value + cfg["rgb"] * score["ray"]
+        if cfg.get("targeted_color"):
+            score["color_rear"] = avg(err, observed)
+            score["color_front"] = avg(err, valid * fore * edge)
+            value = value + cfg["rgb"] * cfg["extra_weight"] * (score["color_rear"] + score["color_front"])
     return value, score
 
 
@@ -181,6 +207,7 @@ def run(args):
     torch.backends.cudnn.allow_tf32 = True
     t = time.monotonic()
     cfg = profile(args)
+    captures = getattr(args, "captures", None) or args.out
     all_names, _ = setup(args)
     indices = {n: i for i, n in enumerate(all_names)}
     names = all_names if not args.probe else all_names[: args.probe]
@@ -189,9 +216,16 @@ def run(args):
     if cfg["rgb"]:
         for k in names:
             meta = read(args.batch / f"batch/{k}/settings.json")
-            if targets.validate_capture(args.out, k, meta) != selected(indices[k]):
+            if targets.validate_capture(captures, k, meta) != selected(indices[k]):
                 raise ValueError("Directions changed")
+            if cfg["area_rays"]:
+                info = read(args.out / "train" / k / "stats.json")
+                if info["stage"] != "train" or info["indices"] != selected(indices[k]) or info["grid"] != 8:
+                    raise ValueError("Area labels and capture positions differ")
     model = load_initial(args, cfg)
+    if args.recipe == "reader_only":
+        model.layers.eval().requires_grad_(False)
+        cfg["updated_parameters"] = sum(v.numel() for v in model.parameters() if v.requires_grad)
     queries.DEST = args.banks
     ema = [u.detach().clone() for u in model.parameters()]
     opt = torch.optim.AdamW(
@@ -245,14 +279,32 @@ def run(args):
                 )
             opt.zero_grad(set_to_none=True)
             base, pred = model(x, bank)
+            center = area = None
+            if cfg["area_rays"]:
+                pin, views_area = targets.area_crop(args.out, k, item.last_crop, slots)
+                if cfg["area_center"]:
+                    center = torch.as_tensor(pin, device="cuda")
+                area = torch.as_tensor(views_area, device="cuda")
             loss, details = losses(
-                x, y, batch[4], batch[3], base, pred, plate, bank, batch, [focus, 3 - focus], disk, cfg
+                x,
+                y,
+                batch[4],
+                batch[3],
+                base,
+                pred,
+                plate,
+                bank,
+                batch,
+                [focus, 3 - focus],
+                disk,
+                cfg,
+                center=center,
             )
             if cfg["rgb"] or cfg["coverage"]:
                 xy, views, flags = truth_batch(
-                    args.out, item.last_crop, k, slots, indices[k], cfg["rgb"], "cuda"
+                    captures, item.last_crop, k, slots, indices[k], cfg["rgb"], "cuda"
                 )
-                extra, stats = angular(pred, batch[3], y[3], views, flags, xy, cfg)
+                extra, stats = angular(pred, batch[3], y[3], views, flags, xy, cfg, area=area)
                 loss = loss + extra
                 details.update(stats)
             loss.backward()
@@ -270,6 +322,8 @@ def run(args):
                 )
     torch.save(dict(zip((k for k, _ in model.named_parameters()), ema, strict=True)), root / "ema.pt")
     plan = np.asarray(plan, dtype="i4")
+    if captures != args.out and not args.probe:
+        np.testing.assert_array_equal(plan, np.load(captures / "runs" / str(args.seed) / "both" / "plan.npy"))
     # Catch any inadvertent change of order, cropping or pupil augmentation
     # between independently scheduled controls.
     for other in root.parent.glob("*/plan.npy"):
@@ -292,6 +346,7 @@ def run(args):
 
 if __name__ == "__main__":
     cli = parser()
+    cli.add_argument("--captures", type=Path)
     cli.add_argument("--seed", type=int, choices=SEEDS, default=1217)
     cli.add_argument("--recipe", choices=RECIPES, required=True)
     cli.add_argument("--steps", type=int, default=2650)

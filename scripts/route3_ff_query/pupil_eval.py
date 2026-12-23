@@ -16,7 +16,14 @@ from route3_ff_optics.train import Data
 from route3_ff_optics.visibility import rays
 
 from src.ff_optical_gs import Layers, display, project, pull_views
-from src.ff_query_surfaces import axial_variants, render, sheet, splat, split_variance
+from src.ff_query_surfaces import (
+    axial_variants,
+    disk_average_sheet,
+    render,
+    sheet,
+    splat,
+    split_variance,
+)
 
 from .data import load_bank
 from .joint import restore_joint
@@ -108,7 +115,11 @@ def render_views(scene, method, command, disk):
                 opposite.append(project((*native[:4], new), tex, pair, t[selected], holes))
             outputs.append(torch.stack(opposite, 1).flatten(0, 1))
         else:
-            representation = sheet(dep, attr, method)
+            representation = (
+                disk_average_sheet(dep, attr, command[1])
+                if method == "isotropic"
+                else sheet(dep, attr, method)
+            )
             outputs.append(
                 torch.cat(
                     [

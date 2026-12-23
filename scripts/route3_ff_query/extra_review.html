@@ -53,8 +53,13 @@ kbd{border:1px solid var(--line);padding:0 4px;border-radius:3px}
 <p id="method"></p>
 <p><small>同一视频的两套深度使用同一个自动主体。每套先验内的焦点和强度对齐。整图为预览，局部保留原始像素。<kbd>空格</kbd> 播放，<kbd>←</kbd> <kbd>→</kbd> 逐帧，<kbd>Z</kbd> 切换裁块。点画面单独放大，再点恢复。</small></p>
 </main><script>
-const clips=__DATA__;
-const modes={
+const source=__DATA__,clips=source.clips||source;
+if(source.title){
+ document.title=document.querySelector('h1').textContent=source.title;
+ const top=document.querySelector('header div');top.replaceChildren();
+ for(const [title,path]of source.links){const a=document.createElement('a');a.textContent=title+' ↗';a.href=path;top.append(a)}
+}
+const modes=source.modes||{
  main:['同输入 · ATB 与本方法',['raw','atb','gs'],'相同深度、焦点与强度下对比。两种先验的实际光斑半径可能不同。'],
  subject:['主体覆盖 · 提示与标注',['initial','track','label'],'绿色为覆盖区。标注含多个对象，只用于评价。'],
  change:['主体选择 · 旧版与新规则',['raw','old','gs'],'只改变自动选择策略及相应的对焦距离。选择相同的片段会逐像素一致。'],
@@ -67,6 +72,7 @@ const modes={
  repair:['重选后的覆盖范围',['track','islands_mask','retry_mask'],'取大面积背景内的闭合空洞作候选，并以其内部点提示 SAM 2.1。两个深度先验沿用同一组候选。']
 };
 const labels={raw:'原片',gs:'3DGS',old:'旧主体选择',atb:'ATB',local:'局部增层＋颜色',color:'仅颜色修正',outer:'保留远处表面',no:'关闭遮挡取色',tent:'二维前投',tent_diff:'核差异 × 6',local_diff:'增层变化 × 6',no_diff:'取色变化 × 6',track:'当前自动主体',initial:'旧自动主体',label:'DAVIS 标注',before_parts:'只换主体',islands:'采用空洞',retry:'重新给点',islands_mask:'空洞范围',retry_mask:'重新给点范围'};
+if(source.labels)Object.assign(labels,source.labels);
 const $=n=>document.getElementById(n),names=Object.keys(clips),slots=[],cache=new Map();
 let key,info,frame=0,playing=false,timer=0,ticket=0,zoomed=false;
 function stop(){playing=false;clearTimeout(timer);$('play').textContent='播放'}
@@ -100,7 +106,7 @@ async function draw(){
   $('zoom').textContent=zoomed?'回到整图 Z':'无损局部 Z';
   $('count').textContent=String(frame+1).padStart(2,'0')+' / 25';$('seek').value=frame+1;
   $('status').textContent=zoomed?'已同步 · 310 × 258 无损裁块':'已同步 · 512 × 288 预览';
-  $('note').textContent='';const b=document.createElement("b");b.textContent=(info.previous?'原 50 段':'新增 40 段')+'　'+info.title;
+  $('note').textContent='';const b=document.createElement("b");b.textContent=(info.group||(info.previous?'原 50 段':'新增 40 段'))+'　'+info.title;
   $('note').append(b,document.createTextNode(info.note));
   for(const dt of [1,2,3,-1])for(const path of images((frame+25+dt)%25))fetchImage(path).catch(()=>{});
   if(playing)timer=setTimeout(()=>{frame=(frame+1)%25;draw()},Math.max(1,1000/parseInt($('rate').value)-(performance.now()-start)));
@@ -121,7 +127,7 @@ for(const p of ['vda','dpL'])for(let col=0;col<3;col++){
 }
 function pick(){
  stop();collapse();key=location.hash.slice(1);
- if(!Object.hasOwn(clips,key))key='gold-fish';
+ if(!Object.hasOwn(clips,key))key=source.start||(Object.hasOwn(clips,'gold-fish')?'gold-fish':names[0]);
  info=clips[key];frame=info.frame-1;
  const previous=$('mode').value;$('mode').replaceChildren();
  for(const [name,[label,methods]]of Object.entries(modes))if(methods.every(m=>ref(0,'vda',m)&&ref(0,'dpL',m)))$('mode').add(new Option(label,name));
