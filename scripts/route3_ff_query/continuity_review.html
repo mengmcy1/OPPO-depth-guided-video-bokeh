@@ -50,6 +50,7 @@ kbd{padding:0 4px;border-radius:3px;border:1px solid var(--line)}
 <section class="tools">
 <select id="prior" aria-label="深度先验"></select>
 <button id="reset">默认对比</button><button id="compare">ATB 对比</button>
+<button id="sensor" hidden>视差标尺</button><button id="reference" hidden>光学参考</button>
 <button id="effect">变化位置</button><button id="zoom">放大局部</button>
 <span id="state" aria-live="polite"></span>
 </section>
@@ -103,6 +104,8 @@ function select(){
   c.sel.value=(clip.order||data.order)[i];if(c.sel.selectedIndex<0)c.sel.selectedIndex=0;
  }
  $('compare').hidden=!methods.atb;
+ $('sensor').hidden=!(methods.disparity && methods.q_base && methods.q_clip && methods.q_relative);
+ $('reference').hidden=!(methods.gt && methods.clip && methods.relative);
  $('effect').hidden=!methods.effect;
  pause();draw();
 }
@@ -141,6 +144,8 @@ async function draw(){
 }
 function setMethods(methods){pause();for(const [i,c]of columns.entries())c.sel.value=methods[i];draw()}
 $('prior').onchange=select;$('reset').onclick=select;
+$('sensor').onclick=()=>setMethods(['disparity','q_base','q_clip','q_relative']);
+$('reference').onclick=()=>setMethods(['gt','base','clip','relative']);
 $('compare').onclick=()=>setMethods(['raw','atb','base',data.order.at(-1)]);
 $('effect').onclick=()=>setMethods(['base',data.order.at(-1),rows[j].path.delta?'delta':'raw','effect']);
 $('play').onclick=()=>{if(playing)pause();else{playing=true;$('play').textContent='暂停';draw()}};
