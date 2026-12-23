@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,">
+<title>视频虚化 · 对照与结果</title>
+<style>
+:root{color-scheme:dark;--bg:#0b161d;--paper:#11242e;--line:#344c56;--fg:#eff6fb;--muted:#b5c8d3;--accent:#95e8c6;--amber:#ffca82;--red:#ffab94}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1550px;margin:auto;padding:0 3.1vw 50px}
+header,nav,footer,.row,.framebar,.tools,figcaption{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer,figcaption,.split{justify-content:space-between}
+header{padding:20px 0 12px;border-bottom:1px solid var(--line)}
+h1,h2,h3,p,figure{margin:0}h1{font-size:26px;letter-spacing:.03em}h2{font-size:22px;font-weight:650}h3{font-size:18px}
+header p{font-size:14px;color:var(--accent);letter-spacing:.1em}p{color:var(--muted)}small{font-size:14px;color:var(--muted)}
+#status{display:inline-block;color:var(--accent);font-size:14px;min-width:9em}a{color:var(--accent);text-decoration:none;text-underline-offset:4px}
+a:hover{text-decoration:underline}button,select{font:inherit;font-size:15px;background:var(--paper);border:1px solid var(--line);color:inherit;border-radius:7px;padding:5px 11px;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+button:hover,select:hover{border-color:var(--accent)}button[aria-pressed=true],#play{color:#00251c;background:var(--accent);border-color:var(--accent)}
+nav{margin:14px 0 16px;gap:18px}nav a{color:var(--muted);font-size:15px}
+#stage{padding:15px 0 2px}#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:9px}
+figure{margin:0;overflow:hidden;background:var(--paper);border-radius:9px;border:1px solid var(--line)}
+figcaption{padding:6px 12px;font-size:16px}figcaption a{font-size:14px}
+canvas{background:#071016;display:block;width:100%;object-fit:contain;max-height:48vh;cursor:zoom-in}#grid.zoom canvas{max-height:42vh;cursor:zoom-out}
+input[type=range]{flex:auto;min-width:110px;accent-color:var(--accent)}
+#idx{min-width:57px}.framebar{padding-top:11px}#clip,#compare{max-width:100%}
+#movieHint{font-size:14px;color:var(--muted)}.mark{color:var(--amber)}
+#caseNote{padding:7px 0 0;color:var(--fg)}.short{font-size:15px;color:var(--muted);padding:6px 0}
+#play{min-width:70px}.tag{font-size:14px;color:var(--amber)}
+section{margin-top:26px;border-top:1px solid var(--line);padding-top:18px;scroll-margin-top:8px}
+section>p{margin:9px 0;max-width:1120px}
+.twins{display:grid;gap:22px;grid-template-columns:1fr 1fr;align-items:start}
+.card,.tablebox{min-width:0}.tablebox{overflow-x:auto;margin:12px 0 9px}
+table{font-size:15px;border-collapse:collapse;line-height:1.55;min-width:100%;white-space:nowrap}
+th,td{padding:9px 12px;text-align:right;border-bottom:1px solid #263d48}thead th{font-weight:550;color:var(--muted);background:var(--paper)}
+th:first-child,td:first-child{text-align:left}tr.recommended{color:var(--accent);background:#16322f}
+li{margin:5px 0}.links{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+code,kbd{font-size:14px;border-radius:4px;background:#162e3b;color:#bde7fb;padding:2px 5px}
+#bar{display:flex;gap:2px;align-items:stretch;height:157px;position:relative;margin:8px 0;overflow-x:auto;background:#0b171e}
+#bar:before{content:"";position:absolute;top:50%;left:0;width:100%;height:1px;background:var(--line)}
+#bar button{flex:1 0 7px;background:none;border:0;position:relative;padding:0;border-radius:0}
+#bar i{display:block;position:absolute;background:var(--accent);width:100%;left:0}
+#bar i.negative{background:var(--red)}#bar button:hover,#bar button.current{background:#3d5461}
+#bar button.current i{background:var(--amber)}
+#featured{color:var(--fg);min-height:1.7em}
+footer{border-top:1px solid var(--line);margin-top:27px;padding-top:15px}
+summary{cursor:pointer;color:var(--accent)}details{margin:12px 0}.matrix{min-width:880px}
+.matrix div{display:grid;grid-template-columns:306fr repeat(5,224fr);text-align:center;background:var(--paper);padding:6px 0}
+.matrix img{display:block;width:100%}
+@media(max-width:980px){main{padding:0 14px 32px}.twins{grid-template-columns:1fr;gap:20px}h1{font-size:23px}h2{font-size:20px}#grid{gap:5px}
+ figcaption{font-size:14px;padding:4px 6px}figcaption a{display:none}nav{gap:12px}body{font-size:15px}.tablebox{font-size:14px}}
+@media(max-width:650px){header{padding:12px 0}h1{font-size:21px}#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#grid figure:first-child{grid-column:span 2}
+ #grid figure:first-child canvas{max-height:23vh}button,select{padding:4px 7px;font-size:14px}#play{min-width:56px}input[type=range]{min-width:80px}#rate{max-width:82px}
+ td,th{padding:7px 9px}nav{gap:10px;font-size:14px}#stage{padding-top:3px}#bar{height:116px}}
+</style></head>
+<body><main>
+<header><div><p>OPPO　/　12 月 24 日</p><h1>前馈高斯视频虚化　·　实验复核</h1></div>
+<div class="tools"><span>深度先验</span><button data-prior="vda">VDA</button><button data-prior="dpL">Depth Pro 2 L</button></div></header>
+<nav><a href="#davis">实拍指标</a><a href="#synth">合成拉焦</a><a href="#gs">高斯与遮挡</a><a href="#blur">虚化强度</a><a href="#profile">运行开销</a><a href="../reader/index.html#dog">六格视频 ↗</a></nav>
+<h2>混合成片训练让实拍边界更稳定</h2>
+<p class="short">优先复看 <b class="mark">mixed</b>。在原运动训练中加入多视角合成成片。<b>paired</b> 还学习每条光线的颜色和前景覆盖变化。</p>
+<div id="stage">
+<div class="row split"><div class="tools">
+<select id="clip" aria-label="查看场景"></select><select id="compare" aria-label="对照方式"></select><button id="zoom">无损局部 Z</button>
+</div><span id="status" role="status">读取中</span></div>
+<div id="grid"></div>
+<div class="framebar"><button id="play">播放</button><button id="prev" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button><input type="range" id="seek" min="1" max="25" aria-label="帧"><span id="idx"></span><select id="rate" aria-label="帧速率"><option>3 fps</option><option selected>10 fps</option><option>20 fps</option><option>25 fps</option></select></div>
+<p id="caseNote"></p><div class="row split"><div id="movieHint"></div><a id="double" href="../reader/index.html">两套深度并排 ↗</a></div>
+</div>
+<section id="davis"><div class="row split"><h2>实拍　/　90 段，2,250 帧</h2><div class="tools"><select id="sub" aria-label="评分范围"><option value="all">全部 90 段</option><option value="single">单目标 33 段</option><option value="multiple">多目标 57 段</option><option value="old">原 50 段</option><option value="new">新增 40 段</option></select><button class="branch">切换深度</button></div></div>
+<p id="realdetail"></p>
+<small>同一行比较均使用同一深度先验、主体与焦点。全体标注包含多目标，部分对象处在焦平面之外。可切换到单目标与多目标对照。</small>
+<div class="twins"><div class="card"><div class="tablebox" id="realTable"></div><small>↑ 越高越好，↓ 越低越好。纹理比为标注内部的高频幅值相对原片的比例。清晰原片的边缘保留得分可达满分，需与虚化程度一起看。</small></div>
+<div class="card"><div class="row split"><h3>90 段逐片变化</h3><select id="delta" aria-label="差异指标"><option value="boundary_change">边界稳定性</option><option value="VEPI_public_mp4">边缘保留</option></select></div>
+<div id="bar"></div><div id="featured"></div><small>比较 mixed 与原版，向上为改善。悬停或点选查看数值。金色为选中的视频。</small></div></div>
+<div class="links"><a href="../reader/cases.html#bmx-bumps">时序退步的五段 ↗</a><a href="../review90/index.html">原版与 ATB 的 90 段对照 ↗</a><a href="../near-brief/index.html">原比例绳索诊断 ↗</a></div></section>
+<section id="synth"><div class="row split"><h2>合成拉焦　/　48 段，1,200 帧</h2><button class="branch">切换深度</button></div>
+<p id="syntheticText"></p><div class="tablebox" id="syntheticTable"></div>
+<p>片均 PSNR 按视频等权。边界和可露出区域按总误差汇总，可露出区再按曝光比例加权。实拍没有理想虚化参考，不能使用这里的 PSNR。</p>
+<div class="twins"><div class="card"><h3>动态遮挡　/　24 段，600 帧</h3><div class="tablebox" id="movingTable"></div></div>
+<div class="card"><h3>拉焦异常</h3><p class="short">黑熊第 13 至 14 帧的光流异常与深度标尺有关。改变标尺也可能破坏动态遮挡，不替换正式评分。</p>
+<div class="links"><a href="../relative/index.html#take-19">黑熊与木板 ↗</a><a href="../relative/index.html#path-21">岩壁与骆驼 ↗</a><a href="../reader/index.html#path-02">前后双杆 ↗</a></div></div></div></section>
+<section id="gs"><h2>静态高斯　/　30 场内部留出</h2>
+<p>表内是高斯实验组减对应对照的 PSNR 差值，单位 dB。每格按随机种子 1217 / 17 排列。正数代表实验组得分高。静态训练与视频网络使用不同权重。</p>
+<div class="tablebox" id="gsTable"></div>
+<p>去掉光轴方向的厚度后，单个高斯像一片薄片。固定平均扩散则保留平均大小，去掉光圈不同位置引起的方向变化。训练使用近焦和远焦，未使用中间焦点。</p>
+<div class="links"><a href="../lens-rays/index.html#091">逐条光线切换 ↗</a><a id="photo" href="../area/first.html#030-near">文字过清 ↗</a><a href="../angular/index.html#091">联合监督 ↗</a><a href="../static-lens/index.html#203">跨帧与单帧 ↗</a></div>
+<div id="jointBlock" hidden><h3>视频分层联合训练</h3><div class="tablebox" id="jointTable"></div>
+<p class="short">共同更新并加权，相对只更新 Query，在 30 场静态远焦可恢复区提升 0.154 / 0.166 dB。在 48 段拉焦视频的抽帧中，四组差值均在 ±0.012 dB 以内，按视频重采样的 95% 区间均跨零。</p>
+<small>每段取第 3、13、23 帧，在断边修正前比较可恢复背景的成片 PSNR，单位 dB。每格按随机种子 122326 / 17 排列。原版是同一个冻结模型，其他四行均用逐光线颜色训练。“加权”指对露出背景和前景边界的颜色误差加权。本表与完整视频评分分开。</small>
+<details id="rayExamples"><summary>查看四个合成局部与差异图</summary>
+<p class="short">从上到下依次为猫、瀑布双杆、斜杆和鹿。左侧为参考成片，右边五列使用同一裁块。放大六倍的差异取自两个训练版本，显示变化位置。样例按变化明显处裁切，分数仍在统一评分区内计算。</p>
+<div class="tablebox"><div class="matrix"><div><b>参考全图</b><b>参考裁块</b><b>原版</b><b>只更新 Query</b><b>共同更新并加权</b><b>差异 ×6</b></div>
+<img id="sheet" loading="lazy" width="1426" style="height:auto" alt="四段合成视频的局部和差异比较"></div></div>
+<small>种子 17。依次为 take-02 DP2 L 第 13 帧、take-18 VDA 第 13 帧、take-42 DP2 L 第 23 帧、take-46 VDA 第 13 帧。</small>
+</details></div>
+</section>
+<section id="blur"><div class="row split"><h2>等效虚化强度　/　新增 40 段</h2><button class="branch">切换深度</button></div>
+<p id="blurText"></p><div class="tablebox" id="blurTable"></div>
+<small>这是原版与 paired 的强度诊断，mixed 保留正式的固定强度成绩。miami-surf 没有合格的背景纹理块，仍计入所有 40 段的画质评价。对应背景纹理的半径接近，也可能有不同的前景清晰度和边缘过渡。</small>
+<div class="links" id="lensLinks"><a href="../aperture-match/index.html#gold-fish">金鱼的强度对照 ↗</a><a href="../aperture-match/index.html#goat">山羊岩石 ↗</a><a href="../aperture-match/index.html#blackswan">天鹅背景 ↗</a></div>
+</section>
+<section id="profile"><div class="row split"><h2>推理开销　/　单卡 RTX 4090 D</h2><button class="branch">切换深度</button></div>
+<p>每套先验取天鹅、山羊、跑犬、隔栏跑犬，25 帧一段。预热后正反顺序测两轮。已给定深度、主体和焦点，从读取帧到返回 RGB8，计入光流和渲染，不含生成深度、分割、编码与模型加载。ATB 复用同卡同口径归档。</p>
+<div class="tablebox" id="costTable"></div>
+<p>混合成片版只替换 79,191 参数的 Query 权重。自研推理模块共 1,039,689 参数，计入 RAFT 共 6,297,225。均不含上游深度、分割和自动主体选择。评价画面为 1024×576，控制输入为 1280×720。</p>
+</section>
+<footer><small>开发验证　·　所有版本保留原始对照　·　项目独立测试场景未用</small><a href="#top">返回顶部 ↑</a></footer>
+</main>
+<script>
+const d=__PAYLOAD__, $=id=>document.getElementById(id), clipNames={
+ goat:'山羊 · 岩石',horn:'山羊 · 羊角', dog:'跑犬',blackswan:'天鹅', 'dog-agility':'绕杆',libby:'隔栏跑犬',
+ shooting:'绳索',swing:'秋千','gold-fish':'金鱼','tuk-tuk':'多人乘车','stroller':'婴儿车','kite-surf':'风筝冲浪','lindy-hop':'舞蹈',
+ 'crossing':'过街','boxing-fisheye':'拳击',snowboard:'雪地','bmx-bumps':'越野自行车',motorbike:'摩托车',rallye:'拉力赛','drift-turn':'漂移转弯','rope-detail':'人物与绳索'
+};
+const modes=[
+ ['原片与同焦 ATB',[0,4,2]],['原片与换版前后',[0,1,2]],['三种训练版本',[1,2,3]],['两版与同焦 ATB',[4,2,3]]
+],titles=['原片','原版','混合成片 · mixed','逐光线 · paired','ATB'],names=['原版','混合成片 · mixed','逐光线 · paired','ATB'];
+const fmt=(x,n=3)=>Number.isFinite(x)?x.toFixed(n):'—', diff=(x,n=3)=>x>0?'+'+fmt(x,n):fmt(x,n);
+let prior='vda',current='goat',t=0,z=false,running=false,timer=0,ticket=0,watch='goat';
+const panels=[],cache=new Map();
+for(const [key,name]of Object.entries(clipNames))$('clip').add(new Option(name,key));
+for(const [i,[name]]of modes.entries())$('compare').add(new Option(name,i));
+for(let i=0;i<3;i++){
+ const f=document.createElement('figure');f.innerHTML='<figcaption><b></b><a target="_blank" rel="noopener">无损局部 ↗</a></figcaption><canvas width="512" height="288"></canvas>';
+ const canvas=f.querySelector('canvas');canvas.onclick=zoom;panels.push({canvas,name:f.querySelector('b'),link:f.querySelector('a')});$('grid').append(f)
+}
+function load(url){
+ if(cache.has(url))return cache.get(url);
+ const im=new Image();im.src=url;const q=im.decode().then(()=>im).catch(e=>{cache.delete(url);throw e});cache.set(url,q);
+ if(cache.size>175)cache.delete(cache.keys().next().value);return q
+}
+function files(i){
+ const fr=d.movies[current].rows[i];
+ return modes[$('compare').selectedIndex][1].map(k=>'../reader/'+fr[k&&prior==='dpL'?k+4:k])
+}
+function pause(){running=false;clearTimeout(timer);$('play').textContent='播放'}
+function zoom(){z=!z;draw()}
+async function draw(){
+ const n=++ticket,first=performance.now();clearTimeout(timer);
+ const prompt=setTimeout(()=>{if(n===ticket)$('status').textContent='正在同步下一帧'},200);
+ const view=d.movies[current],refs=files(t),inds=modes[$('compare').selectedIndex][1],id=view.clip;
+ try{
+  const media=await Promise.all(refs.map(u=>load(u+(z?'-z.webp':'-s.webp'))));
+  if(n!==ticket)return;
+  for(const [i,el] of panels.entries()){
+   const im=media[i],c=el.canvas;c.width=im.naturalWidth;c.height=im.naturalHeight;
+   const g=c.getContext('2d');g.drawImage(im,0,0);el.name.textContent=titles[inds[i]];el.link.href=refs[i]+'-z.webp';
+   if(!z){g.strokeStyle='#ffc668';g.lineWidth=1.3;g.strokeRect(...view.box.map(x=>x/2))}
+  }
+  $('grid').classList.toggle('zoom',z);$('zoom').textContent=z?'返回整图 Z':'无损局部 Z';
+  $('idx').textContent=String(t+1).padStart(2,'0')+' / 25';$('seek').value=t+1;
+  $('status').textContent=z?'已同步 · 原始局部':'已同步 · 512×288 预览';
+  $('double').href='../reader/'+view.source+'.html#'+current;
+  const a=d.rows[prior].real.clips[id],u=a.VEPI_public_mp4,b=a.boundary_change;
+  $('caseNote').textContent=clipNames[current]+'　·　mixed 相对原版的边缘保留 '+diff(u[1]-u[0],5)+'，边界时序残差 '+diff(b[1]-b[0])+'。';
+  $('movieHint').textContent='源片 '+a.input.join('×')+'，'+a.n+' 个标注目标。空格播放，左右键逐帧，Z 放大。';
+  for(const step of [1,2,3,-1])for(const path of files((t+25+step)%25))load(path+(z?'-z.webp':'-s.webp')).catch(()=>{});
+  if(running)timer=setTimeout(()=>{t=(t+1)%25;draw()},Math.max(0,1000/parseInt($('rate').value)-(performance.now()-first)))
+ }catch(e){if(n===ticket){pause();$('status').textContent='未能读取，本帧保留。请重试。'}}
+ finally{clearTimeout(prompt)}
+}
+function film(k){
+ pause();current=k;watch=d.movies[k].clip;$('clip').value=k;t=d.movies[k].index;draw();chart()
+}
+function change(m){pause();t=(t+25+m)%25;draw()}
+function play(){if(running){pause();return}running=true;$('play').textContent='暂停';draw()}
+$('clip').onchange=()=>film($('clip').value);$('compare').onchange=()=>{pause();draw()};$('zoom').onclick=zoom;
+$('prev').onclick=()=>change(-1);$('next').onclick=()=>change(1);$('seek').oninput=()=>{pause();t=+$('seek').value-1;draw()};$('play').onclick=play;
+window.addEventListener('keydown',e=>{
+ if(['SELECT','INPUT'].includes(e.target.tagName))return;
+ if(e.code==='Space')play();else if(e.key==='ArrowLeft')change(-1);else if(e.key==='ArrowRight')change(1);else if(e.key.toLowerCase()==='z')zoom();else return;e.preventDefault()
+})
+function table(id,fields,rows,highlight=1){
+ const target=$(id),t=document.createElement('table');target.replaceChildren(t);
+ for(const [j,values]of [fields,...rows].entries()){
+  const group=j===0?t.createTHead():(t.tBodies[0]||t.createTBody());
+  const row=group.insertRow();
+  if(j===highlight+1&&j>0)row.className='recommended';
+  for(const [i,v]of values.entries()){const cell=document.createElement(!j||!i?'th':'td');cell.textContent=v;row.append(cell)}
+ }
+}
+const title=()=>prior==='vda'?'VDA':'Depth Pro 2 L';
+function chart(){
+ const rows=d.rows[prior].real.clips,k=$('delta').value,up=k==='VEPI_public_mp4'?1:-1;
+ const items=Object.entries(rows).map(([id,t])=>[id,up*(t[k][1]-t[k][0])]).sort((a,b)=>a[1]-b[1]);
+ const bound=Math.max(.00001,...items.map(e=>Math.abs(e[1]))),bar=$('bar');bar.replaceChildren();
+ function describe(id){
+  const r=rows[id][k];
+  $('featured').textContent=id+'　原版 '+fmt(r[0],4)+'　mixed '+fmt(r[1],4)+'　paired '+fmt(r[2],4)+'　ATB '+fmt(r[3],4);
+ }
+ for(const [id,v]of items){
+  const btn=document.createElement('button'),part=document.createElement('i');
+  part.style[v>=0?'bottom':'top']='50%';part.style.height=Math.max(.5,46*Math.abs(v)/bound)+'%';
+  if(v<0)part.className='negative';
+  if(id===watch)btn.className='current';
+  btn.title=id+'　'+(v>=0?'改善 ':'退步 ')+fmt(Math.abs(v),5);btn.setAttribute('aria-label',btn.title);
+  btn.onmouseenter=btn.onfocus=()=>describe(id);
+  btn.onclick=()=>{watch=id;chart()};btn.append(part);bar.append(btn)
+ }
+ bar.onmouseleave=()=>describe(watch);describe(watch);
+}
+function real(){
+ const r=d.rows[prior].real.scores[$('sub').value],n=r[0].wins.reduce((x,y)=>x+y,0);
+ table('realTable',['条件','边缘保留 ↑','时序残差 ↓','内部纹理比'],names.map((t,i)=>[t,fmt(r[0].means[i],5),fmt(r[1].means[i]),fmt(r[2].means[i])]));
+ $('realdetail').textContent=title()+'　'+n+' 段中，mixed 比原版在 '+r[0].wins[0]+' 段提高边缘得分，在 '+r[1].wins[1]+' 段减少边界时序残差。对 ATB 的边缘保留均差为 '+diff(r[0].means[1]-r[0].means[3],5)+'。';
+}
+function all(){
+ const v=d.rows[prior],m=v.film;
+ for(const b of document.querySelectorAll('[data-prior]'))b.setAttribute('aria-pressed',String(b.dataset.prior===prior));
+ for(const b of document.querySelectorAll('.branch'))b.textContent=title()+'　⇄';
+ real();chart();
+ const s=m.synthetic;
+ table('syntheticTable',['条件','片均 PSNR ↑','边界 ↑','可露出区 ↑','SSIM ↑','LPIPS ↓','RM ↓','FD ↓'],names.map((n,i)=>[n,...s[i].map((x,j)=>fmt(x,j<3?3:5))]));
+ $('syntheticText').textContent=title()+'　mixed 比 ATB 平均高 '+fmt(s[1][0]-s[3][0],2)+' dB，比原版高 '+fmt(s[1][0]-s[0][0])+' dB。paired 对 mixed 的可露出区变化为 '+diff(m.extra,4)+' dB。';
+ table('movingTable',['条件','跟焦 PSNR ↑','拉焦 PSNR ↑'],names.slice(0,3).map((k,i)=>[k,fmt(m.dynamics[0][i]),fmt(m.dynamics[1][i])]));
+ table('gsTable',['静态比较条件','近焦轮廓','远焦可恢复','中间焦点'],d.optics.map(([k,a])=>[k,...a.map(values=>values.map(x=>diff(x)).join(' / '))]),-1);
+ if(d.optics.length>2)$('photo').href='../area/index.html#030-near';
+ if(d.joint){
+  $('jointBlock').hidden=false;
+  $('sheet').src='joint.png';
+  table('jointTable',['更新范围','颜色加权','VDA','DP2 L'],d.joint.map(q=>[q[0],q[1],...q.slice(2).map(a=>a.map(x=>fmt(x,4)).join(' / '))]),-1)
+ }
+ const special=v.strength;
+ $('lensLinks').hidden=!special;
+ if(special){
+  $('blurText').textContent=title()+'　从原 50 段中有足够纹理的 '+special.source+' 段估计，光圈倍率为 '+fmt(special.gain)+'。固定使用该倍率验证新增 40 段，其中 '+special.n+' 段有可测背景区域。表中半径来自与原片纹理最相近的圆盘模糊拟合，差距按视频求绝对差后取平均。此处未用评分挑选倍率。';
+  table('blurTable',['条件','背景半径中位 px','距 ATB 的平均差 px','边缘保留 ↑','时序残差 ↓'],special.comparisons.map((v,i)=>[['ATB','原版','原版 · 缩放','paired','paired · 缩放'][i],fmt(v[0],2),fmt(v[1],2),fmt(v[2],5),fmt(v[3])]),-1)
+ }else $('blurText').textContent='按原 50 段确定倍率，在新增 40 段独立测量。'
+ if(v.cost)table('costTable',['条件','每段秒数 ↓','帧 / 秒 ↑','已分配 GiB','预留 GiB'],names.map((n,i)=>[n,...v.cost[i].map(x=>fmt(x,2))]));
+}
+$('sub').onchange=real;$('delta').onchange=chart;
+function setPrior(p){pause();prior=p;all();draw()}
+for(const b of document.querySelectorAll('[data-prior]'))b.onclick=()=>setPrior(b.dataset.prior);
+for(const b of document.querySelectorAll('.branch'))b.onclick=()=>setPrior(prior==='dpL'?'vda':'dpL');
+const params=new URLSearchParams(location.search);
+if(params.get('depth')==='dpL')prior='dpL';
+if(params.get('mode')==='weights')$('compare').selectedIndex=2;
+all();film(Object.hasOwn(d.movies,params.get('scene'))?params.get('scene'):'goat');
+</script></body></html>
