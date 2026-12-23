@@ -54,9 +54,15 @@ TRAINED = {
     "thin_at_test": "去轴向厚度",
     "tent_at_test": "只换二维投影",
     "raw": "移除 Query 头",
+    "all": "换全后层",
+    "under": "只换遮挡下后层",
+    "depth": "只换遮挡下深度",
+    "shape": "只换遮挡下形状",
+    "color": "只换遮挡下颜色",
 }
 FIELDS = ("weighted", "edge", "sharp", "full")
 SOURCES = {
+    **dict.fromkeys(("all", "under", "depth", "shape", "color"), "compose"),
     "smooth": "frozen",
     "camera": "control",
     "visible": "control",

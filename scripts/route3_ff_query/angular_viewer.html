@@ -1,0 +1,162 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>光圈实验 · 逐光线可见性</title>
+<style>
+:root{color-scheme:dark;--back:#081720;--panel:#112936;--line:#304955;--text:#f1f8fb;--muted:#b0c7d3;--accent:#7ce1c5;--gold:#ffcc85}
+*{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--text);font:16px/1.55 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1536px;margin:auto;padding:18px 24px 32px}
+header,nav,.tools,.control,figcaption{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header,nav,figcaption{justify-content:space-between}header{padding:0 0 11px;border-bottom:1px solid var(--line)}nav{margin:12px 0}
+h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:17px}a{color:var(--accent);text-underline-offset:4px}p,small{color:var(--muted);font-size:15px}
+button,select{font:inherit;font-size:15px;padding:5px 10px;color:inherit;border:1px solid var(--line);background:var(--panel);border-radius:7px;cursor:pointer}
+button[aria-pressed=true],button:hover{color:#05201b;background:var(--accent)}
+.details{display:grid;grid-template-columns:226px 1fr;gap:16px}
+aside{padding:14px;background:var(--panel);border-radius:10px}
+#dial{display:block;margin:0 auto;max-width:205px;cursor:pointer;touch-action:none}
+#dial circle[data-i]{fill:#547486;stroke:#abc9cf;stroke-width:1.1}
+#dial circle.opp{fill:#eaa753}#dial circle.here{fill:var(--accent);stroke:white;stroke-width:2}
+#dial circle[data-i]:hover{fill:white}
+aside .tools{margin:9px 0}aside small{display:block;margin:7px 0}
+#location{font-weight:700;color:var(--accent)}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;align-content:start}
+figure{margin:0;border-radius:9px;background:var(--panel);overflow:hidden;border:1px solid var(--line)}
+figcaption{padding:7px 10px;font-size:15px}
+canvas{display:block;width:100%;object-fit:contain;background:#031018;cursor:crosshair;max-height:42vh}
+canvas.roi{max-height:26vh;border-top:1px solid var(--line)}
+.legend{padding:7px 10px;font-size:14px;min-height:63px}
+#status{margin:6px 0;color:var(--gold);min-height:1.6em}
+#hint{margin:12px 0 6px}footer small{font-size:14px}
+@media(max-width:1000px){.details{grid-template-columns:1fr}aside{display:grid;grid-template-columns:190px 1fr;gap:10px;align-items:center}figcaption{font-size:14px}main{padding:14px}}
+@media(max-width:670px){aside{display:flex;flex-direction:column;padding:8px}#dial{width:190px}#grid{grid-template-columns:1fr 1fr;gap:5px}#grid figure:first-child{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr}#grid figure:first-child figcaption,#grid figure:first-child .legend{grid-column:span 2}h1{font-size:21px}select,button,figcaption{font-size:14px;padding:5px 8px}.legend{font-size:13px}canvas{max-height:25vh}}
+</style></head>
+<body><main>
+<header><h1>镜头内的可见性　/　逐光线验证</h1><div class="tools"><a href="../static-lens/index.html#091">跨帧对照 ↗</a><a href="../review90/index.html">实拍总表 ↗</a></div></header>
+<nav><div class="tools"><select id="clip" aria-label="合成场景"></select><button data-lens="near">近焦</button><button data-lens="far">远焦</button></div>
+<div class="tools"><label>A　<select id="a"></select></label><label>B　<select id="b"></select></label></div></nav>
+<div class="control"><button data-show="rgb">成像颜色</button><button data-show="alpha">前景覆盖</button><button data-show="recover">可恢复背景</button>
+<button data-show="err">误差 ×4</button><button id="reset">定位遮挡区</button></div>
+<div id="status">读取中</div>
+<div class="details">
+<aside>
+<div><h2>光圈位置</h2><svg viewBox="0 0 214 214" id="dial" aria-label="选择光圈位置"><circle cx="107" cy="107" r="102" stroke="#81a4b8" fill="#0a1b28"/>
+<path d="M6 107H208M107 6V208" stroke="#2c4553"/><circle cx="107" cy="107" r="52" stroke="#334f60" fill="none"/></svg>
+</div><div><div id="location"></div>
+<div class="tools"><button id="opposite">切到对侧</button><button id="walk">轮播</button></div>
+<div class="tools"><button id="all">光圈平均</button><button id="one">单独查看</button></div>
+<small>绿色是当前采样点，橙色为对侧。拖动圆盘切换到最近的真实采样点。</small><small>点击画面改变下方放大位置。左右键切场景，空格切到对侧。</small></div>
+</aside>
+<div id="grid"></div>
+</div>
+<p id="hint"></p>
+<footer><small>512 × 512，f/1.4，种子 1217。全部图像来自固定的 16 个光圈位置。参考图由 Cycles 单独渲染，预测图由每个方法各自的同一份前馈场景产生。平均图在线性光中积分。数字反映参考光线上的误差，不等同于完整 32 点成片的得分。图中窗口按可恢复标签定位，标签只用于评价和展示。</small></footer>
+</main><script>
+const d=__DATA__,scenes=d.scenes,$=id=>document.getElementById(id),codes=Object.keys(scenes),blocks=[],cache=new Map();
+const options={camera:'成片训练',visible:'加可见性',ray:'加逐光线颜色',both:'两项联合',relative_rgb:'颜色和相对可见性',tent_native:'独立二维投影'};
+let id,lens='far',point=7,all=false,mode='rgb',pos,active=0,clock,walking=false,loaded=null;
+
+for(const k of codes)$('clip').add(new Option(k+' · '+scenes[k].category,k));
+for(const el of ['a','b'])for(const [k,v]of Object.entries(options))$(el).add(new Option(v,k));
+$('a').value='camera';$('b').value='both';
+for(const [i,[x,y]]of d.points.entries()){
+ const a=document.createElementNS("http://www.w3.org/2000/svg","circle");
+ a.setAttribute("cx",107+98*x);a.setAttribute("cy",107+98*y);a.setAttribute("r",8);a.dataset.i=i;
+ $('dial').append(a);
+}
+function load(url){
+ if(cache.has(url))return cache.get(url);
+ const img=new Image();img.src=url;
+ const ready=img.decode().then(()=>img).catch(e=>{cache.delete(url);throw e});
+ cache.set(url,ready);if(cache.size>90)cache.delete(cache.keys().next().value);return ready
+}
+function paths(index){
+ const suffix='-'+String(index).padStart(2,'0');
+ const methods=['truth',$('a').value,$('b').value];
+ return [...methods.map(k=>id+'/'+lens+'/'+k+suffix+(mode==='alpha'?'.png':'.webp')),id+'/'+lens+'/reveal'+suffix+'.png']
+}
+function readings(){
+ const m=scenes[id][lens],i=all?16:point;
+ for(const [j,t]of blocks.entries()){
+  const name=j===0?'truth':$(j===1?'a':'b').value;
+  t.title.textContent=j===0?'Cycles 参考':(j===1?'A　':'B　')+options[name];
+  t.link.href=paths(i)[j];
+  const data=m[j===1?$('a').value:$('b').value],row=data.observed_rear[i],front=data.foreground_ob[i];
+  const extra=j===0?'光线误差按相同位置与参考比较':front[2]===null?'没有前景边界样本':'前景漏光 '+(100*front[2]).toFixed(1)+'%';
+  t.info.textContent=(j===0?'可恢复背景光线 '+row[0].toLocaleString('zh-CN')+' 条':row[2]===null?'无可恢复样本':'背景误挡 '+(100*row[2]).toFixed(1)+'%　'+row[1].toFixed(2)+' dB')+'\n'+extra;
+  t.info.style.whiteSpace='pre-line'
+ }
+}
+function render(){
+ if(!loaded)return;
+ const [x,y]=pos.map(z=>Math.max(0,Math.min(400,z-56)));
+ const mask=document.createElement('canvas');mask.width=mask.height=512;
+ const h=mask.getContext('2d',{willReadFrequently:true});h.drawImage(loaded[3],0,0);
+ const weight=h.getImageData(0,0,512,512).data;h.drawImage(loaded[0],0,0);
+ const target=h.getImageData(0,0,512,512).data;
+ blocks.forEach((t,i)=>{
+  const c=t.full.getContext('2d',{willReadFrequently:true});
+  c.drawImage(loaded[i],0,0);
+  if(mode==='recover'||(mode==='err'&&i)){
+   const pixels=c.getImageData(0,0,512,512),v=pixels.data;
+   for(let z=0;z<v.length;z+=4){
+    if(mode==='err'){for(let k=0;k<3;k++)v[z+k]=4*Math.abs(v[z+k]-target[z+k])}
+    else if(weight[z]){const a=.85*Math.sqrt(weight[z]/255);v[z]=v[z]*(1-a)+35*a;v[z+1]=v[z+1]*(1-a)+246*a;v[z+2]=v[z+2]*(1-a)+193*a}
+   }
+   c.putImageData(pixels,0,0)
+  }
+  t.zoom.getContext('2d').drawImage(t.full,x,y,112,112,0,0,112,112);c.strokeStyle='#ffbc55';c.lineWidth=2;c.strokeRect(x+1,y+1,110,110)
+ })
+}
+function stop(){walking=false;clearTimeout(clock);$('walk').textContent='轮播'}
+async function draw(){
+ const t=++active;clearTimeout(clock);const i=all?16:point;
+ const msg=setTimeout(()=>{if(t===active)$('status').textContent='正在同步，保留上一帧'},230);
+ try{
+  const result=await Promise.all(paths(i).map(load));if(t!==active)return;loaded=result;
+  for(const e of document.querySelectorAll('[data-i]')){
+   e.classList.toggle('here',!all&&Number(e.dataset.i)===i);
+   e.classList.toggle('opp',!all&&Number(e.dataset.i)===(i+8)%16)
+  }
+  for(const e of document.querySelectorAll('[data-show]'))e.setAttribute('aria-pressed',String(e.dataset.show===mode));
+  for(const e of document.querySelectorAll('[data-lens]'))e.setAttribute('aria-pressed',String(e.dataset.lens===lens));
+  $('one').setAttribute('aria-pressed',String(!all));$('all').setAttribute('aria-pressed',String(all));
+  $('location').textContent=all?'16 个位置的平均':'第 '+(i+1)+' 个位置　/　16';
+  $('status').textContent='已同步　'+id+' · '+scenes[id].category+'　层间名义半径 '+scenes[id].radius.toFixed(2)+' px';
+  $('hint').textContent={alpha:'白色表示前景，黑色表示后层。参考图中灰色包含无法确定的光线。',recover:'青色标出背景被主体遮挡、其他帧观察过、此处应当露出的区域。',err:'右两列显示与参考成像的绝对颜色误差，放大四倍。',rgb:'切换到光圈对侧，观察细杆轮廓后面有多少背景被露出。'}[mode]+(all?' 下方数字在各条光线上合并计算。':'');
+  readings();render();
+  if(walking)clock=setTimeout(()=>{point=(point+1)%16;draw()},460)
+ }catch(e){if(t===active){stop();$('status').textContent='读取失败，请重试'}}
+ finally{clearTimeout(msg)}
+}
+function select(n){stop();id=n;$('clip').value=n;history.replaceState(null,'','#'+n);pos=scenes[n][lens].center;draw()}
+for(let k=0;k<3;k++){
+ const f=document.createElement('figure');
+ f.innerHTML='<figcaption><b></b><a target="_blank" rel="noopener">原图 ↗</a></figcaption><canvas width="512" height="512"></canvas><canvas class="roi" width="112" height="112"></canvas><div class="legend"></div>';
+ const [full,zoom]=f.querySelectorAll('canvas');full.onclick=ev=>{
+ const r=full.getBoundingClientRect(),w=Math.min(r.width,r.height);
+ pos=[ev.clientX-r.x-(r.width-w)/2,ev.clientY-r.y-(r.height-w)/2].map(v=>Math.round(v*512/w));render()};
+ blocks.push({full,zoom,title:f.querySelector('b'),link:f.querySelector('a'),info:f.querySelector('.legend')});$('grid').append(f)
+}
+function choose(e){
+ const r=$('dial').getBoundingClientRect(),x=((e.clientX-r.x)/r.width-.5)*214/98,y=((e.clientY-r.y)/r.height-.5)*214/98;
+ const distances=d.points.map(([u,v])=>(u-x)**2+(v-y)**2);
+ const index=distances.indexOf(Math.min(...distances));if(!all&&index===point)return;
+ stop();point=index;all=false;draw()
+}
+$('dial').onpointerdown=e=>{$('dial').setPointerCapture(e.pointerId);choose(e)};
+$('dial').onpointermove=e=>{if(e.buttons&1)choose(e)};
+$('opposite').onclick=()=>{stop();all=false;point=(point+8)%16;draw()};
+$('walk').onclick=()=>{if(walking){stop();return}walking=true;all=false;$('walk').textContent='暂停';draw()};
+for(const [k,v]of [['all',true],['one',false]])$(k).onclick=()=>{stop();all=v;draw()};
+$('clip').onchange=()=>select($('clip').value);$('reset').onclick=()=>{pos=scenes[id][lens].center;render()};
+for(const b of document.querySelectorAll('[data-lens]'))b.onclick=()=>{lens=b.dataset.lens;select(id)};
+for(const b of document.querySelectorAll('[data-show]'))b.onclick=()=>{mode=b.dataset.show;draw()};
+$('a').onchange=$('b').onchange=draw;
+window.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT')return;
+ if(e.code==='Space')$('opposite').click();else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+ const j=codes.indexOf(id);select(codes[(j+codes.length+(e.key==='ArrowRight'?1:-1))%codes.length])
+ }else return;e.preventDefault()
+});
+function start(){select(codes.includes(location.hash.slice(1))?location.hash.slice(1):'091')}
+window.addEventListener("hashchange",start);start();
+</script></body></html>
