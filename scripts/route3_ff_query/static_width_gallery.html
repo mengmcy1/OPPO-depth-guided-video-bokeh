@@ -77,6 +77,11 @@ if(d.trained){
 }
 $('explain').textContent=d.trained?'所有训练候选保留完整光圈目标。颜色监督比较每个光圈位置的预测颜色，可见性监督比较该位置应该看到前景还是背景。':'关闭 Query 保留同一基座，单帧对照使用独立训练的局部候选。二维同权重只替换主投影，二维重训独立优化。减薄只改变沿视线的高斯尺度。';
 if(d.trained)$('explain').textContent+=' 后层替换是两次前向的诊断，遮挡下替换按前景覆盖率的平方混合，校正预乘颜色以保持针孔图像。';
+if(d.area){
+ $('heading').textContent='遮挡区取色与前景覆盖';
+ $('explain').textContent='加权颜色训练重点比较能露出的背景和前景轮廓。中心命中只看每个像素中央的一个点，面积监督采样每像素 8×8 个点。遮挡区按统一标签定位。030 近焦的直达链接定位到已复核的文字退化处。';
+ if(d.masks)for(const [tag,title] of [['segment','自动选中的主体'],['central','命中前景的中心点'],['fraction','像素内前景面积']])$('ref').add(new Option(title,tag));
+}
 for(const [i,opt]of ['left','right'].entries()){
  for(const [k,v]of Object.entries(names))$(opt).add(new Option(v,k));$(opt).value=d.defaults[i];
 }
@@ -84,6 +89,11 @@ for(const st of all)$('clip').add(new Option(st.id+' · '+st.category,st.id));
 const pairs=d.trained?[['原版与新监督','on','both'],['只看逐光线颜色','camera','ray'],['加入可见性','ray','both'],['绝对与相对可见性','visible','relative'],['比较投影','tent_native','both'],['单帧与多帧','single_native','both'],['取色打乱','shuffle','both']]:
 [['跨帧 Query','off','on'],['单帧与多帧','local','on'],['只换投影核','tent','on'],['独立重训','push','on'],['前层厚度','skin','on'],['后层厚度','rear','on'],['内部限厚','on','smooth']];
 if(d.trained)pairs.push(['保留旧前层','on','under'],['单换后层颜色','on','color']);
+if(d.area)pairs.splice(0,pairs.length,
+ ['原版与加权颜色','on','ray_color'],['只改颜色权重','ray','ray_color'],['冻结基座','ray_color','reader_only'],
+ ['离轴点与面积','both','box_rays'],['中心点与面积','box_rays','box_all'],['面积与加权','box_all','box_color'],
+ ['厚度作用','axial_zero','both'],['方向作用','axial_disk','both'],['联合训练下的投影','tent','both'],
+ ['颜色训练下的投影','ray_push','ray_color'],['单帧与多帧','ray_single','ray_color']);
 for(const [label,a,b]of pairs){
  if(!names[a]||!names[b])continue;const btn=document.createElement('button');btn.textContent=label;
  btn.onclick=()=>{$('left').value=a;$('right').value=b;draw()};$('pair').append(btn)
@@ -136,17 +146,18 @@ function copy(){
 }
 async function draw(){
  const serial=++ticket,ref=$('ref').value,keys=[ref,...methods(),'target'];
- const urls=keys.map(k=>scene.id+'/'+(k==='input'?'input':lens+'-'+k)+'.webp');
+ const urls=keys.map(k=>scene.id+'/'+(['input','segment','central','fraction'].includes(k)?k:lens+'-'+k)+'.webp');
  $('status').textContent='读取中';
  try{
  const loaded=await Promise.all(urls.map(get));if(ticket!==serial)return;images=loaded;
  slots.forEach((v,i)=>{v.title.textContent=i?(i===1?'A　':'B　')+names[keys[i]]:$('ref').selectedOptions[0].text;v.link.href=urls[i]});
  $('text').textContent=scene.id+' · '+scene.category+'　主体和背景相差 '+fmt(scene.strength)+' px　'+(ref==='exposure'?'亮色表示可恢复光线占比高':'');
+ if(d.masks)$('text').textContent+='　自动主体与前景标注交并比 '+fmt(scene.overlap*100,1)+'%';
  for(const b of document.querySelectorAll('[data-lens]'))b.setAttribute('aria-pressed',String(lens===b.dataset.lens));
  $('status').textContent='已同步 · 无损图';copy();stats()
  }catch(e){if(serial===ticket)$('status').textContent='图像读取失败，请重试'}
 }
-function choose(newScene){scene=newScene;$('clip').value=scene.id;point=scene.cases[lens].center;history.replaceState(null,'','#'+scene.id);draw()}
+function choose(newScene){scene=newScene;$('clip').value=scene.id;point=scene.cases[lens].center;history.replaceState(null,'','#'+scene.id+(d.area?'-'+lens:''));draw()}
 function step(n){choose(all[(all.indexOf(scene)+n+all.length)%all.length])}
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('clip').onchange=()=>choose(all[$('clip').selectedIndex]);
 $('swap').onclick=()=>{[$('left').value,$('right').value]=[$('right').value,$('left').value];draw()};
@@ -156,6 +167,13 @@ $('error').onclick=()=>{showError=!showError;copy()};
 for(const b of document.querySelectorAll('[data-lens]'))b.onclick=()=>{lens=b.dataset.lens;choose(scene)};
 window.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;
  if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1);else if(e.key.toLowerCase()==='e')$('error').click();else return;e.preventDefault()});
-function start(){choose(all.find(x=>x.id===location.hash.slice(1))||all.find(x=>x.id==='091')||all[0])}
+function start(){
+ const [id,focus]=location.hash.slice(1).split('-');
+ if(focus==='near'||focus==='far')lens=focus;
+ choose(all.find(x=>x.id===id)||all.find(x=>x.id==='091')||all[0]);
+ if(d.area&&id==='030'&&lens==='near'){
+   point=[258,460];$('size').value='128';$('field').selectedIndex=3;
+ }
+}
 window.addEventListener('hashchange',start);start()
 </script></body></html>

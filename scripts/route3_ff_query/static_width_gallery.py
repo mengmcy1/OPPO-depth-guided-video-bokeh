@@ -60,6 +60,22 @@ TRAINED = {
     "shape": "只换遮挡下形状",
     "color": "只换遮挡下颜色",
 }
+AREA = {
+    "on": "旧跨帧高斯",
+    "camera": "成片训练",
+    "ray": "逐光线颜色",
+    "ray_color": "遮挡区加权颜色",
+    "both": "加中心命中监督",
+    "box_rays": "离轴面积监督",
+    "box_all": "中心及离轴面积",
+    "box_color": "面积与加权颜色",
+    "tent": "联合训练 · 二维前投",
+    "axial_zero": "联合训练 · 薄片",
+    "axial_disk": "联合训练 · 平均扩散",
+    "ray_push": "加权颜色 · 二维前投",
+    "ray_single": "加权颜色 · 单帧",
+    "reader_only": "加权颜色 · 冻结基座",
+}
 FIELDS = ("weighted", "edge", "sharp", "full")
 SOURCES = {
     **dict.fromkeys(("all", "under", "depth", "shape", "color"), "compose"),
@@ -111,6 +127,15 @@ def one(args, file, items):
     source = read(file)
     old = source["seeds"]["1217"]
     meta = dict(id=stem, category=CATEGORIES[source["category"]], strength=source["strength"], cases={})
+    if args.area and args.batch:
+        folder_data = args.batch / "batch" / name
+        initial = np.load(folder_data / "x.npy", mmap_mode="r")[..., 4] > 128
+        anchor = np.load(folder_data / "labels.npy", mmap_mode="r")[..., 0]
+        fraction = np.load(args.area / f"validation/{name}/counts.npy", mmap_mode="r")[0] / 64.0
+        for tag, values in (("segment", initial), ("central", anchor), ("fraction", fraction)):
+            pixels = np.rint(values.astype("f") * 255.0).clip(0, 255).astype("u1")
+            webp(folder / (tag + ".webp"), np.repeat(pixels[..., None], 3, axis=2))
+        meta["overlap"] = read(folder_data / "settings.json")["actor_mask_iou"]
     with np.load(args.root / f"frames/{name}.npz") as z:
         webp(folder / "input.webp", z["input"])
         for lens in ("near", "far"):
@@ -134,9 +159,10 @@ def one(args, file, items):
     for k in items:
         if k in meta["cases"]["near"]["metrics"]:
             continue
-        sources.setdefault(SOURCES[k], []).append(k)
+        sources.setdefault(SOURCES.get(k, k), []).append(k)
     for group, keys in sources.items():
-        root = args.second / f"evaluation/{group}/1217"
+        archive = args.area if args.area and group not in SOURCES.values() else args.second
+        root = archive / f"evaluation/{group}/1217"
         data = read(root / f"metrics/{name}.json")["scores"]
         with np.load(root / f"frames/{name}.npz") as z:
             for f in ("near", "far"):
@@ -152,7 +178,9 @@ def one(args, file, items):
 
 def run(args):
     cv2.setNumThreads(1)
-    keys = TRAINED if args.trained else FROZEN
+    if args.area:
+        args.trained = True
+    keys = AREA if args.area else TRAINED if args.trained else FROZEN
     if args.methods:
         keys = {k: keys[k] for k in args.methods}
     files = sorted((args.root / "scores").glob("training-*.json"))
@@ -160,15 +188,18 @@ def run(args):
         raise ValueError("Require all 30 internal scenes")
     with ThreadPoolExecutor(5) as pool:
         records = list(pool.map(lambda f: one(args, f, keys), files))
-    defaults = ["camera", "both"] if args.trained else ["off", "on"]
+    defaults = ["on", "ray_color"] if args.area else ["camera", "both"] if args.trained else ["off", "on"]
     defaults = args.pair or defaults
     assert set(defaults) <= set(keys)
     doc = dict(scenes=records, methods=keys, defaults=defaults, trained=args.trained)
+    if args.area:
+        doc["area"] = True
+        doc["masks"] = bool(args.batch)
     data = json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    once(args.site / "data.json", data)
+    once(args.site / ("first.json" if args.preview else "data.json"), data)
     if not args.images_only:
         src = Path(__file__).with_suffix(".html").read_text()
-        once(args.site / "index.html", src.replace("__DATA__", data))
+        once(args.site / ("first.html" if args.preview else "index.html"), src.replace("__DATA__", data))
 
 
 if __name__ == "__main__":
@@ -177,6 +208,9 @@ if __name__ == "__main__":
         cli.add_argument("--" + k, type=Path, required=True)
     cli.add_argument("--images-only", action="store_true")
     cli.add_argument("--trained", action="store_true")
+    cli.add_argument("--area", type=Path, help="Supplementary coverage and reweighted models")
+    cli.add_argument("--batch", type=Path)
+    cli.add_argument("--preview", action="store_true")
     cli.add_argument("--methods", nargs="+")
     cli.add_argument("--pair", nargs=2)
     run(cli.parse_args())
