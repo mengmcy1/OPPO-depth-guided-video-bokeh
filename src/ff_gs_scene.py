@@ -6,11 +6,13 @@ in pixels. The inverse-depth gauge is 2 + d. This file is NOT a world-space
 3D reconstruction or a generic single-PLY viewer format.
 """
 
+import math
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 import torch
+from torch.nn import functional as F
 
 from .ff_optical_gs import Layers, bounded_sheet, gaussian_sheet, project, pull_views
 
@@ -34,8 +36,70 @@ class Sheet:
         ):
             raise ValueError("Incomplete Gaussian tensors")
 
-    def rays(self, aperture, focus):
+    def compact(self, extent, focus):
+        """Skip fully transparent neighborhoods after the texture prefilter.
+
+        A transparent primitive still changes the normalization of another
+        primitive. Keep the entire region that could intersect any active
+        footprint. Pairwise center shifts depend only on relative disparity.
+        Materialized grids use focal length W and inverse depth 2+d.
+        """
+        if self.texture.shape[0] != 4:
+            return None
+        h, w = self.disparity.shape
+        active = (self.texture != 0).any(0)
+        if int(active.sum()) > 0.80 * h * w:
+            return None
+        lo, hi = torch.aminmax(self.disparity)
+        # Fall back to dense for rays that can reach projection clamp limits.
+        shift = max(abs(float(lo) - focus), abs(float(hi) - focus)) * extent
+        if shift > 0.12 * min(h, w):
+            return None
+        x, y, z = self.mean.unbind(1)
+        inv = z.reciprocal()
+        c = self.covariance
+
+        # At the principal view, du = W/Z (dX - X/Z dZ). The lens adds
+        # at most extent/Z^2 times the axial standard deviation on either axis.
+        def lateral(a, k):
+            r = a * inv
+            v = c[:, k, k] + r * (r * c[:, 2, 2] - 2 * c[:, k, 2])
+            return v.clamp_min(0).sqrt() * w * inv
+
+        rx = torch.maximum(lateral(x, 0), lateral(y, 1))
+        rz = c[:, 2, 2].clamp_min(0).sqrt() * inv.square()
+        # Allow for subpixel offsets, the antialias variance, coverage cutoff
+        # and pull fallback. Unknown camera conventions keep their full set.
+        i = torch.arange(len(z), device=z.device)
+        dx = (x * inv * w + (w - 1) * 0.5 - i.remainder(w)).abs()
+        dy = (y * inv * w + (h - 1) * 0.5 - i.div(w, rounding_mode="floor")).abs()
+        uncertain = (
+            (torch.maximum(dx, dy) > 0.51)
+            | (inv <= 0)
+            | ((inv - 2 - self.disparity.flatten()).abs() > 0.0001)
+        )
+        if uncertain.any() or not torch.isfinite(rx + rz).all():
+            return None
+        support = math.ceil(4.0 * float((rx + extent * rz).max() + 0.10)) + 2
+        margin = math.ceil(extent * float(hi - lo)) + 2 * support + 2
+        if margin * 2 + 1 >= min(h, w):
+            return None
+        y = F.max_pool2d(active[None, None].float(), (1, 2 * margin + 1), 1, (0, margin))
+        marked = F.max_pool2d(y, (2 * margin + 1, 1), 1, (margin, 0))
+        ids = torch.nonzero(marked.flatten(), as_tuple=True)[0]
+        if len(ids) > 0.85 * h * w:
+            return None
+        params = (self.mean[ids], None, None, self.density[ids], self.covariance[ids])
+        colors = self.texture.flatten(1).T[ids].contiguous()
+        return params, colors
+
+    def rays(self, aperture, focus, *, compact=None):
+        if compact is not None and not len(compact[1]):
+            return self.texture.new_zeros(len(aperture), *self.texture.shape)
         outside = pull_views(self.texture, self.disparity, aperture, focus)
+        if compact is not None:
+            encoded, attributes = compact
+            return project(encoded, self.texture, aperture, focus, outside, attributes=attributes)
         encoded = (self.mean, None, None, self.density, self.covariance)
         return project(encoded, self.texture, aperture, focus, outside)
 
@@ -46,6 +110,7 @@ class LocalGS:
     rear: Sheet
     blocker: Sheet | None = None
     filtered: bool = False
+    middle: Sheet | None = None
 
     def __post_init__(self):
         if self.front.texture.shape[0] != 4 or self.rear.texture.shape[0] != 3:
@@ -55,6 +120,49 @@ class LocalGS:
 
         if self.blocker is not None and self.blocker.texture.shape != self.front.texture.shape:
             raise ValueError("Nearer occluders need premultiplied RGBA on the same grid")
+        if self.middle is not None and (
+            self.blocker is None or self.middle.texture.shape != self.front.texture.shape
+        ):
+            raise ValueError("An ordered snapshot needs four aligned surfaces")
+
+    @classmethod
+    def ordered(cls, state, *, filtered=True, original=None, gate=None):
+        """Materialize all four camera-space clouds before a focus is chosen.
+
+        For local insertion, retain the frozen kernel on untouched points.
+        In particular, fallback near surfaces may have a different covariance
+        convention from the learned surfaces. Never replace them globally.
+        """
+        if (
+            state.colors.ndim != 5
+            or state.colors.shape[:3] != (4, 1, 3)
+            or state.alpha.shape[:3] != (4, 1, 1)
+        ):
+            raise ValueError("Expected four ordered layers for one frame")
+        if (original is None) != (gate is None):
+            raise ValueError("A reference and its insertion gate must be given together")
+        if original is not None and gate.shape != state.alpha.shape[1:]:
+            raise ValueError("Invalid insertion mask")
+        fixed = None if original is None else cls.encode(original)
+        existing = (fixed.blocker, fixed.front, None, fixed.rear) if fixed else (None,) * 4
+        parts = []
+        for i, prev in enumerate(existing):
+            alpha = state.alpha[i, 0]
+            color = state.colors[i, 0]
+            tex = torch.cat([color * alpha, alpha], 0) if i < 3 else color
+            z = state.disparity[i, 0, 0]
+            xyz, _, _, density, cov = bounded_sheet(z, state.gauss[i, 0])
+            if prev is not None:
+                on = gate[0, 0] > 0
+                flat = on.reshape(-1)
+                xyz = torch.where(flat[:, None], xyz, prev.mean)
+                density = torch.where(flat, density, prev.density)
+                cov = torch.where(flat[:, None, None], cov, prev.covariance)
+                tex = torch.where(on[None], tex, prev.texture)
+                z = torch.where(on, z, prev.disparity)
+            parts.append(Sheet(xyz, cov, density, tex, z))
+        near, subject, middle, back = parts
+        return cls(subject, back, near, filtered, middle)
 
     @classmethod
     def encode(cls, scene: Layers, *, filtered=False):
@@ -82,8 +190,14 @@ class LocalGS:
         return cls(*surfaces, filtered=filtered)
 
     def store(self, path):
-        payload = {"format": np.array([2], np.int32), "filtered": np.array(self.filtered)}
-        for label, part in (("front", self.front), ("rear", self.rear), ("blocker", self.blocker)):
+        version = 3 if self.middle is not None else 2
+        payload = {"format": np.array([version], np.int32), "filtered": np.array(self.filtered)}
+        for label, part in (
+            ("front", self.front),
+            ("rear", self.rear),
+            ("blocker", self.blocker),
+            ("middle", self.middle),
+        ):
             if part is None:
                 continue
             for k, x in vars(part).items():
@@ -98,10 +212,15 @@ class LocalGS:
     def load(cls, path, device="cuda"):
         parts = []
         with np.load(path, allow_pickle=False) as data:
-            if data["format"].tolist() not in ([1], [2]):
+            version = data["format"].tolist()
+            if version not in ([1], [2], [3]):
                 raise ValueError("Unexpected format")
-            filtered = bool(data["filtered"].item()) if data["format"].tolist() == [2] else False
+            filtered = bool(data["filtered"].item()) if version != [1] else False
             labels = ["front", "rear"] + (["blocker"] if "blocker_mean" in data else [])
+            if version == [3]:
+                if "blocker" not in labels or "middle_mean" not in data:
+                    raise ValueError("Missing ordered surface")
+                labels.append("middle")
             for label in labels:
                 params = {}
                 for key in Sheet.__dataclass_fields__:
@@ -112,9 +231,9 @@ class LocalGS:
                         a = a[:, [0, 1, 2, 1, 3, 4, 2, 4, 5]].reshape(-1, 3, 3)
                     params[key] = torch.as_tensor(np.ascontiguousarray(a), device=device)
                 parts.append(Sheet(**params))
-        return cls(*parts, filtered=filtered)
+        return cls(*parts[:3], filtered=filtered, middle=parts[3] if len(parts) == 4 else None)
 
-    def render(self, points, focus, *, chunk=8, radius=None, per_ray=False):
+    def render(self, points, focus, *, chunk=8, radius=None, per_ray=False, cull=False, stats=None):
         """Render explicit pupil positions, optionally before their linear-light average.
 
         Keep the full count for any texture prefilter, including when using
@@ -135,18 +254,35 @@ class LocalGS:
                 return replace(part, texture=tex.permute(2, 0, 1))
 
             scene = LocalGS(
-                adjust(self.front), adjust(self.rear), adjust(self.blocker) if self.blocker else None
+                adjust(self.front),
+                adjust(self.rear),
+                adjust(self.blocker) if self.blocker else None,
+                middle=adjust(self.middle) if self.middle else None,
             )
         else:
             scene = self
+        pairs = [
+            (k, getattr(scene, k))
+            for k in ("front", "rear", "middle", "blocker")
+            if getattr(scene, k) is not None
+        ]
+        extent = float(points.norm(dim=1).max()) if cull else 0.0
+        selected = {k: part.compact(extent, float(focus)) if cull else None for k, part in pairs}
+        if stats is not None:
+            stats.update(
+                {k: len(selected[k][1]) if selected[k] is not None else len(part.mean) for k, part in pairs}
+            )
         values = []
         for p in points.split(chunk):
             f = p.new_full((len(p),), float(focus))
-            front = scene.front.rays(p, f)
-            back = scene.rear.rays(p, f)
+            front = scene.front.rays(p, f, compact=selected["front"])
+            back = scene.rear.rays(p, f, compact=selected["rear"])
+            if scene.middle is not None:
+                middle = scene.middle.rays(p, f, compact=selected["middle"])
+                back = middle[:, :3] + (1 - middle[:, 3:]) * back
             signal = front[:, :3] + (1 - front[:, 3:4]) * back
             if scene.blocker is not None:
-                top = scene.blocker.rays(p, f)
+                top = scene.blocker.rays(p, f, compact=selected["blocker"])
                 signal = top[:, :3] + (1 - top[:, 3:]) * signal
             values.append(signal)
         stack = torch.cat(values)

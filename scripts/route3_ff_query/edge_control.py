@@ -62,11 +62,14 @@ def backing_gate(camera, j, dist):
     return thin * far * smooth((-dist - 1) / 2)
 
 
-def estimate(nets, head, rgb, c, j, flow, pool, *, selected=None):
+def estimate(nets, head, rgb, c, j, flow, pool, *, selected=None, motion=None):
     """Construct observations once for a production render or a paired diagnostic."""
     bank, _ = observations(rgb, c.q, c.masks, j, flow, pool)
     sensor, alignment = prepare(rgb, c, j, flow)
-    hit = proposal(head, sensor, alignment, c.masks[j], selected=selected)
+    pred = head(sensor) if motion is not None else None
+    if motion is not None:
+        motion.update(sensor=sensor, alignment=alignment, prediction=pred)
+    hit = proposal(head, sensor, alignment, c.masks[j], selected=selected, prediction=pred)
     plate = predict(nets.plate, rgb[j][:, :, ::-1].copy(), c.masks[j], c.guide[j],
                     float(c.anchors[j]), 0.8 * STRENGTH, blocker=nets.near if hit is None and c.blocker else None)
     views, options = (), {}

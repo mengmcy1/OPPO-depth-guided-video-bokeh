@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,">
+<title>视频虚化实验 · 局部表面</title>
+<style>
+:root{--bg:#0c141d;--ink:#f1f6f7;--muted:#a5b8c8;--quiet:#829bad;--panel:#12202d;--teal:#88e1ca;--orange:#ffb58d;--line:#29404e;--blue:#9fcaff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.56 system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1340px;padding:26px 35px 70px}
+nav,.line,header,.tabs{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:27px}
+nav span{letter-spacing:1.7px;color:var(--muted);font-size:13px;font-weight:600}
+nav div,.tabs{display:flex;gap:14px;flex-wrap:wrap}
+a{color:var(--teal);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:clamp(27px,3vw,40px);letter-spacing:.4px;line-height:1.25;margin:0}
+h2{font-size:22px;margin:0}h3{font-size:16px;margin:0}
+p{margin:9px 0}header p{color:var(--muted);max-width:820px}
+button,select{color:var(--ink);font:inherit;font-size:15px;padding:8px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer}
+button:hover,select:hover{border-color:var(--teal)}button[aria-pressed=true]{background:var(--teal);color:#092520;border-color:var(--teal);font-weight:650}
+.controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.tabs{justify-content:start;margin:14px 0;gap:8px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:21px}
+.cards a{border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative;display:block;background:var(--panel);color:var(--ink);padding-bottom:11px}
+.cards a:hover{text-decoration:none;border-color:var(--teal)}
+.cards img{display:block;object-fit:cover;object-position:center;width:100%;height:clamp(99px,10vw,141px);margin-bottom:9px}
+.cards a span{font-size:16px;font-weight:650;margin:0 13px;display:block}
+.cards a span:after{content:"↗";float:right;color:var(--teal)}
+.cards a small{display:block;margin:2px 13px 0}
+.note,small,footer{color:var(--muted);font-size:14px}
+section{margin-top:34px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.frame{border:1px solid var(--line);border-radius:12px;overflow:auto;background:var(--panel);margin:12px 0}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-size:15px}
+td,th{padding:10px 14px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:560;font-size:14px}
+td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+tr.active{background:#173335}tr.active td:first-child{color:var(--teal)}
+tr:hover td{background:#9ccaff0b}
+.pos{color:var(--teal)}.neg{color:var(--orange)}.neut{color:var(--quiet)}
+label{color:var(--muted);font-size:15px}
+#focus{background:#122936;border-left:3px solid var(--teal);padding:14px 17px;border-radius:3px 10px 10px 3px}
+#focus b{font-weight:650;color:var(--teal)}
+#traces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 28px}
+.bar{display:grid;grid-template-columns:minmax(93px,1.1fr) 2fr 76px;gap:12px;align-items:center;font-size:14px;padding:6px 0}
+.bar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar>b{text-align:right;font-weight:540}
+.bar i{height:12px;background:#172837;position:relative;overflow:hidden}
+.bar i::before{content:"";inset:0 50% 0 auto;border-left:1px solid #7791a5;position:absolute}
+.bar u{background:currentColor;position:absolute;height:100%;border-radius:2px}
+summary{cursor:pointer;color:var(--blue);margin:12px 0}
+#stats{font-size:15px}
+footer{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
+code{font-size:14px}label select{margin-left:4px}#story{max-width:855px}
+@media(max-width:880px){main{padding:16px}.grid{grid-template-columns:100%}.cards{grid-template-columns:1fr 1fr;gap:9px} #traces{grid-template-columns:1fr} td,th{padding:9px}section{margin-top:23px} nav div{gap:12px}.cards a small{line-height:1.4}.cards a span{font-size:15px}}
+@media(max-width:480px){main{padding:16px 11px}body{font-size:15px}button,select{font-size:14px;padding:7px 8px}.cards a span,.cards a small{margin-left:9px;margin-right:9px}.cards a span:after{display:none}h2{font-size:20px}table{font-size:14px}}
+</style></head>
+<body>
+<main>
+<nav><span>OPPO　/　视频虚化研究　 ·　12 月 23 日</span>
+<div><a href="../surfaces/index.html#dog-agility">逐帧对比 ↗</a><a href="../surface-run/index.html">连续拉焦 ↗</a><a href="../surface/index.html#fence">点选对焦 ↗</a><a href="../overall/index.html">上一版指标 ↗</a></div></nav>
+<header><div><h1>局部增层能改善哪些遮挡</h1>
+<p>将已有近层的颜色修正与增加新表面分开检验。可切换深度先验、查看逐片变化，并直接打开连续帧。</p></div>
+<div id="priors" class="controls"><button data-p="vda">VDA</button><button data-p="dpL">Depth Pro 2 L</button></div>
+</header>
+<div class="cards">
+<a href="../surfaces/index.html#long"><img alt="隔栏跑犬第 27 帧" src="../surfaces/long/27-live-z.webp"><span>隔栏全片</span><small>第 27 帧 · 立柱与后腿</small></a>
+<a href="../surfaces/index.html#dog-agility"><img alt="边牧绕过红白杆" src="../surfaces/dog-agility-dpL/06-live-z.webp"><span>绕杆</span><small>前层的颜色与覆盖率</small></a>
+<a href="../surfaces/index.html#path-01"><img alt="折返换序合成测试" src="../surfaces/path-01-dpL/19-geom-z.webp"><span>折返换序</span><small>同一根杆的前后关系变化</small></a>
+<a href="../surfaces/index.html#swing"><img alt="秋千白鞋反例" src="../surfaces/swing-dpL/19-geom-z.webp"><span>局部误判</span><small>鞋尖清晰度与秋千支架</small></a>
+</div>
+<section>
+<div class="line"><h2>同一输入下的四组对照</h2><span class="note" id="which"></span></div>
+<p id="focus"></p>
+<div class="frame" id="main"></div>
+<p class="note">24 段换序与固定层序合成视频分别测试跟焦和拉焦，48 段旧合成视频测试拉焦。全图按视频等权，局部按有效像素累计平方误差。PSNR 越高越好，单位 dB。50 段实拍的 VEPI 衡量主体轮廓保留程度，没有光学真值。</p>
+<details><summary>查看更早的版本与 ATB</summary><div class="frame" id="past"></div>
+<p class="note">ATB 取上一轮同输入的归档。固定平面远景更接近合成集的制作方式。四层视频版仅在动态集单独验证。两套先验分别使用同一段 RGB，不能视作独立重复。</p></details>
+</section>
+<section>
+<div class="line"><h2>逐片变化</h2><div class="controls"><label>比较<select id="arm"></select></label><label>相对<select id="ref"></select></label></div></div>
+<div id="modes" class="tabs"><button data-view="pull">24 段 · 拉焦</button><button data-view="hold">24 段 · 跟焦</button><button data-view="earlier">48 段 · 拉焦</button><button data-view="real">50 段 · 实拍</button></div>
+<p id="stats"></p>
+<p class="note">图中列出变化排序的首尾各五段，右侧表示提高。选择“相对 · 只修颜色”可直接查看额外表面的净贡献。区间来自整段配对重采样，仅反映这批片段之间的差异。</p>
+<div class="frame" style="padding:10px 16px"><div id="traces"></div></div>
+<details><summary id="listLabel"></summary><div class="frame" id="listing"></div></details>
+</section>
+<section>
+<h2>哪些区域有效</h2>
+<div id="regions" class="frame"></div>
+<p class="note">动态集的换序组有 12 段，前后双杆与后杆组各 6 段。光线换层区按光圈积分时发生遮挡变化的程度加权。旧集的可露出区另要求其他帧有可见证据，两列不可互换。</p>
+<div class="grid">
+<div><h3>48 段合成 · 画面与时序</h3><div class="frame" id="quality"></div>
+<p class="note">结构相似度 SSIM 越高越好。感知差异 LPIPS、残差 RM 和光流误差 FD 越低越好。</p></div>
+<div><h3>50 段实拍 · 轮廓与细节</h3><div class="frame" id="real"></div>
+<p class="note">纹理比接近 1 表示输入的高频细节保留较多。背景虚化强度影响外侧纹理。边界残差越低越好。</p></div>
+</div></section>
+<section>
+<h2>同卡成本</h2><div id="speed" class="frame"></div>
+<p class="note">单张 RTX 4090 D。1920×1080 JPEG 输入，1280×720 深度与跟踪，1024×576 输出，32 个光圈位置。四段实拍各用两种先验、预热后重复两轮。计入输入读取、光流、渲染与整杆扫描，不含深度和跟踪估计、权重加载与成片编码。绕杆另列。ATB 复用同卡归档。</p>
+<p id="params"></p>
+</section>
+<footer>可见层与新增层先构成当前帧相机坐标下的三维高斯。光圈与焦点在投影时指定。此页采用开发集数据，未使用独立测试场景。连续拉焦及交互页面使用较早的局部增层版本。<br>
+<a href="../order-context/index.html#path-02">前后层序实验 ↗</a>　<a href="../layers-real/index.html#goat">整帧替换反例 ↗</a>　<a href="../surface/index.html#fence">同一份高斯重新调焦 ↗</a></footer>
+</main>
+<script>
+const results=__RESULTS__;
+const id=k=>document.getElementById(k);
+const names={base:"原版",color:"只修颜色",geom:"只增层",live:"颜色＋局部增层",front:"颜色＋前挡限定",full:"整帧四层",temporal:"整帧四层＋视频层序",external:"整帧四层＋可变远景",first:"初版增层",depth:"双侧深度检查",vacant:"保护已有表面",guarded:"保护＋颜色修正",research:"研究脚本",atb:"ATB"};
+const links=['swing','libby','goat','dog','dog-agility','soccerball','blackswan','lucia','path-01','path-02','path-07','take-18','take-26'];
+const labels=['base','color','geom','live','front'],test=[...labels,'atb'];
+let prior="dpL",mode="pull";
+function fixed(n,d=3){return Number.isFinite(n)?n.toFixed(d):'—'}
+function paint(n){return Math.abs(n)<1e-7?'neut':n>0?'pos':'neg'}
+function signed(n,d=3){if(Math.abs(n)<.5*10**-d)return n===0?'0':'≈ 0';return (n>0?'+':'−')+fixed(Math.abs(n),d)}
+function table(dest,headers,rows){
+ const el=document.createElement('table'),head=el.createTHead().insertRow(),body=el.createTBody();
+ for(const x of headers){const cell=document.createElement('th');cell.textContent=x;head.append(cell)}
+ for(const row of rows){const tr=body.insertRow();if(row[0]===names[id('arm').value])tr.className='active';for(const v of row){tr.insertCell().textContent=v}}
+ id(dest).replaceChildren(el);
+}
+function toggles(name,field,value){for(const b of id(name).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset[field]===value))}
+function draw(){
+ const d=results.dynamic[prior],s=results.earlier[prior],r=results.real[prior],lens=mode==='hold'?'hold':'pull';
+ const limb=d[lens].aggregate;
+ toggles('priors','p',prior);toggles('modes','view',mode);
+ const arm=id('arm').value,ref=id('ref').value;
+ const g=(k)=>limb[k][arm].clip_db-limb[k][ref].clip_db;
+ const delta=r.aggregate[arm].VEPI_public_mp4-r.aggregate[ref].VEPI_public_mp4;
+ id('which').textContent=(prior==="dpL"?"Depth Pro 2 L":"VDA")+"　·　每段 25 帧";
+ id("focus").innerHTML='<b>'+names[arm]+'</b> 相对 '+names[ref]+'，'+(lens==='pull'?'拉焦':'跟焦')+'时换序组 '+signed(g('swap'))+' dB，后杆组 '+signed(g('behind'))+' dB。实拍平均 VEPI 变化 '+signed(delta,6)+'。';
+ const head=["方法","24 段跟焦 ↑","24 段拉焦 ↑","48 段全图 ↑","主体边界 ↑","可露出区 ↑","50 段 VEPI ↑"];
+ function mainrow(k){const row=s.aggregate.all[k];return [names[k],fixed(d.hold.aggregate.all[k]?.clip_db),fixed(d.pull.aggregate.all[k]?.clip_db),fixed(row?.PSNR),fixed(row?.pooled_boundary),fixed(row?.visible),fixed(r.aggregate[k]?.VEPI_public_mp4,6)]}
+ table('main',head,labels.map(mainrow));
+ table('past',head,['atb','base','full','external','temporal','first','depth','vacant','guarded','research','live'].map(mainrow));
+ const digits=mode==='real'?6:3,unit=mode==='real'?'':' dB';
+ let v=mode==='real'?r:mode==='earlier'?s:d[mode];
+ const codes=mode==='real'?results.real.clips:mode==='earlier'?results.earlier.clips:results.dynamic.clips;
+ const values=codes.map((code,i)=>[code,v.by_clip[arm][i]-v.by_clip[ref][i]]).sort((a,b)=>b[1]-a[1]);
+ const peak=Math.max(...values.map(x=>Math.abs(x[1])))||1;
+ const cmp=v.paired[arm+'-'+ref],rev=v.paired[ref+'-'+arm];
+ let avg=values.reduce((x,c)=>x+c[1],0)/values.length,med=(values[values.length/2-1][1]+values[values.length/2][1])/2;
+ const ci=cmp?.interval??rev?.interval.slice().reverse().map(x=>-x);
+ const count=c=>values.filter(x=>paint(x[1])===c).length;
+ id('stats').textContent='均值 '+signed(avg,digits)+unit+(ci?'　95% 区间 ['+ci.map(x=>fixed(x,digits)).join(', ')+']':'')+'　中位数 '+signed(med,digits)+unit+'　提高 '+count('pos')+' 段 · 持平 '+count('neut')+' 段 · 下降 '+count('neg')+' 段';
+ id("traces").replaceChildren();
+ const subset=values.length>14?[...values.slice(0,5),...values.slice(-5)]:values;
+ const fragment=document.createDocumentFragment();
+ for(const item of subset){
+   const [code,val]=item,span=document.createElement('div');span.className="bar";
+   const label=links.includes(code)?'<a href="../surfaces/index.html#'+code+'">'+code+' ↗</a>':code;
+   span.innerHTML='<span>'+label+'</span><i><u class="'+paint(val)+'" style="width:'+49*Math.abs(val)/peak+'%;'+(val>=0?'left':'right')+':50%"></u></i><b class="'+paint(val)+'">'+signed(val,digits)+'</b>';fragment.append(span);
+ }
+ id('traces').append(fragment);
+ table('real',['方法','主体纹理','边界残差','外侧纹理'],test.map(k=>{const x=r.aggregate[k];return [names[k],...[x.core_texture,x.boundary_change,x.exterior_texture].map(y=>fixed(y,4))]}));
+ table('quality',['方法','SSIM','LPIPS','RM','FD'],test.map(k=>[names[k],...['SSIM','LPIPS','RM','FD'].map(m=>fixed(s.aggregate.all[k][m],5))]));
+ table('regions',['方法 · '+(lens==='hold'?'跟焦':'拉焦'),'换序 12 段','前后双杆 6 段','后杆 6 段','杆区','交叉区','光线换层区'],labels.map(k=>[names[k],...[limb.swap[k].clip_db,limb.stagger[k].clip_db,limb.behind[k].clip_db,limb.all[k].pole,limb.all[k].intersection,limb.all[k].exchange].map(x=>fixed(x))]));
+ table('listing',['片段',names[ref],names[arm],'差值'],values.map(([code,n])=>[code,fixed(v.by_clip[ref][codes.indexOf(code)],digits),fixed(v.by_clip[arm][codes.indexOf(code)],digits),signed(n,digits)]));
+ id('listLabel').textContent='展开全部 '+codes.length+' 段';
+ const e=results.efficiency.cost,perf=[];
+ for(const slot of ['ordinary','slalom'])for(const key of ['base','compact']){
+   const a=e[slot][key];perf.push([(slot==='slalom'?'绕杆 · ':'四段 · ')+(key==='base'?'原版':'颜色＋局部增层'),fixed(a.per_frame_ms,1),fixed(a.core25,2),fixed(a.seconds,2),fixed(a.fps,3),fixed(a.peaks.allocated,3)])
+ }
+ const at=e.atb_archived;perf.push(['四段 · ATB（归档）','—','—',fixed(at.seconds,2),fixed(at.fps,3),fixed(at.allocated_gib,3)]);
+ table('speed',['条件','主模型 ms/帧','核心 25 帧 s','含读入 25 帧 s','FPS','分配峰值 GiB'],perf);
+ const par=results.efficiency.params;
+ id('params').textContent='自研参数 '+par.totals.base.ours.toLocaleString()+' → '+par.totals.compact.ours.toLocaleString()+'。含 RAFT 后端共 '+par.totals.compact.with_flow.toLocaleString()+'，再计入主体网络与所选先验为 '+par.totals.compact.rgb[prior].toLocaleString()+'。主模型列含光流与光圈渲染，核心列另含整杆扫描。';
+}
+for(const k of labels)for(const key of ['arm','ref'])id(key).add(new Option(names[k],k));
+id('arm').value='live';id('ref').value='base';
+for(const key of ['arm','ref'])id(key).onchange=draw;
+for(const b of id('priors').children)b.onclick=()=>{prior=b.dataset.p;draw()};
+for(const b of id('modes').children)b.onclick=()=>{mode=b.dataset.view;draw()};
+draw();
+</script></body></html>

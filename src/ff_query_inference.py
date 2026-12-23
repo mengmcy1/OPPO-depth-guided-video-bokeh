@@ -97,7 +97,7 @@ def decode(out, amount, disk, method, filtered_output, radius=RADIUS, *, near_mo
 def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
-    repair_edges=False, step_renderer=None, separate_occluder=False,
+    repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -114,7 +114,7 @@ def motion_scenes(
     from .ff_shutter import ShutterPlate
     from .ff_video_models import load_raft
 
-    if separate_occluder and cover_weights is None:
+    if (separate_occluder or surface_video is not None) and cover_weights is None:
         raise ValueError("Occluder color separation needs motion cover weights")
     query = restore(ExposureQuery(), motion_weights)
     plate = restore(ShutterPlate(), plate_weights)
@@ -142,7 +142,10 @@ def motion_scenes(
         if cover is not None:
             flow = fields[0]
             sensor, alignment = sensor_inputs(rgb, mask, guide, anchors[j], RADIUS, j, flow)
-            item = proposal(cover, sensor, alignment, mask[j])
+            # The local surface branch also needs the unthresholded motion
+            # estimate when the original detector decides to abstain.
+            prediction = cover(sensor) if surface_video is not None else None
+            item = proposal(cover, sensor, alignment, mask[j], prediction=prediction)
         ref = predict(
             plate, x[:, :, ::-1].copy(), mask[j], guide, float(anchors[j]),
             0.8 * CONTROL_STRENGTH, blocker=blocker if item is None else None,
@@ -165,10 +168,16 @@ def motion_scenes(
             current = replace(combined, blocker_axes=pred.axes[0])
         if step_renderer is not None:
             step_renderer.observe(j, x, guide, anchors[j], mask[j], current, fields[0])
+        original_scene = current
         if separate_occluder and item is not None:
             # Freeze step placement and the original fallback choice. This
             # color decomposition is shared by all subsequent lens settings.
             from .ff_surface_separation import separate
 
-            current = separate(current)
+            clear = exterior_only or (surface_video is not None and
+                                      surface_video.guard in ("vacant", "ordered", "front"))
+            current = separate(current, clear_back=clear)
+        if surface_video is not None:
+            surface_video.observe(j, sensor, alignment, flow, cover, prediction, current,
+                                  guide=guide, original=original_scene, anchor=anchors[j])
         yield j, current

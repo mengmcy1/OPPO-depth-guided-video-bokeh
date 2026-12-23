@@ -100,7 +100,7 @@ function select(){
  for(const [i,c]of columns.entries()){
   c.sel.replaceChildren();
   for(const m of Object.keys(methods))c.sel.add(new Option(data.labels[m]||m,m));
-  c.sel.value=data.order[i];if(c.sel.selectedIndex<0)c.sel.selectedIndex=0;
+  c.sel.value=(clip.order||data.order)[i];if(c.sel.selectedIndex<0)c.sel.selectedIndex=0;
  }
  $('compare').hidden=!methods.atb;
  $('effect').hidden=!methods.effect;

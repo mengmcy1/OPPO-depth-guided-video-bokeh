@@ -83,9 +83,16 @@ def inferred(raw, a, behind):
     return alpha, estimate, reliable
 
 
-def separate(scene):
+def separate(scene, *, clear_back=False):
     if scene.blocker is None:
         return scene
     raw, alpha, behind = layers(scene)
     new, estimate, confidence = inferred(raw, alpha, behind)
+    if clear_back:
+        # The widest color neighborhood spans 55 sensor pixels. Use a
+        # two-material solve only away from the third (subject) surface.
+        available = 1 - F.max_pool2d(scene.alpha, 55, 1, 27)
+        new = torch.lerp(alpha, new, available)
+        estimate = torch.lerp(behind, estimate, available)
+        confidence = confidence * available
     return repaint(scene, new, estimate, confidence > 0)

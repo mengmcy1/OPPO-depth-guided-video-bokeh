@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>可调光圈 · 高斯场景</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#0b1218;--card:#14232c;--text:#edf3f6;--muted:#adc1cc;--rule:#30454f;--green:#98ebcf;--orange:#ffad6d}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+main{width:min(1510px,100%);margin:auto;padding:20px 28px 24px}
+header,.row,nav,.spread{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.spread{justify-content:space-between}header{padding-bottom:13px;border-bottom:1px solid var(--rule)}
+h1,h2,p,figure{margin:0}h1{font-size:23px;letter-spacing:.04em}h2{font-size:17px}
+a{color:var(--green);text-decoration:none}a:hover{text-decoration:underline}
+button,a.btn{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:14px;white-space:nowrap;color:var(--text);border:1px solid var(--rule);border-radius:7px;padding:7px 13px;background:var(--card);cursor:pointer;touch-action:manipulation}
+button:hover,a.btn:hover{border-color:var(--green);text-decoration:none}button.on,button[aria-pressed=true]{border-color:var(--green);background:var(--green);color:#0d2424}
+:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+nav{margin:15px 0}#hint{color:var(--muted);margin-left:10px;font-size:14px}
+#panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(305px,328px);gap:16px;align-items:start}
+#picture{position:relative;border-radius:10px;overflow:hidden;background:#16252c;border:1px solid var(--rule)}
+canvas{display:block;width:100%;height:auto}#screen{cursor:crosshair;touch-action:manipulation}
+#target{position:absolute;width:41px;height:41px;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #0a172b88,inset 0 0 0 1px #0a172b66;border-radius:50%;border:2px solid var(--green);pointer-events:none}
+#target::after{content:"";position:absolute;left:calc(50% - 2px);top:calc(50% - 2px);background:white;width:4px;height:4px;border-radius:50%;box-shadow:0 0 2px black}
+#label{position:absolute;top:12px;left:12px;color:#fff;background:#061118cc;backdrop-filter:blur(4px);padding:5px 10px;border-radius:6px;font-size:13px;pointer-events:none}
+figcaption{margin:12px 0}#quality{font-size:13px;color:var(--green)}
+aside{border:1px solid var(--rule);background:var(--card);border-radius:10px;padding:18px}
+section+section{border-top:1px solid var(--rule);margin-top:18px;padding-top:16px}
+output{color:var(--green);font-variant-numeric:tabular-nums;font-size:17px;font-weight:600}
+input[type=range]{width:100%;margin:14px 0 3px;accent-color:var(--green);cursor:pointer}
+.ticks{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-bottom:10px}
+.preset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.preset button{font-size:14px;padding:6px 0}
+#sample{color:var(--muted);margin-top:9px;min-height:22px;font-size:14px}
+#detail{border-radius:5px;margin-top:12px}
+.help{font-size:14px;color:var(--muted);margin-top:10px}
+#orderKey{color:var(--muted);padding:6px 0}
+#orderKey b{margin:0 4px;color:var(--text)}
+#orderKey .near{color:var(--orange)}#orderKey .middle{color:#67c6f4}
+footer{display:flex;gap:10px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;padding-top:14px;margin-top:14px;border-top:1px solid var(--rule);color:var(--muted);font-size:13px}
+#orig{user-select:none;touch-action:none}
+@media(max-width:970px){#panes{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:16px}section+section{border:0;padding:0;margin:0}#crop{grid-column:1/-1;max-width:470px;width:100%;justify-self:center}#hint{margin-left:0}main{padding:14px}}
+@media(max-width:610px){aside{grid-template-columns:1fr}#crop{display:none}button,a.btn{padding:6px 9px;font-size:13px}h1{font-size:20px}#label{font-size:11px;top:5px;left:5px}#hint{font-size:13px}#panes{gap:0}header{gap:7px}nav{gap:6px}figcaption .row{gap:5px}}
+</style>
+</head>
+<body><main>
+<header><h1>可调光圈 · 高斯场景</h1><div class="row">
+<a class="btn" href="../surface-run/index.html">49 帧连续拉焦 ↗</a>
+<a href="../order-context/index.html#path-02">层序对比</a>
+<a href="../color-layer/index.html#dog-agility">实拍与 ATB</a></div></header>
+<nav aria-label="场景"><button data-key="fence">实拍 · 隔栏跑犬</button><button data-key="stag">合成 · 鹿与双杆</button><span id="hint"></span></nav>
+<div id="panes">
+<figure>
+<div id="picture"><canvas id="screen" width="1024" height="576" aria-label="点击画面，按预测表面对焦"></canvas><div id="target" hidden></div><div id="label"></div></div>
+<figcaption class="spread"><div class="row">
+<button id="orig">按住看原片</button><button id="order" aria-pressed="false">显示层序</button>
+<button id="auto">自动拉焦</button><button id="reset">复位</button></div><span id="quality" aria-live="polite"></span></figcaption>
+<div id="orderKey" hidden><b class="near">橙色</b>主体前方　<b>浅色</b>主体　<b class="middle">蓝色</b>主体后方　<b>深色</b>远景</div>
+<p class="help">点击画面按可见贡献最大的预测表面选焦。点选的是模型估计值，误判位置可以手动调焦。</p>
+</figure>
+<aside>
+<section><div class="spread"><h2>对焦位置</h2><output id="fv" for="f"></output></div>
+<input type="range" id="f" min="0" max="28" value="16" step="1" aria-label="相对对焦位置">
+<div class="ticks"><span>远景</span><span>主体</span><span>更近</span></div>
+<div class="preset"><button data-f="0">远景</button><button data-f="16">主体</button><button id="near" data-f="28">前景</button></div>
+<p id="sample"></p></section>
+<section><div class="spread"><h2>光圈强度</h2><output id="av" for="a"></output></div>
+<input type="range" id="a" min="0" max="6" value="4" step="1" aria-label="虚化倍率">
+<div class="ticks"><span>原片</span><span>1.5×</span></div>
+<div class="preset"><button data-a="0">0×</button><button data-a="4">1×</button><button data-a="6">1.5×</button></div>
+<p class="help" id="px"></p></section>
+<section id="crop"><h2>取样局部</h2><canvas id="detail" width="324" height="162"></canvas>
+<p class="help">移动鼠标检查细节，点击后固定取样点。</p></section>
+</aside></div>
+<footer><span id="note"></span><span>深度单位为相对逆深度，主体为 1、远景为 0。方向键可调整焦点和光圈。</span></footer>
+</main><script>
+const scenes=__SCENES__, $=id=>document.getElementById(id);
+const ctx=$('screen').getContext('2d'),detail=$('detail').getContext('2d');
+const cache=new Map(),labels=['前景','主体','后层','远景'];let key,lookup,id=0,timer=null,autoId=null,dir=-1,held=false,orders=false,point,locked=false,revision=0;
+const clamp=(x,a,b)=>Math.min(b,Math.max(x,a));
+function image(path){
+ if(cache.has(path))return cache.get(path);
+ const el=new Image();el.src=path;
+ const p=el.decode().then(()=>el).catch(e=>{cache.delete(path);throw e});
+ cache.set(path,p);if(cache.size>86)cache.delete(cache.keys().next().value);return p;
+}
+function locationXY(e){
+ const r=$('screen').getBoundingClientRect();return [clamp(Math.floor(1024*(e.clientX-r.left)/r.width),0,1023),clamp(Math.floor(576*(e.clientY-r.top)/r.height),0,575)]
+}
+function crop(){
+ if(!point)return;const [x,y]=point;
+ detail.imageSmoothingEnabled=false;detail.drawImage($('screen'),clamp(x-81,0,862),clamp(y-40,0,495),162,81,0,0,324,162)
+}
+function paint(im,kind,label){
+ ctx.drawImage(im,0,0,1024,576);crop();
+ $('label').textContent=label;$('quality').textContent=kind;
+}
+function base(f,a){
+ if(orders)return key+'/order';
+ return key+'/f'+(a===0?0:f)+'-a'+a;
+}
+function draw(){
+ const r=++id;clearTimeout(timer);
+ const f=+$('f').value,a=held?0:+$('a').value;
+ $('fv').value=(f/16).toFixed(3).replace(/0$/,'');$('av').value=(a/4).toFixed(2)+'×';
+ $('px').textContent='主体与远景参考半径相差 '+(1.6*a).toFixed(1)+' px';
+ $('order').setAttribute('aria-pressed',String(orders));$('orderKey').hidden=!orders;
+ for(const b of document.querySelectorAll('[data-f]'))b.setAttribute('aria-pressed',String(+b.dataset.f===f));
+ for(const b of document.querySelectorAll('[data-a]'))b.setAttribute('aria-pressed',String(+b.dataset.a===a));
+ const file=base(f,a),label=scenes[key].title+' · 第 '+scenes[key].frame+' 帧'+(orders?' · 预测层序':a===0?' · 原片':'');
+ let ready=false;
+ if(!orders)image(file+'.jpg').then(im=>{if(r===id&&!ready)paint(im,'预览',label)}).catch(()=>{});
+ timer=setTimeout(async()=>{
+  if(r!==id)return;
+  try{
+   const im=await image(file+'.webp');if(r!==id)return;
+   ready=true;paint(im,'无损 · 1024 × 576',label);
+   if(!orders&&a>0)for(const v of [-2,-1,1,2])image(base(clamp(f+v,0,scenes[key].max),a)+'.jpg').catch(()=>{});
+  }catch{if(r===id)$('quality').textContent='画面读取失败，调整后重试'}
+ },autoId!==null?105:70)
+}
+function stop(){
+ if(autoId!==null)clearInterval(autoId);autoId=null;$('auto').textContent='自动拉焦'
+}
+function clearPoint(){
+ locked=false;$('target').hidden=true;$('sample').textContent='点击画面或拖动滑块';
+}
+function adjust(f,a,manual){
+ if(manual)stop();
+ if(f!=null){$('f').value=f;clearPoint()}
+ if(a!=null)$('a').value=a;
+ orders=false;draw()
+}
+async function choose(){
+ key=Object.hasOwn(scenes,location.hash.slice(1))?location.hash.slice(1):'fence';
+ stop();orders=false;held=false;lookup=null;
+ const rev=++revision;const sc=scenes[key];
+ $('f').max=sc.max;$('near').dataset.f=key==='fence'?Math.min(sc.max,31):Math.min(sc.max,28);
+ document.querySelectorAll('[data-key]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===key)));
+ point=key==='fence'?[455,314]:[543,256];clearPoint();$('hint').textContent=sc.hint;
+ $('note').textContent='同一帧高斯，预渲染 '+(sc.max+1)+' 个焦点 × 7 档光圈。切换时不重复运行网络。';
+ $('f').value=16;$('a').value=4;draw();
+ try{
+  const im=await image(key+'/pick.webp');if(rev!==revision)return;
+  const area=document.createElement('canvas');area.width=1024;area.height=576;
+  const draw=area.getContext('2d');draw.drawImage(im,0,0);lookup=draw.getImageData(0,0,1024,576).data;
+ }catch{$('sample').textContent='点选数据不可用，仍可用滑块调焦'}
+}
+$('screen').onpointermove=e=>{if(!locked){point=locationXY(e);crop()}};
+$('screen').onclick=e=>{
+ if(!lookup)return;stop();point=locationXY(e);locked=true;
+ const [x,y]=point,o=4*(y*1024+x),snap=clamp(Math.round(lookup[o]/4),0,scenes[key].max);
+ $('target').style.left=(x*100/1024)+'%';$('target').style.top=(y*100/576)+'%';$('target').hidden=false;
+ $('sample').textContent=labels[lookup[o+1]]+' · 中心贡献 '+Math.round(100*lookup[o+2]/255)+'%'+(lookup[o]>4*scenes[key].max?' · 焦点已取最近档位':'');
+ $('f').value=snap;orders=false;draw()
+};
+for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>{if(location.hash!=='#'+b.dataset.key)location.hash=b.dataset.key;else choose()};
+for(const b of document.querySelectorAll('[data-f]'))b.onclick=()=>adjust(+b.dataset.f,null,true);
+for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>adjust(null,+b.dataset.a,true);
+$('f').oninput=()=>adjust(+$('f').value,null,true);$('a').oninput=()=>adjust(null,+$('a').value,true);
+$('order').onclick=()=>{stop();orders=!orders;draw()};$('reset').onclick=()=>adjust(16,4,true);
+$('orig').onpointerdown=e=>{stop();orders=false;held=true;$('orig').setPointerCapture(e.pointerId);draw()};
+function release(){if(held){held=false;draw()}}
+$('orig').onlostpointercapture=release;$('orig').onpointerup=release;$('orig').onpointercancel=release;window.onblur=release;
+$('auto').onclick=()=>{
+ if(autoId!==null){stop();draw();return}
+ orders=false;if(+$('a').value===0)$('a').value=4;
+ $('auto').textContent='暂停拉焦';autoId=setInterval(()=>{
+   let f=+$('f').value;if(f<=0)dir=1;if(f>=scenes[key].max)dir=-1;adjust(f+dir,null,false)
+ },170)
+};
+window.onkeydown=e=>{
+ if(e.target.tagName==='INPUT')return;
+ if(e.key==='ArrowLeft')adjust(+$('f').value-1,null,true);
+ else if(e.key==='ArrowRight')adjust(+$('f').value+1,null,true);
+ else if(e.key==='ArrowDown')adjust(null,+$('a').value-1,true);
+ else if(e.key==='ArrowUp')adjust(null,+$('a').value+1,true);else return;e.preventDefault()
+};
+window.onhashchange=choose;choose();
+</script></body></html>

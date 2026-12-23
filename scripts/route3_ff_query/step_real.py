@@ -49,8 +49,9 @@ def unpack_inputs(rgb, c, j):
     return x, d, mask
 
 
-def original(rgb, c, j, flow, nets, cover, pool, *, selected=None):
-    base, x, bank, views, options = estimate(nets, cover, rgb, c, j, flow, pool, selected=selected)
+def original(rgb, c, j, flow, nets, cover, pool, *, selected=None, motion=None):
+    base, x, bank, views, options = estimate(nets, cover, rgb, c, j, flow, pool,
+                                             selected=selected, motion=motion)
     state = nets.query(base, x, bank)[0]
     state = repair_scene(base, state, c.masks, c.guide[j], c.anchors[j], c.scale, j, SELECTED, x=x, bank=bank)
     if views:

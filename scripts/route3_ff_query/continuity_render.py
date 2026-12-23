@@ -72,6 +72,11 @@ def compose(scene, ctrl, unit, step, post, raw, j):
     pin = byte(integrate(scene, 0.0, t, unit[:1]))
     np.testing.assert_array_equal(pin, raw[j])
     result = byte(integrate(scene, r, t, unit))
+    return overlays(result, r, t, unit, step, post)
+
+
+def overlays(result, r, t, unit, step, post):
+    """Exactly the frozen overlays for any physically rendered candidate."""
     if step is not None and step.current is not None:
         block = step.current
         out = block.paint(unit, r, 1.0 - t)

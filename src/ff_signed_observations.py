@@ -18,6 +18,11 @@ FEATURES = 31
 def measurements(head, rgb, c, j, flow):
     x, align = sensor_inputs(rgb, c.masks, c.guide[j], c.anchors[j], c.scale, j, flow)
     pred = head(x)
+    return pack_observations(x, align, flow, pred)
+
+
+def pack_observations(x, align, flow, pred):
+    """Use a motion prediction shared with the legacy renderer, before any selection."""
     backward = torch.as_tensor(np.stack([f[1] for f in flow]), device=x.device).permute(0, 3, 1, 2)
     actor, far = retrieve(*align, backward, pred.opacity)
     cues = torch.cat(

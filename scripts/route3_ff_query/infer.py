@@ -26,6 +26,16 @@ stores a companion step file for src.ff_step_inference.load_patch.
 
 --separate-occluder with --cover-weights tries local linear color separation
 on the detected front layer. It leaves fallback frames and depth unchanged.
+
+--surface-mode local inserts ordered Gaussians at independently supported
+surfaces. --surface-mode full renders the learned four-layer model throughout.
+Both accept --surface-weights DIR produced by route3_ff_query.signed_export.
+--separate-exterior with --cover-weights uses only the safer occluder color
+decomposition away from tracked subject support. No new surface is required.
+Use --snapshot J to keep an editable LocalGS scene for frame J (zero based).
+In local mode the default guard requires two supporting depth edges and
+leaves already occupied areas alone. With this guard --separate-occluder
+only adjusts colors in a neighborhood clear of the tracked subject.
 """
 
 import argparse
@@ -173,7 +183,29 @@ def snapshot(path, scene, amount):
     }
 
 
-def motion(args, rgb, ctrl, disk, log):
+def surface_shots(args, disk, j, materialized, amount, log, step=None):
+    from src.ff_surface_video import render_byte
+    from src.ff_step_inference import store_patch
+
+    if j in args.snapshot:
+        file = args.dest / f"scene-{j:05}.npz"
+        materialized.store(file)
+        entry = dict(file=file.name, focus=1.0 - amount, unit_radius=UNIT_RADIUS, layers=4)
+        if step is not None and step.current is not None:
+            extra = args.dest / f"step-{j:05}.npz"
+            store_patch(extra, step.current)
+            entry["step_file"] = extra.name
+        log.setdefault("scenes", []).append(entry)
+    return [render_byte(materialized, disk, 1.0 - amount, UNIT_RADIUS * s,
+                        cull=getattr(args, "cull_transparent", False)) for s in args.scales]
+
+
+def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
+    if surface_video is not None and not surface_video.local:
+        for j, local in surface_video.full_scenes(rgb, ctrl, args.cover_weights, args.raft_checkpoint,
+                                                  args.reuse_flow or args.compact_flow):
+            yield surface_shots(args, disk, j, local, float(ctrl.amount[j]), log)
+        return
     step = None
     if getattr(args, "step_weights", None) is not None:
         from src.ff_step_inference import StepRenderer, store_patch
@@ -191,7 +223,11 @@ def motion(args, rgb, ctrl, disk, log):
     if args.cover_weights is not None:
         log["motion_cover"] = {"weights": args.cover_weights.name, "active_zero_based": []}
         if getattr(args, "separate_occluder", False):
-            log["motion_cover"]["color_separation"] = "local"
+            log["motion_cover"]["color_separation"] = (
+                "clear_back" if getattr(args,"separate_exterior",False) or
+                (surface_video is not None and surface_video.guard in ("vacant", "ordered", "front"))
+                else "local"
+            )
     if args.repair_edges:
         from src.ff_edge_repair import SELECTED
 
@@ -208,6 +244,8 @@ def motion(args, rgb, ctrl, disk, log):
         repair_edges=args.repair_edges,
         step_renderer=step,
         separate_occluder=getattr(args, "separate_occluder", False),
+        exterior_only=getattr(args,"separate_exterior",False),
+        surface_video=surface_video,
     )
     for j, scene in scenes:
         if scene.blocker_axes is not None:
@@ -215,7 +253,8 @@ def motion(args, rgb, ctrl, disk, log):
         amount = float(ctrl.amount[j])
         if step is not None and step.current is not None:
             log["depth_steps"]["active_zero_based"].append(j)
-        if j in args.snapshot:
+        replacement = None if surface_video is None else surface_video.scene
+        if j in args.snapshot and replacement is None:
             path = args.dest / f"scene-{j:05}.npz"
             row = snapshot(path, scene, amount)
             if step is not None and step.current is not None:
@@ -223,10 +262,13 @@ def motion(args, rgb, ctrl, disk, log):
                 store_patch(companion, step.current)
                 row["step_file"] = companion.name
             log.setdefault("scenes", []).append(row)
-        frames_out = [
-            decode(scene, amount, disk, "adaptive", True, radius=UNIT_RADIUS * scale)
-            for scale in args.scales
-        ]
+        if replacement is not None:
+            frames_out = surface_shots(args, disk, j, replacement, amount, log, step)
+        else:
+            frames_out = [
+                decode(scene, amount, disk, "adaptive", True, radius=UNIT_RADIUS * scale)
+                for scale in args.scales
+            ]
         if step is not None:
             frames_out = [
                 step.render(value, UNIT_RADIUS * scale, 1.0 - amount)
@@ -340,6 +382,16 @@ def ordered(args, rgb, ctrl, disk, log):
 @torch.inference_mode()
 def run(args):
     tic = time.monotonic()
+    surfaces = getattr(args, "surface_mode", None)
+    if surfaces is not None:
+        if args.engine != "motion":
+            raise ValueError("Ordered surfaces require the motion engine")
+        if surfaces == "full" and (args.repair_edges or args.step_weights or args.separate_occluder):
+            raise ValueError("Use local mode with existing edge repairs")
+        for name in ("order.pt", "signed.pt"):
+            require_file(args.surface_weights / name)
+        if args.cover_weights is None:
+            args.cover_weights = args.surface_weights / "motion_gs.pt"
     if args.dest.exists():
         raise FileExistsError("Choose a new output directory")
     if args.engine == "given" and args.prepared is None:
@@ -371,8 +423,9 @@ def run(args):
         raise ValueError("Alignment is a two-window diagnostic for 17 to 28 frames")
     # Fail before running the depth/segmentation front end. The near layer is conditional.
     if args.engine == "motion":
-        file(args, "motion")
-        file(args, "plate")
+        if surfaces != "full":
+            file(args, "motion")
+            file(args, "plate")
         if args.cover_weights is not None:
             require_file(args.cover_weights)
         if getattr(args, "step_weights", None) is not None:
@@ -394,11 +447,21 @@ def run(args):
         "compact_flow": args.compact_flow,
         "roi_720": roi,
     }
+    surface_video = None
     if args.engine == "given":
         ctrl = None
     else:
         ctrl = controls(args, image, roi)
         log.update(ctrl.metadata)
+        if surfaces is not None:
+            from src.ff_surface_video import SurfaceVideo
+
+            surface_video = SurfaceVideo(args.surface_weights, image, ctrl.disparity, ctrl.masks,
+                                         local=surfaces == "local", guard=args.surface_guard or "vacant")
+            log["surfaces"] = dict(mode=surfaces, weights=args.surface_weights.name,
+                                   cull=bool(getattr(args, "cull_transparent", False)),
+                                   guard=surface_video.guard if surface_video.local else None,
+                                   active_zero_based=surface_video.active)
         if args.engine != "atb":
             image = np.stack([resize(x) for x in image])
     disk = (
@@ -420,7 +483,8 @@ def run(args):
             video = writer(args.dest / (name + ".mp4"), float(log["fps"]))
             stack.callback(video.close)
             writers.append(video)
-        for i, outputs in enumerate(source(args, image, ctrl, disk, log)):
+        options = {"surface_video": surface_video} if surface_video is not None else {}
+        for i, outputs in enumerate(source(args, image, ctrl, disk, log, **options)):
             for index, frame in enumerate(outputs):
                 if args.scales[index] == 0:
                     delta = int(cv2.absdiff(frame, image[i]).max())
@@ -458,8 +522,19 @@ if __name__ == "__main__":
     )
     p.add_argument("--prepared", type=Path, help="q + masks on 1280x720, or q + focus + K for given")
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
-    p.add_argument("--separate-occluder", action="store_true",
+    p.add_argument("--surface-mode", choices=("local", "full"),
+                   help="Opt-in four-layer Gaussians, as local corrections or a standalone reconstruction")
+    p.add_argument("--cull-transparent", action="store_true",
+                   help="Skip inactive Gaussian neighborhoods when projecting a four-layer scene")
+    p.add_argument("--surface-guard", choices=("none","depth","vacant","ordered","front"),
+                   help="none, depth, vacant (default), ordered (also fix depth inversion), front (also require agreement on a nearer surface)")
+    p.add_argument("--surface-weights", type=Path, default=PORTABLE.parent / "surfaces-20261223",
+                   help="Directory containing order.pt, signed.pt and motion_gs.pt")
+    sep=p.add_mutually_exclusive_group()
+    sep.add_argument("--separate-occluder", action="store_true",
                    help="Estimate local foreground coverage and the color behind an accepted motion occluder")
+    sep.add_argument("--separate-exterior",action="store_true",
+                     help="Apply the two-material color correction away from subject support only")
     p.add_argument("--repair-edges", action="store_true",
                    help="Suppress unsupported foreground detail using depth and distinct donor times")
     p.add_argument("--step-weights", type=Path,
@@ -519,8 +594,18 @@ if __name__ == "__main__":
         p.error("Reciprocal flow reuse requires the motion engine")
     if args.cover_weights is not None and args.engine != "motion":
         p.error("The optional occluding surface applies only to the motion engine")
-    if args.separate_occluder and args.cover_weights is None:
-        p.error("--separate-occluder requires --cover-weights")
+    if args.surface_mode and args.engine != "motion":
+        p.error("--surface-mode requires the motion engine")
+    if args.cull_transparent and args.surface_mode is None:
+        p.error("--cull-transparent requires --surface-mode")
+    if args.surface_guard and args.surface_mode != "local":
+        p.error("--surface-guard applies only to --surface-mode local")
+    if args.separate_exterior:
+        args.separate_occluder=True
+    if args.surface_mode == "full" and (args.step_weights or args.repair_edges or args.separate_occluder):
+        p.error("Existing edge corrections require --surface-mode local")
+    if args.separate_occluder and args.cover_weights is None and args.surface_mode is None:
+        p.error("Occluder color separation requires --cover-weights")
     if args.repair_edges and args.engine != "motion":
         p.error("--repair-edges requires the motion engine")
     if args.step_weights is not None and args.engine != "motion":

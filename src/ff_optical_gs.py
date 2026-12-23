@@ -567,7 +567,7 @@ def sheet_from_basis(d, xyz, U):
     return xyz.reshape(-1, 3), None, None, d.new_full((d.numel(),), 0.09), cov
 
 
-def project(sheet, texture, points, targets, hole):
+def project(sheet, texture, points, targets, hole, *, attributes=None):
     from gsplat import rasterization
 
     n = len(points)
@@ -578,7 +578,9 @@ def project(sheet, texture, points, targets, hole):
     k[:, 0, 0] = k[:, 1, 1] = w
     k[:, 0, 2] = 0.5 * w + points[:, 0] * (2 + targets)
     k[:, 1, 2] = 0.5 * h + points[:, 1] * (2 + targets)
-    col = texture.permute(1, 2, 0).reshape(-1, c).contiguous()
+    col = texture.permute(1, 2, 0).reshape(-1, c).contiguous() if attributes is None else attributes
+    if col.shape != (len(sheet[0]), c):
+        raise ValueError("One attribute vector per projected Gaussian required")
     cov = sheet[4] if len(sheet) == 5 else None
     y, alpha, _ = rasterization(
         *sheet[:4],
