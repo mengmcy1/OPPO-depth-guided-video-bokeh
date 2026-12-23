@@ -98,6 +98,7 @@ def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
+    steady_near=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -132,9 +133,15 @@ def motion_scenes(
     mask = np.stack(
         [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
     )
+    scheduled, flow_source = None, None
+    if steady_near is not None:
+        from .ff_switch_surface import apply, scan
+
+        scheduled, flow_source = scan(rgb, profile, mask, anchors, cover, raft, transform, RADIUS,
+                                      steady_near, reuse=reuse or compact)
     for j, bank, *fields in stream_banks(
         rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact,
-        with_flow=cover is not None or step_renderer is not None,
+        with_flow=cover is not None or step_renderer is not None, flow_source=flow_source,
     ):
         x = rgb[j]
         guide = resize(profile[j].astype("f") / 255.0)
@@ -166,6 +173,8 @@ def motion_scenes(
             reverse = torch.as_tensor(np.stack([v[1] for v in flow]), device="cuda").permute(0, 3, 1, 2)
             combined = recover(current, *retrieve(*alignment, reverse, opacity))
             current = replace(combined, blocker_axes=pred.axes[0])
+        if scheduled is not None and scheduled[j]:
+            current = apply(current, scheduled[j], RADIUS)
         if step_renderer is not None:
             step_renderer.observe(j, x, guide, anchors[j], mask[j], current, fields[0])
         original_scene = current

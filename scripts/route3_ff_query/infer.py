@@ -36,6 +36,9 @@ decomposition away from tracked subject support. No new surface is required.
 on opposite sides of the subject. It requires --step-weights.
 --subject linked experimentally resolves disagreement between automatic
 tracks and retains qualifying co-moving parts. A supplied click bypasses it.
+--steady-near is an opt-in geometry pass for intermittently detected near
+surfaces. It loads motion_gs, checks registered clip evidence and constrains
+the center and axial width on supported detections before optical rendering.
 Use --snapshot J to keep an editable LocalGS scene for frame J (zero based).
 In local mode the default guard requires two supporting depth edges and
 leaves already occupied areas alone. With this guard --separate-occluder
@@ -255,6 +258,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         separate_occluder=getattr(args, "separate_occluder", False),
         exterior_only=getattr(args,"separate_exterior",False),
         surface_video=surface_video,
+        steady_near=log.setdefault("steady_near", {}) if getattr(args,"steady_near",False) else None,
     )
     for j, scene in scenes:
         if scene.blocker_axes is not None:
@@ -399,6 +403,11 @@ def ordered(args, rgb, ctrl, disk, log):
 def run(args):
     tic = time.monotonic()
     surfaces = getattr(args, "surface_mode", None)
+    if getattr(args, "steady_near", False):
+        if args.engine != "motion" or surfaces == "full":
+            raise ValueError("--steady-near uses the motion engine and the detected near sheet")
+        if args.cover_weights is None:
+            args.cover_weights = args.surface_weights / "motion_gs.pt"
     if surfaces is not None:
         if args.engine != "motion":
             raise ValueError("Ordered surfaces require the motion engine")
@@ -538,6 +547,8 @@ if __name__ == "__main__":
     )
     p.add_argument("--prepared", type=Path, help="q + masks on 1280x720, or q + focus + K for given")
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
+    p.add_argument("--steady-near", action="store_true",
+                   help="Offline temporal calibration of interrupted foreground occluders (experimental)")
     p.add_argument("--surface-mode", choices=("local", "full"),
                    help="Opt-in four-layer Gaussians, as local corrections or a standalone reconstruction")
     p.add_argument("--cull-transparent", action="store_true",
@@ -622,7 +633,9 @@ if __name__ == "__main__":
         args.separate_occluder=True
     if args.surface_mode == "full" and (args.step_weights or args.repair_edges or args.separate_occluder):
         p.error("Existing edge corrections require --surface-mode local")
-    if args.separate_occluder and args.cover_weights is None and args.surface_mode is None:
+    if args.steady_near and (args.engine != "motion" or args.surface_mode == "full"):
+        p.error("--steady-near requires the motion engine without full-frame replacement")
+    if args.separate_occluder and args.cover_weights is None and args.surface_mode is None and not args.steady_near:
         p.error("Occluder color separation requires --cover-weights")
     if args.repair_edges and args.engine != "motion":
         p.error("--repair-edges requires the motion engine")

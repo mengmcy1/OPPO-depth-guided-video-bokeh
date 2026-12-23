@@ -80,7 +80,7 @@ def batch_pairs(rgb, raft, transform):
         yield j, ids, fields
 
 
-def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False, with_flow=False):
+def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False, with_flow=False, flow_source=None):
     """Overlap RAFT, CPU correspondence checks and rendering in temporal order.
 
     q is a floating point relative disparity and all arrays share the output grid.
@@ -107,7 +107,8 @@ def stream_banks(rgb, q, mask, raft, transform, *, reuse=False, compact=False, w
     waiting = []
     with ThreadPoolExecutor(4 if compact else 3) as pool:
         batches = bidirectional_pairs if reuse or compact else batch_pairs
-        for j, ids, flow in batches(rgb, raft, transform):
+        inputs = batches(rgb, raft, transform) if flow_source is None else flow_source
+        for j, ids, flow in inputs:
             tasks = (
                 [pool.submit(one, j, k, f) for k, f in zip(ids, flow, strict=True)]
                 if compact

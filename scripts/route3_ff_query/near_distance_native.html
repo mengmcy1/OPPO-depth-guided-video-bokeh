@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>真实视频入口 · 近层时序复核</title>
+<style>
+:root{color-scheme:dark;--fg:#f2f6fc;--dim:#b2c5d1;--mint:#8fe7d4;--line:#315164}
+*{box-sizing:border-box}body{margin:0;color:var(--fg);background:#0b1520;font:16px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{padding:18px 24px;max-width:1680px;margin:auto}
+h1{font-size:24px;margin:0}a{color:var(--mint);text-underline-offset:3px}p{margin:8px 0;color:var(--dim);font-size:15px}
+nav,header,figcaption{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,figcaption{justify-content:space-between}header{border-bottom:1px solid var(--line);padding-bottom:12px}header div{display:flex;gap:16px}
+nav{margin:12px 0} button,select{font:inherit;color:var(--fg);background:#132839;border:1px solid var(--line);padding:5px 11px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true],#play{background:var(--mint);color:#07201e}#status{margin-left:auto;color:var(--mint);font-size:14px}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+figure{margin:0;background:#122534;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figcaption{padding:6px 11px;font-size:14px}
+figcaption b{color:var(--mint)}figure:nth-child(n+4) b{color:#a5c3ff}
+canvas{display:block;width:100%;object-fit:contain;background:#08121a;max-height:31vh;cursor:zoom-in}
+#grid.inspect{display:block}#grid.inspect figure:not(.single){display:none}
+figure.single{max-width:1250px;margin:auto}.single canvas{max-height:64vh;cursor:zoom-out}
+#time{min-width:100px;flex:1;accent-color:var(--mint)}
+#readout{font-size:16px;color:#ffe1a3}
+small{color:var(--dim)}
+@media(max-width:820px){main{padding:10px}#grid{gap:4px}figcaption{display:block;padding:4px;font-size:12px}figcaption *{display:block}button,select{font-size:14px;padding:5px 7px}h1{font-size:20px}}
+@media(max-width:550px){#grid{grid-template-columns:1fr 1fr}#grid figure:nth-child(1){order:1}#grid figure:nth-child(2){order:3}#grid figure:nth-child(3){order:5}#grid figure:nth-child(4){order:2}#grid figure:nth-child(5){order:4}#grid figure:nth-child(6){order:6}#status{margin-left:0}nav{gap:5px}}
+</style></head>
+<body><main>
+<header><h1>原比例视频　/　近层时序修正</h1><div><a href="../near/index.html">厚度诊断 ↗</a><a href="../review90/index.html#shooting">指标表 ↗</a></div></header>
+<nav><button data-a="1">1 倍强度</button><button data-a="2">1.5 倍强度</button>
+<button id="zoom">查看无损局部 Z</button><button id="test">第 17 帧</button><span id="status">读取中</span></nav>
+<p>保留原片宽高比，输出 1024 × 424。两行分别从原始 RGB 自动选主体。同一行固定跟踪、焦点和光圈。数值为绳子内部等效半径。</p>
+<div id="grid"></div>
+<nav><button id="play">播放</button><button id="prev">←</button><button id="next">→</button><input id="time" type="range" min="1" max="25" value="13" aria-label="定位帧"><b id="count"></b>
+<select id="rate" aria-label="播放速率"><option>5 fps</option><option selected>12 fps</option><option>24 fps</option></select></nav>
+<p id="readout"></p>
+<p>注意下排第 17、18 帧的残余模糊。空格播放或暂停，左右键逐帧，Z 切局部。点画面单独放大。各列右上角可打开相应 MP4。</p>
+<small>本页展示实际命令行的自动跟焦，输入统一缩放的受控实验另列。半径拟合上限为 9 px，低于 1 px 的结果不宜精细比较。修正只在原预测中反复出现的近遮挡物上生效。</small>
+</main><script>
+const r=__RADIUS__;
+const $=id=>document.getElementById(id),slots=[],cache=new Map(),modes=['raw','old','new'];
+let playing=false,scale='1',zoom=false,i=12,timer,token=0;
+function clearSelection(){for(const x of slots)x.el.classList.remove('single');$('grid').classList.remove('inspect')}
+for(const p of ['vda','dpL'])for(let k=0;k<3;k++){
+ const el=document.createElement('figure');
+ el.innerHTML='<figcaption><b>'+(p==='vda'?'VDA':'Depth Pro 2 L')+'</b><span></span><a target="_blank" rel="noopener">视频 ↗</a></figcaption><canvas width="1024" height="424"></canvas>';
+ const c=el.querySelector('canvas'),link=el.querySelector('a');
+ if(!k)link.style.display='none';$('grid').append(el);
+ c.onclick=()=>{const add=!el.classList.contains('single');clearSelection();if(add){el.classList.add('single');$('grid').classList.add('inspect')}};
+ slots.push({el,c,k,p,link,title:el.querySelector('span')})
+}
+function key(x){return x.k?x.p+'-'+modes[x.k]+scale:'raw'}
+function fetchImage(url){
+ if(cache.has(url))return cache.get(url);
+ const img=new Image();img.src=url;const promise=img.decode().then(()=>img).catch(e=>{cache.delete(url);throw e});
+ cache.set(url,promise);if(cache.size>130)cache.delete(cache.keys().next().value);return promise
+}
+function paths(n){return slots.map(x=>key(x)+'-'+String(n).padStart(2,'0')+'.webp')}
+function stop(){playing=false;clearTimeout(timer);$('play').textContent='播放'}
+function changes(v){return v.slice(1).filter((x,i)=>Math.abs(x-v[i])>3).length}
+async function draw(){
+ const t=++token;clearTimeout(timer);const start=performance.now();
+ const delay=setTimeout(()=>{if(t===token)$('status').textContent='同步中 · 保留上一帧'},200);
+ try{
+  const images=await Promise.all(paths(i).map(fetchImage));if(t!==token)return;
+  slots.forEach((x,j)=>{
+   const c=x.c,tag=key(x);c.width=zoom?310:1024;c.height=zoom?310:424;
+   const ctx=c.getContext('2d');ctx.imageSmoothingEnabled=false;
+   if(zoom)ctx.drawImage(images[j],280,43,310,310,0,0,310,310);else ctx.drawImage(images[j],0,0);
+   x.title.textContent=x.k?(['','原版','切换修正'][x.k]+'　'+r[tag][i].toFixed(2)+' px'):'输入原片';
+   if(x.k)x.link.href=tag+'.mp4'
+  });
+  for(const b of document.querySelectorAll('[data-a]'))b.setAttribute('aria-pressed',String(b.dataset.a===scale));
+  $('count').textContent=(i+1)+' / 25';$('time').value=i+1;$('zoom').textContent=zoom?'回到整图 Z':'查看无损局部 Z';$('status').textContent='已同步 · 无损帧';
+  $('readout').textContent='半径跳变超过 3 px 的次数　'+['vda','dpL'].map((p,j)=>(j?'DP2 L':'VDA')+'　'+changes(r[p+'-old'+scale])+' → '+changes(r[p+'-new'+scale])).join('　　 ');
+  for(const d of [1,2,-1])for(const path of paths((i+d+25)%25))fetchImage(path).catch(()=>{});
+  if(playing)timer=setTimeout(()=>{i=(i+1)%25;draw()},Math.max(1,1000/parseInt($('rate').value)-performance.now()+start));
+ }catch(e){if(t===token){stop();$('status').textContent='读取失败，点击强度按钮重试'}}finally{clearTimeout(delay)}
+}
+function play(){if(playing)stop();else{playing=true;$('play').textContent='暂停';draw()}}
+function seek(n){stop();i=(n+25)%25;draw()}
+for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>{scale=b.dataset.a;draw()};
+$('time').oninput=e=>seek(Number(e.target.value)-1);$('zoom').onclick=()=>{zoom=!zoom;draw()};$('play').onclick=play;
+$('prev').onclick=()=>seek(i-1);$('next').onclick=()=>seek(i+1);$('test').onclick=()=>seek(16);
+window.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;
+ if(e.code==='Space')play();else if(e.key==='ArrowLeft')seek(i-1);else if(e.key==='ArrowRight')seek(i+1);else if(e.key.toLowerCase()==='z')$('zoom').click();else if(e.key==='Escape')clearSelection();else return;e.preventDefault()});
+draw();
+</script></body></html>

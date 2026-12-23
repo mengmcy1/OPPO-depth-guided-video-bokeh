@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>近遮挡物 · 纹理与高斯厚度</title><style>
+:root{color-scheme:dark;--line:#31434e;--dim:#b1c6d1;--mint:#93edd4}
+*{box-sizing:border-box}body{margin:0;background:#0b1721;color:#f1f6fc;font:16px/1.5 system-ui,"Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1580px;margin:auto;padding:20px 26px}header,.bar,nav,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,figcaption{justify-content:space-between}
+a{color:var(--mint)}h1{margin:0;font-size:24px}h2{font-size:18px;margin:0}p{color:var(--dim);margin:8px 0}
+select,button{font:inherit;font-size:15px;border:1px solid #3a5264;border-radius:7px;background:#162b3c;padding:6px 11px;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button[aria-pressed=true],#play{color:#081d26;background:var(--mint)}
+nav{padding:13px 0;border-top:1px solid var(--line);margin-top:12px}#status{color:var(--mint);margin-left:auto;font-size:14px}
+#views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+figure{margin:0;min-width:0;overflow:hidden;background:#14293a;border:1px solid var(--line);border-radius:10px}
+figcaption{padding:6px 12px;font-size:15px}figcaption span{font-weight:700}
+canvas{width:100%;object-fit:contain;background:#07111b;display:block;cursor:zoom-in;max-height:43vh}
+.inspect figure:not(.chosen){display:none}#views.inspect{display:block}.chosen{max-width:990px;margin:auto}.chosen canvas{max-height:66vh;cursor:zoom-out}
+.bar{padding:13px 0}input{flex:1;min-width:80px;accent-color:var(--mint)}
+.chart{background:#112534;border:1px solid var(--line);border-radius:10px;padding:12px 15px}
+#key{color:var(--dim);font-size:14px;margin:0}
+svg{width:100%;display:block;height:145px;cursor:pointer;touch-action:pan-y}
+#read{color:#e3eef6;font-size:15px;margin:5px 0}
+#explain{color:#f5d090;margin:0 0 9px}
+small{font-size:14px;color:var(--dim)}
+@media(max-width:900px){main{padding:12px}#views{grid-template-columns:1fr 1fr}canvas{max-height:31vh}figcaption{font-size:14px;padding:4px 8px}h1{font-size:21px}#status{margin-left:0}#mode{max-width:100%}.bar,nav{gap:5px}button,select{padding:5px 7px}svg{height:133px}}
+</style></head><body><main>
+<header><h1>近遮挡物　/　绳子纹理和虚化跳变</h1><a href="../review90/index.html#shooting">返回 90 段实拍 ↗</a></header>
+<nav><button data-p="vda">VDA</button><button data-p="dpL">Depth Pro 2 L</button><select id="mode" aria-label="对比方式"></select><button id="zoom">整图 Z</button><span id="status">正在读取</span></nav>
+<p id="explain"></p>
+<div id="views"></div>
+<div class="bar"><button id="play">播放</button><button id="prev">←</button><button id="next">→</button><input type="range" min="1" max="25" value="13" id="timeline" aria-label="帧号"><b id="frame"></b><select id="rate" aria-label="播放速度"><option>5 fps</option><option selected>10 fps</option><option>20 fps</option></select></div>
+<div class="chart"><header><h2>绳子内部的等效模糊半径（像素）</h2><div id="key"></div></header>
+<svg id="plot" aria-label="逐帧等效模糊半径"></svg>
+<p id="read"></p>
+</div>
+<p id="note"></p>
+<small>第 1 至 25 帧。原片与输出均按 1024 × 576 对齐。用原片纹理拟合成片，绳子标注向内缩 9 px，最大拟合半径为 9 px。标注只用于评价。曲线接近引导值不能证明实际距离正确。按空格播放或暂停，左右键逐帧，Z 切局部。点击画面可单独放大。</small>
+</main><script>
+const d=__DATA__,$=v=>document.getElementById(v),R=d.rows,cache=new Map(),items=[];
+const names={base:'原版',raw:'原片',atb:'ATB',median:'只改层距',thin:'只减薄',narrow:'改层距并减薄',bounded:'限制层距',supported:'逐帧判断',collar:'延伸空白深度',planar:'减薄并延伸',aligned:'强制同焦',aligned_thin:'同焦并减薄',guide:'深度引导'};
+const modes=[
+ ['成片与原片',['raw','atb','base','narrow'],'重点看右两列。这里把运动前层的距离改成区域深度中位数，再压低高斯轴向厚度。此项是诊断。'],
+ ['层距与厚度分开',['base','median','thin','narrow'],'固定颜色、覆盖率与对焦。先后只换距离或只减薄，第四列同时改变两项。'],
+ ['控制中心与厚度',['base','aligned','aligned_thin','atb'],'让运动近层中心和主体对焦面重合。第二、三列只相差厚度。用于判断同焦时的残留模糊。'],
+ ['判断是否过度虚化',['base','bounded','supported','median'],'依次为原版、按深度分位数限制上限、附带局部证据要求和直接使用中位数。留意判断条件切换。'],
+ ['透明区域的深度',['median','collar','narrow','planar'],'在有覆盖的表面外补齐透明样本的深度，观察轮廓与绳子内部的区别。']];
+const colors=['#a9c3d2','#d6adff','#f9b374','#75eed3'];
+let p='dpL',index=12,zoom=true,rev=0,playing=false,timer=0;
+for(const [i,x] of modes.entries())$('mode').add(new Option(x[0],i));
+for(let i=0;i<4;i++){
+ const el=document.createElement('figure');el.innerHTML='<figcaption><span></span><b></b></figcaption><canvas width="310" height="310"></canvas>';$('views').append(el);
+ const c=el.querySelector('canvas');c.onclick=()=>{const show=!el.classList.contains('chosen');for(const q of items)q.el.classList.remove('chosen');el.classList.toggle('chosen',show);$('views').classList.toggle('inspect',show)};
+ items.push({el,c,label:el.querySelector('span'),number:el.querySelector('b')})
+}
+function load(url){
+ if(cache.has(url))return cache.get(url);
+ const img=new Image();img.src=url;
+ const promise=img.decode().then(()=>img).catch(err=>{cache.delete(url);throw err});
+ cache.set(url,promise);if(cache.size>175)cache.delete(cache.keys().next().value);return promise
+}
+function stop(){clearTimeout(timer);playing=false;$('play').textContent='播放'}
+function plot(){
+ const m=modes[+$('mode').value][1];
+ const svg=$('plot'),W=svg.clientWidth||900,H=svg.clientHeight,X=i=>26+(W-42)*i/24,Y=v=>H-21-v*(H-33)/9;
+ const view=R.map(x=>x.values[p]);
+ const shown=m.map((k,i)=>[k,colors[i]]).filter(([k])=>k!=='raw').concat([['guide','#dae5ee']]);
+ $('key').innerHTML=shown.map(([k,c])=>'<span style="color:'+c+'">'+(k==='guide'?'┄ ':'━ ')+names[k]+'</span>').join('　');
+ const line=(a,b,c,e,h,more='')=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+e+'" stroke="'+h+'" '+more+'/>';
+ const txt=(x,y,v)=>'<text fill="#a7c2ce" font-size="12" x="'+x+'" y="'+y+'" text-anchor="middle">'+v+'</text>';
+ let out=[0,3,6,9].map(t=>line(X(0),Y(t),X(24),Y(t),'#375060')+txt(9,Y(t)+4,t)).join('');
+ for(const i of [0,4,8,12,16,20,24])out+=txt(X(i),H-2,i+1);
+ for(const [k,c]of shown)out+='<polyline points="'+view.map((r,i)=>X(i)+','+Y(r[k])).join(' ')+'" fill="none" stroke="'+c+'" stroke-width="'+(k==='guide'?'1.5" stroke-dasharray="5 5':'2.2')+'" />';
+ out+=line(X(index),Y(9),X(index),Y(0),'#fff');
+ for(const [k,c]of shown)out+='<circle r="4" cx="'+X(index)+'" cy="'+Y(view[index][k])+'" fill="'+c+'" />';
+ svg.innerHTML=out;
+ const row=view[index];
+ $('read').textContent='第 '+(index+1)+' 帧　深度引导 '+row.guide.toFixed(2)+' px　'+(row.motion?'已启用运动近层':'运动近层未触发，保留原版');
+ $('note').textContent=shown.filter(([k])=>k!=='guide').map(([k])=>names[k]+' '+view.slice(1).filter((v,i)=>Math.abs(v[k]-view[i][k])>3).length+' 次').join('　')+'　｜　统计 24 对相邻帧中半径跳变超过 3 像素的次数。';
+}
+async function draw(){
+ const token=++rev;clearTimeout(timer);const start=performance.now(),mode=modes[+$('mode').value];
+ const urls=j=>mode[1].map(k=>R[j].paths[k==='raw'?k:p+'-'+k]+(zoom?'-z.webp':'-s.webp'));
+ const msg=setTimeout(()=>{if(token===rev)$('status').textContent='正在同步 · 保留上一帧'},200);
+ try{
+ const imgs=await Promise.all(urls(index).map(load));if(token!==rev)return;
+ for(const [i,item]of items.entries()){
+  const im=imgs[i],k=mode[1][i],c=item.c;c.width=im.naturalWidth;c.height=im.naturalHeight;
+  const ctx=c.getContext('2d');ctx.drawImage(im,0,0);
+  if(!zoom){ctx.strokeStyle='#e8b65b';ctx.strokeRect(...d.box.map(v=>v*.5))}
+  item.label.textContent=names[k];item.number.textContent=k==='raw'?'输入':R[index].values[p][k].toFixed(2)+' px';item.number.style.color=colors[i]
+ }
+ $('zoom').textContent=zoom?'整图 Z':'无损局部 Z';$('frame').textContent=(index+1)+' / 25';$('timeline').value=index+1;
+ for(const t of document.querySelectorAll('[data-p]'))t.setAttribute('aria-pressed',String(t.dataset.p===p));
+ $('status').textContent=zoom?'已同步 · 310 × 310 无损局部':'已同步 · 512 × 288 整图';
+ $('explain').textContent=mode[2];plot();
+ for(const n of [1,2,3,-1])for(const url of urls((25+index+n)%25))load(url).catch(()=>{});
+ if(playing)timer=setTimeout(()=>{index=(index+1)%25;draw()},Math.max(1,1000/parseInt($('rate').value)-(performance.now()-start)));
+ }catch(e){if(token===rev){stop();$('status').textContent='读取失败 · 请重试'}}
+ finally{clearTimeout(msg)}
+}
+function play(){if(playing)return stop();playing=true;$('play').textContent='暂停';draw()}
+function set(j){stop();index=(25+j)%25;draw()}
+$('mode').onchange=()=>{stop();draw()};$('play').onclick=play;$('prev').onclick=()=>set(index-1);$('next').onclick=()=>set(index+1);
+$('zoom').onclick=()=>{zoom=!zoom;draw()};$('timeline').oninput=e=>set(Number(e.target.value)-1);
+for(const el of document.querySelectorAll('[data-p]'))el.onclick=()=>{p=el.dataset.p;stop();draw()};
+$('plot').onclick=e=>set(Math.max(0,Math.min(24,Math.round(24*(e.clientX-$('plot').getBoundingClientRect().left-26)/($('plot').clientWidth-42)))));
+window.addEventListener('resize',plot);
+window.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;
+if(e.code==='Space')play();else if(e.key==='ArrowLeft')set(index-1);else if(e.key==='ArrowRight')set(index+1);else if(e.key.toLowerCase()==='z')$('zoom').click();else return;e.preventDefault()});
+draw();
+</script></body></html>
