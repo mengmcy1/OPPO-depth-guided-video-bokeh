@@ -1,0 +1,204 @@
+"""Fine-tune the actual, portable video Query with a mixture of exposure pairs and B clips.
+
+Video plate, motion layer, priors and flow stay fixed. Use the original
+exposure objective on A and the same predicted input conventions for B.
+After training, the learned head has exactly the original inference API.
+"""
+
+import json
+import math
+import random
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+
+from src.ff_exposure_query import ExposureQuery
+from src.ff_optical_gs import display
+from src.ff_query_inference import restore
+from src.ff_query_surfaces import render
+from src.ff_shutter import ShutterPlate
+from src.ff_video_io import dump
+
+from . import data as queries
+from .angular_motion import calibration, prepare
+from .angular_targets import crop_tensor, validate_capture
+from .angular_train import angular, selected, truth_batch
+from .assets import PORTABLE
+from .exposure import Samples, disk, objective
+from .static_width import parser, setup, train
+from .train import average, penalty
+
+CONDITIONS = ("proxy", "mixed", "rgb", "paired")
+
+
+def camera_loss(scene, raw, truth, ctrl, y, plate, nodes):
+    value = display(render(scene, ctrl, nodes, base_mode="adaptive", chunk=32))
+    delta = value - truth
+    fg, depth, back, edge = y
+    area = (1.0 + 3.0 * edge) * (depth > 0)
+    region = (..., slice(20, -20), slice(20, -20))
+
+    def mean(x, w):
+        return average(x[region], w[region])
+
+    rear = (fg > 0.98) & (back > 0) & (back < depth * 0.97)
+    terms = dict(
+        optics=mean((penalty(delta) + 2 * delta.square()).mean((0, 1)), area),
+        grad=sum(mean(penalty(delta - delta.roll(1, j)).mean((0, 1)), area) for j in (-1, -2)),
+        cover=mean((scene.alpha[0, 0] - fg).abs(), area),
+        hidden=mean((display(scene.bg) - plate).abs().mean((0, 1)), rear * area),
+        geometry=mean((scene.d - raw.d).abs().mean((0, 1)), area),
+        shape=(scene.gs - raw.gs).square().mean(),
+    )
+    return terms["optics"] + 0.15 * terms["grad"] + 0.006 * terms["cover"] + 0.009 * terms[
+        "hidden"
+    ] + 0.001 * terms["geometry"] + 0.0001 * terms["shape"], terms
+
+
+def source_items(args, need_rgb):
+    names, _ = setup(args)
+    queries.DEST = args.banks
+    valid = {}
+    ignored = []
+    for idx, k in enumerate(names[: args.probe] if args.probe else names):
+        item = train.Data(k)
+        try:
+            profile, anchor = calibration(item.x)
+        except ValueError as err:
+            if str(err) != "Subject and background disparities are indistinguishable":
+                raise
+            ignored.append(k)
+            continue
+        if need_rgb and validate_capture(args.out, k, item.meta) != selected(idx):
+            raise ValueError(k)
+        valid[k] = item, profile, anchor, idx
+    if not args.probe and len(valid) != 264:
+        raise ValueError(ignored)
+    return valid, ignored
+
+
+def run(args):
+    cv2.setNumThreads(1)
+    torch.set_num_threads(2)
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+    torch.manual_seed(args.seed)
+    begin = time.monotonic()
+    color = args.kind in ("rgb", "paired")
+    data, ignored = source_items(args, color) if args.kind != "proxy" else ({}, [])
+    plate = restore(ShutterPlate(), args.portable / "plate.pt").requires_grad_(False)
+    model = restore(ExposureQuery(), args.portable / "motion.pt").train()
+    root = args.out / ("motion-probe" if args.probe else "motion") / (args.kind + args.suffix)
+    root.mkdir(parents=True)
+    steps = args.steps
+    cfg = dict(
+        name=args.kind,
+        steps=steps,
+        seed=args.seed,
+        params=sum(x.numel() for x in model.parameters()),
+        alternation="A only" if args.kind == "proxy" else "odd A, even B",
+        model="ExposureQuery",
+        lr=args.lr,
+        training_scenes=len(data),
+        ignored=ignored,
+        rgb=0.25 if color else 0.0,
+        coverage=0.04 if args.kind == "paired" else 0.0,
+        extra_weight=0.10,
+        recipe="relative_rgb",
+        project="adaptive",
+    )
+    dump(root / "config.json", cfg)
+    print(cfg, flush=True)
+    # Holding odd A steps constant avoids a different crop stream when
+    # the even steps use B. Only the A-only control consumes the second seed.
+    normal = Samples(args.seed, 128, training_dir=args.banks / "proxy/train")
+    if not data:
+        from copy import copy
+
+        extra = copy(normal)
+        extra.rng = np.random.default_rng(args.seed + 2)
+    ema = [v.detach().clone() for v in model.parameters()]
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0001, fused=True)
+    lens = np.random.default_rng(args.seed + 17)
+    rng = random.Random(args.seed + 401)
+    view_rng = random.Random(args.seed + 402)
+    todo = []
+    plan = []
+    with (root / "loss.jsonl").open("x") as log:
+        for step in range(1, steps + 1):
+            opt.zero_grad(set_to_none=True)
+            opt.param_groups[0]["lr"] = (
+                args.lr * min(1.0, step / 80.0) * (0.15 + 0.85 * 0.5 * (1 + math.cos(math.pi * step / steps)))
+            )
+            nodes = disk(16, lens)
+            do_b = bool(data) and step % 2 == 0
+            if not do_b:
+                with torch.no_grad():
+                    batch = (normal if step % 2 else extra).exposure(plate)
+                x, base, bank = batch[:3]
+                prediction = model(base, x, bank)
+                loss, terms = objective(prediction, batch, "adaptive", nodes)
+            else:
+                if not todo:
+                    todo = list(data)
+                    rng.shuffle(todo)
+                k = todo.pop()
+                item, profile, anchor, idx = data[k]
+                batch = item.get(rng, size=128)
+                x = batch[0][:, :5].contiguous()
+                y = batch[1]
+                y0, x0, n, rot = item.last_crop
+                q = crop_tensor(profile[..., None], x0, y0, n, rot)
+                q = torch.as_tensor(q.copy(), device="cuda").permute(2, 0, 1)[None]
+                base = prepare(plate, x, q, anchor)
+                bank = queries.load_bank(k, item.last_crop, x, "long")
+                target = queries.targets(k, item.last_crop, x)
+                pred = model(base, x, bank)[0]
+                choice = rng.randrange(2)
+                indices = [choice, 3 - choice]
+                loss, terms = camera_loss(pred, base, batch[2][indices], batch[3][indices], y, target, nodes)
+                slots = view_rng.sample(range(4), 2)
+                slots = slots + [k0 + 4 for k0 in slots]
+                plan.append([idx, *item.last_crop, choice, *slots])
+                if color:
+                    xy, views, flags = truth_batch(args.out, item.last_crop, k, slots, idx, True, "cuda")
+                    add, detail = angular(pred, batch[3], y[3], views, flags, xy, cfg)
+                    loss = loss + add
+                    terms.update(detail)
+            loss.backward()
+            norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 0.3, error_if_nonfinite=True)
+            opt.step()
+            with torch.no_grad():
+                torch._foreach_lerp_(ema, list(model.parameters()), max(0.025, 1.0 / step))
+            if step <= 4 or step in (10, 50, steps) or step % 200 in (0, 1):
+                info = {j: float(v.detach()) for j, v in dict(terms, loss=loss, norm=norm).items()}
+                info.update(step=step, source="B" if do_b else "A", seconds=time.monotonic() - begin)
+                log.write(json.dumps(info, allow_nan=False) + "\n")
+                log.flush()
+                print(step, info["source"], round(info["seconds"], 2), round(info["optics"], 6), flush=True)
+    with (root / "plan.npy").open("xb") as f:
+        np.save(f, np.asarray(plan, "i4"))
+    torch.save(dict(zip((k for k, _ in model.named_parameters()), ema, strict=True)), root / "ema.pt")
+    dump(
+        root / "complete.json",
+        dict(
+            seconds=time.monotonic() - begin,
+            device=torch.cuda.get_device_name(),
+            peak_allocated_gib=torch.cuda.max_memory_allocated() / 2**30,
+        ),
+    )
+
+
+if __name__ == "__main__":
+    cli = parser()
+    cli.add_argument("--kind", choices=CONDITIONS, required=True)
+    cli.add_argument("--portable", type=Path, default=PORTABLE)
+    cli.add_argument("--steps", type=int, default=2640)
+    cli.add_argument("--lr", type=float, default=0.0001)
+    cli.add_argument("--suffix", default="")
+    cli.add_argument("--probe", type=int, default=0)
+    cli.add_argument("--seed", type=int, default=122326)
+    run(cli.parse_args())

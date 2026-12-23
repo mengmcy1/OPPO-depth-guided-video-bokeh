@@ -228,12 +228,39 @@ def assemble(root):
     )
 
 
+def brief(root):
+    from src.ff_switch_surface import flanked
+
+    older = read(root / "public/check.json")["summary"]
+    after = read(root / "public/check-brief.json")["summary"]
+    files = sorted((root / "area-choices/synth").glob("*.json"))
+    if len(files) != 48 or any(any(flanked(row["tracks"], 25)) for f in files for row in read(f).values()):
+        raise RuntimeError("Expected no qualifying short events on the earlier 48")
+    return dict(
+        id="route3-near-brief-2026-12-23",
+        comparator=ID,
+        protocol="1-2 contiguous detection frames. Both immediately adjacent inactive observations must match via RGB, reciprocal flow and depth. The whole clip still needs >=3 original active frames.",
+        direct="Original aspect, actual video pipeline, identical saved depth and masks. Compare old, steady and added brief treatment.",
+        video={
+            "old_and_steady": older["scores"],
+            "with_brief": after["scores"],
+            "extra_frames": {p: len(after["geometry"][p]["brief_zero_based"]) for p in PRIORS},
+            "replay": after["repeat"],
+        },
+        development="Isolate only the incremental short detections against the original camera. Do not sum their score changes with the preceding long tracks.",
+        conditions={g: scores(root, "brief", g) for g in ("dynamic", "extra", "real")},
+        motion48=dict(clips=len(files), triggers=0),
+        artifacts=["near-brief/index.html", "outputs/" + ID, "python -m route3_ff_query.infer --brief-near"],
+    )
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--root", type=Path, required=True)
     cli.add_argument("--record", type=Path)
+    cli.add_argument("--brief", action="store_true")
     cfg = cli.parse_args()
-    data = assemble(cfg.root)
+    data = brief(cfg.root) if cfg.brief else assemble(cfg.root)
     raw = json.dumps(rounded(data), ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
     size = len(raw.encode())
     if size > 300000:

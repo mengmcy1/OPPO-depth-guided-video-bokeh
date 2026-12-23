@@ -8,7 +8,7 @@ import torch
 
 from src.ff_contact_distance import adjust, bounded_band, compression, evidence
 from src.ff_optical_gs import Layers
-from src.ff_switch_surface import Part, apply, calibrate, components, resolve
+from src.ff_switch_surface import Part, apply, calibrate, components, flanked, resolve
 
 
 class NearGeometry(unittest.TestCase):
@@ -71,6 +71,19 @@ class NearGeometry(unittest.TestCase):
             z,
             y,
         )
+
+    def test_brief_requires_both_immediate_switches(self):
+        valid = dict(track=[[3, 1], [4, 3]], switches=[2, 4], bias=4.0, guide=0.7)
+        choices = flanked([valid], 8)
+        self.assertEqual(choices[3:5], [{1: 0.7}, {3: 0.7}])
+        for row in (
+            dict(switches=[2]),
+            dict(guide=-0.3),
+            dict(bias=2.9),
+            dict(track=[[3, 1], [5, 2]], switches=[2, 5]),
+        ):
+            self.assertFalse(any(flanked([{**valid, **row}], 8)))
+        self.assertTrue(flanked([{**valid, "track": [[4, 1]], "switches": [3, 4]}], 8)[4])
 
     def test_only_depth_and_axial_parameter(self):
         scene, a, _, _ = self.scene()

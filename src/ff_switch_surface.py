@@ -186,6 +186,23 @@ def calibrate(raw, signed, coverage, estimated, *, area=False):
     return resolve(parts, *observed_links(raw, signed, labels, parts, area=area))
 
 
+def flanked(summaries, length):
+    """Test a short contiguous pulse when both outer observations agree."""
+    choices = [{} for _ in range(length)]
+    for item in summaries:
+        track = item["track"]
+        times = [v[0] for v in track]
+        if not 1 <= len(track) <= 2 or times[-1] - times[0] != len(track) - 1:
+            continue
+        if item["guide"] < 0 or item["bias"] < 3:
+            continue
+        if not {times[0] - 1, times[-1]}.issubset(item["switches"]):
+            continue
+        for j, i in track:
+            choices[j][i] = item["guide"]
+    return choices
+
+
 def apply(scene, decisions, unit, *, thin=True):
     """Use the inferred component centers also on their soft transition pixels."""
     if not decisions:
@@ -257,6 +274,12 @@ def scan(rgb, profile, masks, anchors, cover, raft, transform, unit, report, *, 
         estimates.append(np.rint(offset.cpu().numpy() * 256.0).astype("i2").astype("f") / 256.0)
     signed = [(q - float(a)) * (0.8 * RADIUS) for q, a in zip(guide, anchors, strict=True)]
     decisions, tracks = calibrate(rgb, signed, samples, estimates, area=True)
+    if report.get("brief", False):
+        added = flanked(tracks, len(samples))
+        for normal, brief in zip(decisions, added, strict=True):
+            normal.update(brief)
+        report["brief_zero_based"] = [j for j, row in enumerate(added) if row]
+        report["observations"] = tracks
     report.update(
         tracks=len(tracks),
         qualified=sum(int(m["active"]) for m in tracks),

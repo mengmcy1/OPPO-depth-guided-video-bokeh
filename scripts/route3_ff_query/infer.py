@@ -258,7 +258,8 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         separate_occluder=getattr(args, "separate_occluder", False),
         exterior_only=getattr(args,"separate_exterior",False),
         surface_video=surface_video,
-        steady_near=log.setdefault("steady_near", {}) if getattr(args,"steady_near",False) else None,
+        steady_near=log.setdefault("steady_near", {"brief": True} if getattr(args,"brief_near",False) else {})
+        if getattr(args,"steady_near",False) else None,
     )
     for j, scene in scenes:
         if scene.blocker_axes is not None:
@@ -549,6 +550,8 @@ if __name__ == "__main__":
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
     p.add_argument("--steady-near", action="store_true",
                    help="Offline temporal calibration of interrupted foreground occluders (experimental)")
+    p.add_argument("--brief-near", action="store_true",
+                   help="Also test one- or two-frame detections verified on both sides (implies --steady-near)")
     p.add_argument("--surface-mode", choices=("local", "full"),
                    help="Opt-in four-layer Gaussians, as local corrections or a standalone reconstruction")
     p.add_argument("--cull-transparent", action="store_true",
@@ -603,6 +606,8 @@ if __name__ == "__main__":
     )
     p.add_argument("--samples", type=int, default=32)
     args = p.parse_args()
+    if args.brief_near:
+        args.steady_near = True
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         p.error("Select one CUDA device explicitly")
     cv2.setNumThreads(1)

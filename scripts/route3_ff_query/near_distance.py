@@ -40,12 +40,23 @@ SWITCH = ("strict", "area_z", "area")
 
 def switch_cases(args, group, k):
     group = "dynamic" if args.dynamic else group
+    if args.brief:
+        from src.ff_switch_surface import flanked
+
+        choices = read(args.out / f"area-choices/{group}/{k}.json")
+        for value in choices.values():
+            value["choices"] = flanked(value["tracks"], 25)
+            value["hits"] = sum(bool(q) for q in value["choices"])
+        return [choices]
     return [read(args.out / f"{m}-choices/{group}/{k}.json") for m in ("track", "area")]
 
 
 def switch_test(scene, unit, plan, p, j):
     from src.ff_switch_surface import apply
 
+    if len(plan) == 1:
+        short = plan[0][p]["choices"][j]
+        return {"brief": apply(scene, short, unit)}, [short], {}
     strict, area = [m[p]["choices"][j] for m in plan]
     lhs = apply(scene, strict, unit)
     rhs = lhs if area == strict else apply(scene, area, unit)
@@ -236,6 +247,9 @@ def render(scene, c, j, unit, step, layout, keys):
 def run(args):
     cv2.setNumThreads(1)
     arms = SWITCH if args.switch else CONTACT if args.contact else SHAPE if args.shape else ARMS
+    if args.brief:
+        arms = ("brief",)
+        args.switch = True
     torch.set_num_threads(2)
     t0 = time.monotonic()
     (models, head, raft, _, unit), _ = components(args)
@@ -335,6 +349,7 @@ if __name__ == "__main__":
     cli.add_argument("--shape", action="store_true")
     cli.add_argument("--contact", action="store_true")
     cli.add_argument("--switch", action="store_true")
+    cli.add_argument("--brief", action="store_true", help="Only additional one- or two-frame events")
     args = cli.parse_args()
     if args.extension and args.series != "real":
         cli.error("Use a real sequence for the 40 additional clips")

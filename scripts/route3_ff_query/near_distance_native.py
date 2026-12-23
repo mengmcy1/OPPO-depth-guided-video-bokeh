@@ -125,10 +125,17 @@ def evaluate(args):
     data = dict(results=rows, summary=summary)
     path = shots / ("check" + corrected + ".json")
     once(path, json.dumps(data, ensure_ascii=False, indent=1))
-    once(
-        dest / "index.html",
-        Path(__file__).with_suffix(".html").read_text().replace("__RADIUS__", json.dumps(series)),
-    )
+    page = Path(__file__).with_suffix(".html").read_text().replace("__RADIUS__", json.dumps(series))
+    if corrected == "-brief":
+        page = page.replace("近层时序修正", "近层短时检测复核").replace("切换修正", "含短时修正")
+        page = page.replace(
+            "注意下排第 17、18 帧的残余模糊。", "下排第 17、18 帧现已纳入修正。留意最后几帧的变化。"
+        )
+        page = page.replace(
+            '<a href="../near/index.html">厚度诊断 ↗</a>',
+            '<a href="../near-native/index.html">不处理短时检测 ↗</a>',
+        )
+    once(dest / "index.html", page)
     print("verified", len(rows), len(items), max(replay.values()), flush=True)
 
 
