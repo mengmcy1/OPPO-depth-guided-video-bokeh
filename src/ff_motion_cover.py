@@ -205,11 +205,20 @@ def supported(estimate, components, *, constant=False):
     return a * mask, shared, mask
 
 
-def proposal(net, sensor, alignment, track, *, temporal=True, support="lines", relative=True):
+def proposal(net, sensor, alignment, track, *, temporal=True, support="lines", relative=True, selected=None):
     """Return None for an uncertain decision so the caller can use the old camera."""
     from .ff_occluder_query import separate_motion
 
     pred = net(sensor, temporal=temporal)
+    if selected is not None:
+        # A clip selector can change eligibility, never radiance or depth.
+        # Use the unquantized prediction and the same soft collar as usual.
+        if selected.shape != track.shape or selected.dtype != np.bool_:
+            raise ValueError("Expected current binary support")
+        if not selected.any():
+            return None
+        opacity, lead, _ = supported(pred, selected)
+        return pred, selected, opacity, lead
     if support is None and not relative:
         return pred, None, pred.opacity, pred.lead
     if support not in ("lines", "thin"):
