@@ -30,14 +30,14 @@ def select_point(rgb, q, roi, point=None, subject="motion", *, dino_repo=None, d
         if not all(0 <= c <= 1 for c in point):
             raise ValueError("Expected normalized --point coordinates")
         return [x + round((w - 1) * point[0]), y + round((h - 1) * point[1])]
-    if subject in ("semantic", "multiple", "conservative"):
+    if subject in ("semantic", "multiple", "conservative", "linked"):
         result, _ = semantic_prompt(
             rgb[:7, y : y + h, x : x + w],
             q[:7, y : y + h, x : x + w],
             image_encoder("cpu", repo=dino_repo, checkpoint=dino_checkpoint),
             multiple=subject != "semantic",
         )
-        if subject in ("multiple", "conservative"):
+        if subject in ("multiple", "conservative", "linked"):
             return [[x + i, y + j] for i, j in result]
         return [x + result[0], y + result[1]]
 
@@ -102,7 +102,17 @@ def track_subject(
     )
     torch.cuda.empty_cache()
     instance = sammodel(bundle=sam_bundle, checkpoint=sam_checkpoint)
-    masks, lost = track(instance, work_dir, rgb, point)
+    test_pair = subject == "linked" and automatic and len(point) > 1
+
+    def run(model, prompt):
+        try:
+            return track(model, work_dir, rgb, prompt)
+        except ValueError as error:
+            if not test_pair or str(error)!="No detected subject in any frame":
+                raise
+            return np.zeros(rgb.shape[:3], dtype=bool), list(range(len(rgb)))
+
+    masks, lost = run(instance, point)
     gate = None
     if subject == "conservative" and automatic and len(point) > 1:
         from .ff_semantic_seed import consistent_support
@@ -111,6 +121,19 @@ def track_subject(
         gate = consistent_support(single, masks, missed, lost)
         if not gate["use_expanded"]:
             point, masks, lost = point[0], single, missed
+    if test_pair:
+        from .ff_subject_vote import resolve
+
+        single, missed = run(instance, point[0])
+        if not masks.any() and not single.any():
+            raise ValueError("No detected subject in any frame")
+
+        def encoder():
+            return image_encoder("cpu", repo=dino_repo, checkpoint=dino_checkpoint)
+
+        masks, lost, gate = resolve(rgb, single, masks, missed, lost, encoder, roi=roi)
+        if not gate["use_expanded"]:
+            point = point[0]
     del instance
     torch.cuda.empty_cache()
     return point, masks, lost, gate

@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主体覆盖范围对比</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#0a131d;--ink:#eef4f7;--line:#2e4654;--card:#152332;--mint:#9be4cf;--muted:#b0c5d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Noto Sans CJK SC",sans-serif}main{max-width:1460px;margin:auto;padding:17px 26px 42px}
+header,.flex,nav,section{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:0 0 10px}
+h1{margin:0;font-size:25px}nav{justify-content:start;margin:13px 0 9px}
+p{color:var(--muted);margin:7px 0}a{color:var(--mint);text-decoration:none}
+button{color:inherit;background:var(--card);border-radius:7px;font:inherit;border:1px solid var(--line);padding:6px 14px;cursor:pointer}
+button[aria-pressed="true"],#play{color:#0b211f;background:var(--mint);border-color:var(--mint)}
+button:hover{border-color:var(--mint)}
+#selected{font-weight:580;color:var(--mint)}
+#grid{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:10px 0}
+figure{margin:0;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:9px;overflow:hidden}
+figcaption{font-size:15px;padding:6px 12px;display:flex;justify-content:space-between;align-items:center}
+canvas{width:100%;height:auto;display:block;cursor:zoom-in}
+figure.on{border-color:var(--mint)}figure.on span{color:var(--mint)}
+#grid.zoom figure{display:none}#grid.zoom .large{display:block;grid-column:1/-1}#grid.zoom canvas{cursor:zoom-out}
+#pos{flex:auto;min-width:108px;accent-color:var(--mint)}
+#count{min-width:57px;text-align:right;font-variant-numeric:tabular-nums}
+legend,small{font-size:14px;color:var(--muted)}
+@media(min-width:900px){main{max-width:calc(178vh - 200px);min-width:880px}}
+@media(max-width:760px){body{font-size:14px}main{padding:12px}button{padding:5px 8px}h1{font-size:20px}figcaption{font-size:13px;padding:6px;display:block}span{display:block}#grid{gap:6px}canvas{min-height:50px}}
+</style></head>
+<body><main><header><h1>单点与多点跟踪 · 六段分歧样例</h1><a href="../surfaces/index.html#swing">查看原版误判 ↗</a></header>
+<nav id="scenes"></nav>
+<section><b id="selected"></b><small id="metric"></small></section>
+<div id="grid"></div>
+<div class="flex"><button id="play">播放</button><button id="prev" aria-label="前一帧">←</button><button id="next" aria-label="后一帧">→</button>
+<input type="range" min="1" max="25" id="pos" aria-label="帧"><span id="count"></span><small id="status"></small></div>
+<p id="message"></p><small>绿色显示覆盖范围，绿色外框标记新规则的选择。交并比 IoU 取 25 帧平均，越高表示和 DAVIS 标注越接近。标注只用于打分，不参与选择。点击任意图像放大，空格播放，方向键逐帧。</small></main>
+<script>
+const info=__DATA__;
+const get=k=>document.getElementById(k),labels={raw:'原片',original_mask:'单点跟踪',new_mask:'多点跟踪',label:'标注区域'};
+const cache=new Map(),slots=[];
+let clip,index,epoch=0,playing=false,timer;
+for(const [tag,obj]of Object.entries(info)){
+ const b=document.createElement('button');b.textContent=obj.name;b.id='btn-'+tag;b.onclick=()=>location.hash=tag;get('scenes').append(b);
+}
+for(const [tag,name]of Object.entries(labels)){
+ const f=document.createElement('figure'),cap=document.createElement('figcaption'),s=document.createElement('span'),c=document.createElement('canvas');cap.textContent=name;cap.append(s);f.append(cap,c);c.width=768;c.height=432;get('grid').append(f);
+ c.onclick=()=>{const on=!f.classList.contains('large');document.querySelectorAll('.large').forEach(u=>u.classList.remove('large'));f.classList.toggle('large',on);get('grid').classList.toggle('zoom',on)};
+ slots.push({tag,f,s,c});
+}
+function pull(url){
+ if(cache.has(url))return cache.get(url);
+ const img=new Image();img.src=url;const read=img.decode().then(()=>img).catch(e=>{cache.delete(url);throw e});cache.set(url,read);if(cache.size>100)cache.delete(cache.keys().next().value);return read;
+}
+function pause(){clearTimeout(timer);playing=false;get('play').textContent='播放'}
+function start(){
+ pause();const id=Object.hasOwn(info,location.hash.slice(1))?location.hash.slice(1):'swing';clip=info[id];index=clip.start-1;
+ for(const tag of Object.keys(info))get('btn-'+tag).setAttribute('aria-pressed',String(tag===id));
+ const chosen=clip.choice==='appearance';
+ get('selected').textContent={appearance:'新规则选多点覆盖',unchanged:'多点有丢帧，保留单点',veto:'新目标随背景运动，保留单点',single:'图像证据未支持换目标，保留单点'}[clip.choice];
+ get('message').textContent=clip.message;
+ get('metric').textContent='旧规则与新规则的平均 IoU　'+clip.scores.previous[0].toFixed(3)+' → '+clip.scores.vote[0].toFixed(3);
+ for(const {tag,f,s}of slots){
+   f.classList.toggle('on',tag===(chosen?'new_mask':'original_mask'));
+   if(tag==='original_mask'||tag==='new_mask')s.textContent='IoU '+clip.scores[tag==='original_mask'?'single':'multiple'][0].toFixed(3);
+ }
+ show();
+}
+async function show(){
+ const e=++epoch;get('status').textContent='读取中';
+ try{
+ const imgs=await Promise.all(slots.map(v=>pull(clip.images[index][v.tag])));
+ if(e!==epoch)return;
+ slots.forEach((v,i)=>v.c.getContext('2d').drawImage(imgs[i],0,0));get('count').textContent=(index+1)+' / 25';
+ get('pos').value=index+1;get('status').textContent='已同步';
+ for(const offset of [1,2,3,-1])for(const v of slots)pull(clip.images[(index+offset+25)%25][v.tag]).catch(()=>{});
+ if(playing)timer=setTimeout(()=>{index=(index+1)%25;show()},145)
+ }catch(err){if(e===epoch){pause();get('status').textContent='加载失败，保留上一帧'}}
+}
+function next(n){pause();index=(index+n+25)%25;show()}
+get('prev').onclick=()=>next(-1);get('next').onclick=()=>next(1);
+get('pos').oninput=e=>{pause();index=Number(e.target.value)-1;show()};get('play').onclick=()=>{if(playing)pause();else{playing=true;get('play').textContent='暂停';show()}};
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')next(-1);else if(e.key==='ArrowRight')next(1);else if(e.code==='Space')get('play').click();else return;e.preventDefault()});
+addEventListener('hashchange',start);start();
+</script></body></html>

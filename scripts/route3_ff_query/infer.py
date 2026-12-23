@@ -34,6 +34,8 @@ Both accept --surface-weights DIR produced by route3_ff_query.signed_export.
 decomposition away from tracked subject support. No new surface is required.
 --cross-step shared is an experimental correction for two defocused surfaces
 on opposite sides of the subject. It requires --step-weights.
+--subject linked experimentally resolves disagreement between automatic
+tracks and retains qualifying co-moving parts. A supplied click bypasses it.
 Use --snapshot J to keep an editable LocalGS scene for frame J (zero based).
 In local mode the default guard requires two supporting depth edges and
 leaves already occupied areas alone. With this guard --separate-occluder
@@ -530,7 +532,7 @@ if __name__ == "__main__":
     )
     p.add_argument(
         "--subject",
-        choices=["motion", "semantic", "multiple", "conservative"],
+        choices=["motion", "semantic", "multiple", "conservative", "linked"],
         default="motion",
         help="Automatic point strategy. Semantic uses frozen DINOv2-S/14 and motion. Multiple covers its leading connected component",
     )
