@@ -90,3 +90,19 @@ def flicker(previous, current, image_before, image_now, flow, distance, *, band=
     source = (warp(image_before) - image_now).abs().mean(1, keepdim=True)
     zone = inside & (distance.abs() < band) & (source < 0.06)
     return float((change - source).clamp_min(0)[zone].mean()) if zone.any() else 0.0
+
+
+def hardened(result, image, distance, *, least=0.15, ratio=1.5):
+    """Share of single outlines that are steeper in the result than in the input.
+
+    Defocus may soften the scenery next to a sharp subject, but no lens makes a
+    rim steeper that motion has softened. A high share means that soft fur or a
+    moving limb was cut out with a hard edge. Also their number.
+    """
+    o = outlines(image, distance)
+    if o is None or not o["single"].any():
+        return 0.0, 0
+    steepest = lambda v: (v[:, 2:] - v[:, :-2]).amax(-1)
+    before, after = steepest(o["place"](image)), steepest(o["place"](result))
+    bad = (after > least) & (after > ratio * before) & o["single"]
+    return float(bad.sum() / o["single"].sum()), int(o["single"].sum())

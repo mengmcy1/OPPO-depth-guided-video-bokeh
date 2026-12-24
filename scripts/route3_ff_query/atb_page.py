@@ -83,10 +83,10 @@ def run(args):
     source = dict(id="input", name="输入原片", path="input/{item}/{f}.webp")
     same = "两种方法使用相同的输入帧、主体、深度和焦点。“强度对齐”用固定倍率缩小我们的光圈，让背景虚化程度接近 Any-to-Bokeh。"
     ours = lambda lens: [dict(id="clean", name="我们 · 默认版", hint="抗错位权重", path=lens + c + "clean{s}/{f}.webp"), dict(id="also", name="我们 · 新候选", hint="清除假主体，修正遮挡、归属与亮度", path=lens + c + "also{s}/{f}.webp"),
-                         dict(id="contour", name="我们 · 联合预测（研究中）", hint="一个网络同时修正轮廓处的前后深度、背景颜色和覆盖率", path=lens + c + "contour{s}/{f}.webp")]  # noqa: E731
+                         dict(id="contour", name="我们 · 联合预测", hint="研究中，覆盖率由背景反推", path=lens + c + "contour{s}/{f}.webp")]  # noqa: E731
     tabs = [
         dict(id="hold", name="实拍 · 固定焦距", label="片段", items=lists["hold"], optlabel="深度与强度", opts=OPTS, columns=3,
-             note="焦点始终在主体上。请重点看主体轮廓外有没有划痕、麻点和重影，主体细节有没有被改动。旋转舞蹈看第 4 到 9 帧的手臂和第 8 帧的肘窝，越野摩托看第 14 到 20 帧的轮胎边缘。“联合预测”是新的研究版，请和新候选对比：旋转舞蹈第 22 帧裙边的粉色和蓝色饰物，山羊第 7 帧蹄与岩石的接触处。它的已知缺点：越野摩托轮胎边和黑天鹅第 6 帧身侧。" + same,
+             note="焦点始终在主体上。请重点看主体轮廓外有没有划痕、麻点和重影，主体细节有没有被改动。旋转舞蹈看第 4 到 9 帧的手臂和第 8 帧的肘窝，越野摩托看第 14 到 20 帧的轮胎边缘。“联合预测”是第四轮的研究版，请和新候选对比：跑犬第 14 到 16 帧的尾巴是否保持柔软，越野摩托第 16 到 20 帧的轮胎边，旋转舞蹈第 22、23 帧裙边的粉色和蓝色饰物。它的已知缺点：街舞第 22 帧膝盖外有一圈淡光，跳马第 3 帧（Depth Pro 2 L）白裤上有灰斑，跑犬第 16 帧尾尖有细边。" + same,
              panels=[source, dict(id="atb", name="Any-to-Bokeh", path="hold/" + c + "atb/{f}.webp"), *ours("hold/")]),
         dict(id="pull", name="实拍 · 拉焦", label="片段", items=lists["pull"], optlabel="深度与强度", opts=OPTS, columns=3,
              note="第 5 到 21 帧，焦点从主体移到背景。请重点看主体变虚时的边缘，以及背景里远近交界处有没有清晰的细线。" + same,

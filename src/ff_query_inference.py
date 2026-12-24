@@ -98,7 +98,7 @@ def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
-    steady_near=None, repair_borders=True, refine=False,
+    steady_near=None, repair_borders=True, refine=False, contour_weights=None, amounts=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -114,6 +114,9 @@ def motion_scenes(
     subject's own rim read as an occluder (ff_rack_near), and background that the
     mask swallowed (ff_motion_ownership). It also carries retrieved backgrounds
     over to the light of the frame, for shadows that travel with the subject.
+    contour_weights revises both surfaces at the silhouette together (ff_contour),
+    after the border repair. It needs amounts, the focus pull per frame, because the
+    subject stays on one plane while the focus is on it.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -124,12 +127,20 @@ def motion_scenes(
 
     if (separate_occluder or surface_video is not None) and cover_weights is None:
         raise ValueError("Occluder color separation needs motion cover weights")
+    if contour_weights is not None and (amounts is None or not (refine and repair_borders)):
+        raise ValueError("The contour network was trained behind the refined and repaired scene, and needs the focus pull")
     query = restore(ExposureQuery(), motion_weights)
     query.match_exposure = refine
     plate = restore(ShutterPlate(), plate_weights)
     blocker = restore(NearLayer(), near_weights) if near_weights is not None else None
     if blocker is not None:
         blocker.skip_own_rim = refine
+    contour = None
+    if contour_weights is not None:
+        from .ff_contour import load_contour, video_scene
+        from .ff_relief import scale_cues
+
+        contour = load_contour(contour_weights).net
     cover = None
     if cover_weights is not None:
         from .ff_motion_cover import MotionCover, proposal, sensor_inputs
@@ -212,4 +223,8 @@ def motion_scenes(
                 signed = 0.8 * CONTROL_STRENGTH * (torch.as_tensor(guide, device="cuda")[None, None].float() - float(anchors[j]))
                 current = give_back(current, field.float(), bank, *near, signed)[0]
             current = repair_layers(current, field.float(), RADIUS, bank)
+            if contour is not None:
+                shown = torch.as_tensor(x.copy(), device="cuda").permute(2, 0, 1)[None].float() / 255
+                current = video_scene(contour, current, shown, signed, field.float(), scale_cues(signed, field.float(), RADIUS),
+                                      bank, RADIUS, 1.0 - float(amounts[j]))
         yield j, current

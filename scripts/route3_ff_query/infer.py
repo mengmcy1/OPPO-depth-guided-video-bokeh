@@ -276,7 +276,11 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         if getattr(args,"steady_near",False) else None,
         repair_borders=not getattr(args, "raw_borders", False),
         refine=getattr(args, "refine", False),
+        contour_weights=getattr(args, "contour_weights", None),
+        amounts=ctrl.amount,
     )
+    if getattr(args, "contour_weights", None) is not None:
+        log["contour"] = args.contour_weights.parent.name
     log["border_repair"] = not getattr(args, "raw_borders", False)
     for j, scene in scenes:
         if scene.blocker_axes is not None:
@@ -586,6 +590,8 @@ if __name__ == "__main__":
                    help="Keep openings in the tracked subject, such as a wheel, consistent over the clip")
     p.add_argument("--refine", action="store_true",
                    help="Keep the subject's rim out of the occluder layer, and return background swallowed by the mask")
+    p.add_argument("--contour-weights", type=Path,
+                   help="Research: revise both surfaces at the silhouette together, for example models/ours/contour/*/contour.pt. Needs --refine")
     p.add_argument("--raw-borders", action="store_true",
                    help="Skip the default clean-up of backing colours and depth steps")
     p.add_argument("--repair-edges", action="store_true",
@@ -673,6 +679,8 @@ if __name__ == "__main__":
         p.error("--cross-step requires --step-weights")
     if args.hold and args.sweep:
         p.error("Use one focus trajectory")
+    if args.contour_weights is not None and (not args.refine or args.raw_borders):
+        p.error("--contour-weights works on the scene of --refine with clean borders")
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:

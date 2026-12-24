@@ -46,6 +46,12 @@ def byte(x):
 
 
 class Samples(Training):
+    # Longest motion blur in pixels. None keeps the original range of 16 and a still camera.
+    # A video at twice the size, followed by a panning camera, blurs both layers and further.
+    longest = None
+    # Share of subjects shown small, for tails and limbs that are thinner than their blur.
+    thin = 0.0
+
     def exposure(self, plate):
         rng = self.rng
         size = self.size
@@ -65,11 +71,26 @@ class Samples(Training):
         def gpu(v):
             return torch.as_tensor(v, device="cuda", dtype=torch.float32)
 
+        if self.thin and rng.random() < self.thin:
+            whole = raw.shape[-1]
+            side = round(whole * rng.uniform(0.25, 0.7))
+            top, left = rng.integers(0, whole - side + 1, 2)
+            small = F.interpolate(raw[None], (side, side), mode="area")[0]
+            raw = F.pad(small, (int(left), int(whole - side - left), int(top), int(whole - side - top)))
         angle = rng.uniform(-math.pi, math.pi)
         direction = gpu([math.cos(angle), math.sin(angle)])
         length = rng.choice([0.0, rng.uniform(0.5, 4), rng.uniform(3, 16)], p=[0.24, 0.28, 0.48])
+        if self.longest and rng.random() < 0.45:
+            length = rng.uniform(10, self.longest)
         taps = (torch.arange(16, device="cuda")[:, None] + 0.5) / 16 - 0.5
         motion = warp(raw[None].expand(16, -1, -1, -1), taps * direction * length, pad="border").mean(0)
+        still, pans = base, np.zeros(9)
+        if self.longest and rng.random() < 0.5:
+            # The camera follows the subject. Every frame has its own shutter path over the scenery.
+            turn, reach = rng.uniform(-math.pi, math.pi), rng.uniform(2, 0.6 * self.longest)
+            pans = np.r_[reach, np.repeat(reach * rng.uniform(0.2, 1.6, 4), 2)]
+            path = gpu([math.cos(turn), math.sin(turn)])
+            base = warp(still[None].expand(16, -1, -1, -1), taps * path * pans[0], pad="border").mean(0)
         pm = motion[:3]
         a = motion[3:]
         image = pm + base * (1 - a)
@@ -116,7 +137,9 @@ class Samples(Training):
             )
 
         shifted = take(motion, pos)
-        clear = take(base, drift)
+        clear = take(still, drift)
+        if pans.any():
+            clear = torch.stack([warp(clear[i : i + 1].expand(16, -1, -1, -1), taps * path * pans[i + 1], pad="border").mean(0) for i in range(n)])
         observed = display(shifted[:, :3] + (1.0 - shifted[:, 3:]) * clear)
         observed = (observed + gpu(rng.normal(0, 0.008, (n, 3, 1, 1)))).clamp(0, 1)
         src_alpha = shifted[:, 3:4]

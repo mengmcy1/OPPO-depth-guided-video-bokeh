@@ -1,4 +1,4 @@
-"""Ghost diagnostics on rendered real clips: second outlines and flicker along the silhouette."""
+"""Diagnostics on rendered real clips: second outlines, flicker and hardened rims along the silhouette."""
 
 import argparse
 import json
@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from src.ff_alpha import distance
-from src.ff_outline_metrics import flicker, second_outline
+from src.ff_outline_metrics import flicker, hardened, second_outline
 from src.ff_query_flow import raw_flow
 from src.ff_video_io import dump
 from src.ff_video_models import load_raft
@@ -39,12 +39,14 @@ def run(args):
             frames = [read(Path(root) / clip / args.prior / tail / f"{j:05}.png") for j in range(len(rgb))]
             ghost = [second_outline(v, x, d) for v, x, d in zip(frames, image, field)]
             move = [flicker(frames[j - 1], frames[j], image[j - 1], image[j], back[j], field[j]) for j in range(1, len(rgb))]
+            cut = [hardened(v, x, d) for v, x, d in zip(frames, image, field)]
             count = sum(n for _, n in ghost)
             report.setdefault(clip, {})[name] = dict(
                 second_outline=sum(s * n for s, n in ghost) / max(1, count), flicker=float(np.mean(move)),
+                hardened=sum(s * n for s, n in cut) / max(1, count),
                 outline_pixels=count, per_frame=[round(s, 4) for s, _ in ghost],
             )
-        print(clip, " | ".join(f"{n} {v['second_outline']:.4f} {255 * v['flicker']:.3f}" for n, v in report[clip].items()), flush=True)
+        print(clip, " | ".join(f"{n} {v['second_outline']:.4f} {255 * v['flicker']:.3f} {v['hardened']:.4f}" for n, v in report[clip].items()), flush=True)
     dump(args.out, report)
 
 

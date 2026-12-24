@@ -150,6 +150,8 @@ def run(args):
                     log[p].append(dict(j=j, span=float(c.scale), **row))
                     c.amount[j] = schedule(args.lens, c, j, len(rgb))
                     for m, s in scenes.items():
+                        if args.only and m not in args.only:
+                            continue
                         frozen_step(steps[p, m], j, rgb, c, s, flow)
                         # The repairs change depth of the backing, so blend relief against their own plane.
                         plane = s if m in ("clean", "also", "contour") else scene
@@ -174,6 +176,7 @@ if __name__ == "__main__":
     c.add_argument("--query", type=Path, required=True)
     c.add_argument("--relief", type=Path, required=True)
     c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
+    c.add_argument("--only", nargs="+", help="Render these versions only, when the others exist already")
     c.add_argument("--contour", type=Path, help="Also render --also after the joint contour network")
     c.add_argument("--refine", action="store_true", help="Correct mistaken occluder rims, and swallowed background for --also")
     c.add_argument("--openings", type=Path, help="Tracked masks per clip and prior from src.ff_track_openings")
