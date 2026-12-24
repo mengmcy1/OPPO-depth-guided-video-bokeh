@@ -98,7 +98,7 @@ def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
-    steady_near=None,
+    steady_near=None, repair_borders=True,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -107,6 +107,9 @@ def motion_scenes(
     Optional cover weights select the experimental near surface and retrieve
     measured colours behind it. Uncertain frames retain the original camera.
     Edge repair reassigns mistaken foreground within that same local scene.
+    Border repair (on by default) runs last. It cleans the backing colours and
+    the depth steps of each finished scene. See ff_layer_repair. It does not
+    touch the separate scene of surface_video.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -189,4 +192,10 @@ def motion_scenes(
         if surface_video is not None:
             surface_video.observe(j, sensor, alignment, flow, cover, prediction, current,
                                   guide=guide, original=original_scene, anchor=anchors[j])
+        if repair_borders:
+            from .ff_alpha import distance
+            from .ff_layer_repair import repair_layers
+
+            field = torch.as_tensor(distance(mask[j]).clip(-120, 120), device=current.alpha.device)[None, None]
+            current = repair_layers(current, field.float(), RADIUS)
         yield j, current

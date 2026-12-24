@@ -19,6 +19,10 @@ The two options work independently. Precomputed q + masks can replace the RGB
 front end. The separate 'given' path expects a stack of discrete disparities
 and a focus command, matching the controlled benchmark.
 
+Each finished scene has its borders cleaned: subject colour leaves the backing,
+in-between depths join a surface, and gaps at depth steps show the far side. The closed-aperture picture is unchanged. Use --raw-borders
+for the earlier output.
+
 Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
 points at supported background discontinuities. An active --snapshot also
@@ -260,7 +264,9 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         surface_video=surface_video,
         steady_near=log.setdefault("steady_near", {"brief": True} if getattr(args,"brief_near",False) else {})
         if getattr(args,"steady_near",False) else None,
+        repair_borders=not getattr(args, "raw_borders", False),
     )
+    log["border_repair"] = not getattr(args, "raw_borders", False)
     for j, scene in scenes:
         if scene.blocker_axes is not None:
             log["motion_cover"]["active_zero_based"].append(j)
@@ -565,6 +571,8 @@ if __name__ == "__main__":
                    help="Estimate local foreground coverage and the color behind an accepted motion occluder")
     sep.add_argument("--separate-exterior",action="store_true",
                      help="Apply the two-material color correction away from subject support only")
+    p.add_argument("--raw-borders", action="store_true",
+                   help="Skip the default clean-up of backing colours and depth steps")
     p.add_argument("--repair-edges", action="store_true",
                    help="Suppress unsupported foreground detail using depth and distinct donor times")
     p.add_argument("--step-weights", type=Path,

@@ -14,6 +14,7 @@ import numpy as np
 import torch
 
 from src.ff_exposure_query import ExposureQuery
+from src.ff_layer_repair import repair_layers
 from src.ff_quadrature import pupil
 from src.ff_query_inference import RADIUS, decode, restore
 from src.ff_relief import ReliefNet, apply, lens_scene, predict
@@ -25,7 +26,7 @@ from .motion_replay import TIMES, Capture, Models, flow_path, images
 from .motion_scores import regions
 from .motion_variants import PRIORS
 from .order_measure import measured
-from .relief_replay import repaired, signals
+from .relief_replay import signals
 
 
 @torch.inference_mode()
@@ -56,7 +57,7 @@ def run(args):
                     h, _ = predict(net, scene, x, signed, dist, c.scale, c.radius)
                     full = apply(scene, h)
                     t = float(c.amount[j])
-                    arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repaired(scene, dist, c.radius)}
+                    arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repair_layers(scene, dist, c.radius)}
                     masks = regions(labels, pos)
                     for n, s in arms.items():
                         im = decode(s, t, disk, "adaptive", True, radius=c.radius)

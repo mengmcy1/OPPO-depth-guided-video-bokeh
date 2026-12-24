@@ -93,10 +93,10 @@ class Sheet:
         colors = self.texture.flatten(1).T[ids].contiguous()
         return params, colors
 
-    def rays(self, aperture, focus, *, compact=None):
+    def rays(self, aperture, focus, *, compact=None, far=None):
         if compact is not None and not len(compact[1]):
             return self.texture.new_zeros(len(aperture), *self.texture.shape)
-        outside = pull_views(self.texture, self.disparity, aperture, focus)
+        outside = pull_views(*(far or (self.texture, self.disparity)), aperture, focus)
         if compact is not None:
             encoded, attributes = compact
             return project(encoded, self.texture, aperture, focus, outside, attributes=attributes)
@@ -111,6 +111,7 @@ class LocalGS:
     blocker: Sheet | None = None
     filtered: bool = False
     middle: Sheet | None = None
+    far_gaps: bool = False  # look up gaps in the rear at the continued far side
 
     def __post_init__(self):
         if self.front.texture.shape[0] != 4 or self.rear.texture.shape[0] != 3:
@@ -187,11 +188,13 @@ class LocalGS:
                     raise ValueError("Unexpected occluder parameter shape")
                 xyz, _, _, alpha, cov = bounded_sheet(d, scene.blocker_axes)
             surfaces.append(Sheet(xyz, cov, alpha, rgba, d))
-        return cls(*surfaces, filtered=filtered)
+        return cls(*surfaces, filtered=filtered, far_gaps=scene.far is not None)
 
     def store(self, path):
         version = 3 if self.middle is not None else 2
         payload = {"format": np.array([version], np.int32), "filtered": np.array(self.filtered)}
+        if self.far_gaps:
+            payload["far_gaps"] = np.array(True)
         for label, part in (
             ("front", self.front),
             ("rear", self.rear),
@@ -231,7 +234,8 @@ class LocalGS:
                         a = a[:, [0, 1, 2, 1, 3, 4, 2, 4, 5]].reshape(-1, 3, 3)
                     params[key] = torch.as_tensor(np.ascontiguousarray(a), device=device)
                 parts.append(Sheet(**params))
-        return cls(*parts[:3], filtered=filtered, middle=parts[3] if len(parts) == 4 else None)
+            gaps = "far_gaps" in data and bool(data["far_gaps"].item())
+        return cls(*parts[:3], filtered=filtered, middle=parts[3] if len(parts) == 4 else None, far_gaps=gaps)
 
     def render(self, points, focus, *, chunk=8, radius=None, per_ray=False, cull=False, stats=None):
         """Render explicit pupil positions, optionally before their linear-light average.
@@ -261,6 +265,11 @@ class LocalGS:
             )
         else:
             scene = self
+        far = None
+        if self.far_gaps:
+            from .ff_gap_fill import far_side
+
+            far = far_side(self.rear.texture, self.rear.disparity)
         pairs = [
             (k, getattr(scene, k))
             for k in ("front", "rear", "middle", "blocker")
@@ -276,7 +285,7 @@ class LocalGS:
         for p in points.split(chunk):
             f = p.new_full((len(p),), float(focus))
             front = scene.front.rays(p, f, compact=selected["front"])
-            back = scene.rear.rays(p, f, compact=selected["rear"])
+            back = scene.rear.rays(p, f, compact=selected["rear"], far=far)
             if scene.middle is not None:
                 middle = scene.middle.rays(p, f, compact=selected["middle"])
                 back = middle[:, :3] + (1 - middle[:, 3:]) * back

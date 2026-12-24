@@ -15,6 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
+from torch.nn import functional as F
 
 from src.ff_exposure_query import ExposureQuery
 from src.ff_optical_gs import display
@@ -57,6 +58,31 @@ def camera_loss(scene, raw, truth, ctrl, y, plate, nodes):
     return terms["optics"] + 0.15 * terms["grad"] + 0.006 * terms["cover"] + 0.009 * terms[
         "hidden"
     ] + 0.001 * terms["geometry"] + 0.0001 * terms["shape"], terms
+
+
+def misplaced(bank, limit, generator):
+    """Retrieved backgrounds as an imperfect flow delivers them.
+
+    Training pairs are aligned almost exactly, real clips are off by a pixel or
+    more. Each candidate gets its own smooth displacement of up to limit pixels
+    and a small gain. Availability moves along, half-covered pixels are dropped.
+    """
+    b, k, c, h, w = bank.shape
+    flat = bank.flatten(0, 1).float()
+    n = len(flat)
+
+    def draw(*shape):
+        return torch.rand(shape, device=flat.device, generator=generator) * 2 - 1
+
+    size = limit * torch.rand(b, 1, 1, 1, device=flat.device, generator=generator).repeat_interleave(k, 0)
+    move = F.interpolate(0.6 * draw(n, 2, 1, 1) + 0.6 * draw(n, 2, 4, 4), (h, w), mode="bicubic", align_corners=True) * size
+    y, x = torch.meshgrid(torch.arange(h, device=flat.device), torch.arange(w, device=flat.device), indexing="ij")
+    grid = torch.stack([(x + move[:, 0] + 0.5) * 2 / w - 1, (y + move[:, 1] + 0.5) * 2 / h - 1], -1)
+    out = F.grid_sample(flat, grid, mode="bilinear", padding_mode="border", align_corners=False)
+    seen = F.grid_sample((flat[:, 5:6] > 0).float(), grid, mode="bilinear", padding_mode="border", align_corners=False)
+    gain = 1 + 0.04 * draw(n, 3, 1, 1)
+    out = torch.cat([(out[:, :3] * gain).clamp(0, 255), out[:, 3:5], torch.where(seen > 0.99, out[:, 5:6], 0.0), out[:, 6:]], 1)
+    return out.reshape(b, k, c, h, w).to(bank.dtype if bank.is_floating_point() else torch.float32)
 
 
 def source_items(args, need_rgb):
@@ -117,6 +143,7 @@ def run(args):
         extra_weight=0.10,
         recipe="relative_rgb",
         project="adaptive",
+        misalign=args.misalign,
     )
     dump(root / "config.json", cfg)
     print(cfg, flush=True)
@@ -137,6 +164,7 @@ def run(args):
     lens = np.random.default_rng(args.seed + 17)
     rng = random.Random(args.seed + 401)
     view_rng = random.Random(args.seed + 402)
+    noise = torch.Generator("cuda").manual_seed(args.seed + 403)
     todo = []
     plan = []
     # A crop outside all contours is fixed by the original layer split.
@@ -156,6 +184,8 @@ def run(args):
                 with torch.set_grad_enabled(args.update_plate):
                     batch = (normal if step % 2 else extra).exposure(plate)
                 x, base, bank = batch[:3]
+                if args.misalign:
+                    bank = misplaced(bank, args.misalign, noise)
                 prediction = model(base, x, bank)
                 loss, terms = objective(prediction, batch, "adaptive", nodes)
             else:
@@ -173,6 +203,8 @@ def run(args):
                 base = prepare(plate, x, q, anchor)
                 bank = queries.load_bank(k, item.last_crop, x, "long")
                 target = queries.targets(k, item.last_crop, x)
+                if args.misalign:
+                    bank = misplaced(bank, args.misalign, noise)
                 pred = model(base, x, bank)[0]
                 choice = rng.randrange(2)
                 indices = [choice, 3 - choice]
@@ -237,6 +269,7 @@ if __name__ == "__main__":
     cli.add_argument("--targeted-color", action="store_true")
     cli.add_argument("--steps", type=int, default=2640)
     cli.add_argument("--lr", type=float, default=0.0001)
+    cli.add_argument("--misalign", type=float, default=0.0, help="Largest displacement of the retrieved backgrounds in pixels")
     cli.add_argument("--suffix", default="")
     cli.add_argument("--probe", type=int, default=0)
     cli.add_argument("--seed", type=int, default=122326)

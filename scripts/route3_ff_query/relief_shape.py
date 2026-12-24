@@ -85,6 +85,14 @@ def run(args):
             scenes["edge"] = settle_backing(best, unit_px)
             scenes["edge3"] = settle_backing(best, unit_px, window=3, rounds=1)
             arms = {"gs": {}, "fill": dict(fill=True), "fill_tent": dict(fill=True, back="tent")}
+        if args.matte:
+            arms = {"fill": dict(fill=True)}
+            unit_px, start = float(s.command[0, 1]), scenes["pred"]
+            finish = lambda v: settle_backing(bounded_backing(v, s.dist), unit_px, window=3, rounds=1)  # noqa: E731
+            scenes = {"pred": start, "repair": finish(start), "flatrepair": finish(s.base)}
+            truth_alpha = torch.as_tensor(np.array(s.item.y[:, :, 0]), device="cuda").float()
+            band = (s.dist[0, 0].abs() < 12) & torch.isfinite(truth_alpha)
+            alpha_error = {n: [float((v.alpha[0, 0] - truth_alpha)[band].abs().mean()), float((v.alpha[0, 0] - truth_alpha)[band].square().mean())] for n, v in scenes.items()}
         shots = {"near": s.command[0], "far": s.command[2], "middle": middle}
         disk = pupil_eval.labels(k, "cuda")[0]
         labels = ray_ground(args, s.item, disk, k)
@@ -119,7 +127,7 @@ def run(args):
         still |= {n: float((render(v, shut, unit[:1]) - base).abs().max()) for n, v in scenes.items() if "clean" in n}
         bend = stretch(scenes["pred"].d[0, 0], float(s.command[0, 1]))[s.solid[0, 0]]
         save(where / "frames" / (k + ".npz"), frames)
-        dump(where / "metrics" / (k + ".json"), dict(scene=k, scores=scores, closed=still, own=float(own.mean()), stretch=[float(bend.quantile(q)) for q in (0.5, 0.95, 0.99)]))
+        dump(where / "metrics" / (k + ".json"), dict(scene=k, scores=scores, closed=still, alpha=alpha_error if args.matte else None, own=float(own.mean()), stretch=[float(bend.quantile(q)) for q in (0.5, 0.95, 0.99)]))
         print(k, "own %.3f" % own.mean(), "stretch", [round(float(bend.quantile(q)), 3) for q in (0.5, 0.95)], "closed", round(max(still.values()), 6), round(time.monotonic() - t0, 1), flush=True)
 
 
@@ -130,6 +138,7 @@ if __name__ == "__main__":
         c.add_argument("--" + k, type=Path, required=True)
     c.add_argument("--parts", action="store_true")
     c.add_argument("--edges", action="store_true", help="Remove in-between depths at backing steps")
+    c.add_argument("--matte", action="store_true", help="Score the edge repairs and the opacity itself")
     c.add_argument("--clean", action="store_true", help="Bound the backing colours along the silhouette")
     c.add_argument("--study", default="shape")
     run(c.parse_args())

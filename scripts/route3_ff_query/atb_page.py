@@ -51,13 +51,13 @@ def run(args):
                         else:
                             atb = args.real / "atb" / p / k if k in EXAMPLES else directory(SimpleNamespace(out=args.archive), k, p, "ATB")
                         jobs.append(pool.submit(copy, atb / f, out / f"{lens}/{k}/{p}/atb/{j}"))
-                        for a in ("flat", "clean"):
+                        for a in ("clean", "also"):
                             for tail in ("", "-matched"):
                                 jobs.append(pool.submit(copy, src / p / (a + tail) / f, out / f"{lens}/{k}/{p}/{a}{tail}/{j}"))
         scenes = []
         for k, name in SCENES.items():
             path = next((args.shape / "frames").glob(f"training-{k}*.npz"))
-            z, y = np.load(args.plain / "frames" / path.name), np.load(path)
+            y, z = np.load(args.plain / "frames" / path.name), np.load(path)
             b = [np.load(q / "frames" / path.name) for q in (args.static, args.sweep) if (q / "frames" / path.name).exists()]
             x = np.load(args.batch / "batch" / path.stem / "x.npy", mmap_mode="r")
             values = {}
@@ -65,7 +65,7 @@ def run(args):
                 truth = z[f"{t}-target"]
                 # The strength that suits this scene best, chosen with the reference, in favour of the baseline.
                 atb = max((q[n] for q in b for n in q.files if n.startswith(t + "-atb")), key=lambda im: psnr(im, truth))
-                pics = {"atb": atb, "flat": z[f"{t}-flat-gs"], "clean": y[f"{t}-edge3-fill"]}
+                pics = {"atb": atb, "clean": y[f"{t}-repair-fill"], "also": z[f"{t}-repair-fill"]}
                 values[t] = {a: "%.1f dB" % psnr(im, truth) for a, im in pics.items()}
                 errors = {a + "-error": cv2.applyColorMap(np.clip(np.abs(im.astype("f") - truth).max(-1) * 6, 0, 255).astype("u1"), cv2.COLORMAP_INFERNO)[:, :, ::-1] for a, im in pics.items()}
                 for a, im in ({"input": np.array(x[:, :, :3]), "truth": truth} | pics | errors).items():
@@ -76,18 +76,18 @@ def run(args):
     c, s = "{item}/{p}/", "scenes/{item}-{opt}/"
     source = dict(id="input", name="输入原片", path="input/{item}/{f}.webp")
     same = "两种方法使用相同的输入帧、主体、深度和焦点。“强度对齐”用固定倍率缩小我们的光圈，让背景虚化程度接近 Any-to-Bokeh。"
-    ours = lambda lens: [dict(id="flat", name="我们 · 现有版本", path=lens + c + "flat{s}/{f}.webp"), dict(id="clean", name="我们 · 边缘修正版", path=lens + c + "clean{s}/{f}.webp")]  # noqa: E731
+    ours = lambda lens: [dict(id="clean", name="我们 · 默认版", hint="已含三项边缘修正", path=lens + c + "clean{s}/{f}.webp"), dict(id="also", name="我们 · 抗错位新权重", hint="同样的修正，只换跨帧查询权重", path=lens + c + "also{s}/{f}.webp")]  # noqa: E731
     tabs = [
         dict(id="hold", name="实拍 · 固定焦距", label="片段", items=lists["hold"], optlabel="深度与强度", opts=OPTS, columns=2,
-             note="焦点始终在主体上。请重点看主体细节有没有被改动、轮廓是否自然、背景会不会闪。" + same,
+             note="焦点始终在主体上。请重点看主体轮廓外有没有划痕、麻点和重影，主体细节有没有被改动。" + same,
              panels=[source, dict(id="atb", name="Any-to-Bokeh", path="hold/" + c + "atb/{f}.webp"), *ours("hold/")]),
         dict(id="pull", name="实拍 · 拉焦", label="片段", items=lists["pull"], optlabel="深度与强度", opts=OPTS, columns=2,
              note="第 5 到 21 帧，焦点从主体移到背景。请重点看主体变虚时的边缘，以及背景里远近交界处有没有清晰的细线。" + same,
              panels=[source, dict(id="atb", name="Any-to-Bokeh", path="pull/" + c + "atb/{f}.webp"), *ours("pull/")]),
         dict(id="scenes", name="三维场景（有真值）", label="场景", items=scenes, optlabel="焦点", opts=[dict(id="near", name="近焦"), dict(id="middle", name="中间"), dict(id="far", name="远焦")], start=2, columns=4, ratio="1/1",
-             note="留出场景，未参与训练。Any-to-Bokeh 的输入是同一帧重复成的静止短视频，虚化强度逐场取最接近真值的一档。修正版在这里还包含主体起伏。误差图越暗越接近真值。",
-             panels=[dict(id="truth", name="光学真值", path=s + "truth.webp"), dict(id="atb", name="Any-to-Bokeh（最优强度）", path=s + "atb.webp"), dict(id="flat", name="我们 · 现有版本", path=s + "flat.webp"), dict(id="clean", name="我们 · 起伏＋边缘修正", path=s + "clean.webp"),
-                     dict(id="input", name="输入", path=s + "input.webp"), dict(id="ae", name="Any-to-Bokeh 误差 ×6", path=s + "atb-error.webp"), dict(id="fe", name="现有版本误差 ×6", path=s + "flat-error.webp"), dict(id="ce", name="修正版误差 ×6", path=s + "clean-error.webp")]),
+             note="留出场景，未参与训练。Any-to-Bokeh 的输入是同一帧重复成的静止短视频，虚化强度逐场取最接近真值的一档。我们的两版在这里都带主体起伏。误差图越暗越接近真值。",
+             panels=[dict(id="truth", name="光学真值", path=s + "truth.webp"), dict(id="atb", name="Any-to-Bokeh（最优强度）", path=s + "atb.webp"), dict(id="clean", name="我们 · 默认版", path=s + "clean.webp"), dict(id="also", name="我们 · 抗错位新权重", path=s + "also.webp"),
+                     dict(id="input", name="输入", path=s + "input.webp"), dict(id="ae", name="Any-to-Bokeh 误差 ×6", path=s + "atb-error.webp"), dict(id="ce", name="默认版误差 ×6", path=s + "clean-error.webp"), dict(id="ne", name="新权重误差 ×6", path=s + "also-error.webp")]),
     ]
     (out / "data.json").write_text(json.dumps(dict(title="与 Any-to-Bokeh 对照", tabs=tabs), ensure_ascii=False))
     shutil.copy(Path(__file__).with_name("relief_page.html"), out / "index.html")

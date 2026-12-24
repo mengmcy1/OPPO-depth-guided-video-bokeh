@@ -131,6 +131,7 @@ def evaluate(args):
         step_renderer=step,
         separate_occluder=True,
         surface_video=aux,
+        repair_borders=False,  # compared with archived frames
     )
     past = None
     rows = []

@@ -11,11 +11,9 @@ import numpy as np
 import torch
 
 from src.ff_alpha import distance
-from src.ff_backing_range import bounded_backing
-from src.ff_depth_edges import settle_backing
 from src.ff_disparity import RADIUS as CONTROL
 from src.ff_exposure_query import ExposureQuery
-from src.ff_gap_fill import fill_gaps
+from src.ff_layer_repair import repair_layers
 from src.ff_quadrature import pupil
 from src.ff_ownership import OwnershipNet, refine
 from src.ff_query_flow import bidirectional_pairs
@@ -42,12 +40,6 @@ def schedule(name, c, j, count):
     first, last = 4, count - 5
     t = min(1.0, max(0.0, (j - first) / (last - first)))
     return float(c.scale / c.radius) * t * t * (3 - 2 * t)
-
-
-def repaired(scene, dist, radius):
-    """Three edge repairs: silhouette colours, in-between depths, gaps at backing steps."""
-    clean = bounded_backing(scene, dist, size=41, reach=8.0)
-    return fill_gaps(settle_backing(clean, radius, window=3, rounds=1))
 
 
 def signals(rgb, c, j):
@@ -79,6 +71,8 @@ def run(args):
     raft = load_raft()
     disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
     reader = {"flat": restore(ExposureQuery(), args.query)}
+    if args.also:
+        reader["also"] = restore(ExposureQuery(), args.also)
     relief = {r: restore(ReliefNet(), args.relief / r / "ema.pt") for r in args.runs}
     owner = restore(OwnershipNet(), args.ownership) if args.ownership else None
     gain = {p: v["main"]["gain"] for p, v in json.loads(args.gain.read_text()).items() if p in args.priors} if args.gain else {}
@@ -100,7 +94,7 @@ def run(args):
                 correct(args, k, rgb, cams, owner)
                 if args.masks_only:
                     continue
-            arms = ["flat", *relief] + (["clean"] if args.clean else [])
+            arms = ["flat", *relief] + (["clean"] + (["also"] if args.also else []) if args.clean else [])
             steps = {(p, m): StepRenderer(args.steps, disk, 0.8 * CONTROL, c.radius, 1.5 * c.radius) for p, c in cams.items() for m in arms}
             log = {p: [] for p in cams}
             jobs = []
@@ -108,12 +102,15 @@ def run(args):
                 jobs.append(io.submit(store, args.out / k / "input" / f"{j:05}.png", rgb[j]))
                 for p, c in cams.items():
                     post = None if args.extension else posts(args, k, p, c, rgb, j)
-                    scene = dict(states(nets, head, reader, rgb, c, j, flow, pool))["flat"]
+                    found = dict(states(nets, head, reader, rgb, c, j, flow, pool))
+                    scene = found["flat"]
                     scenes, row = {"flat": scene}, {}
                     if relief or args.clean:
                         x, signed, dist = signals(rgb, c, j)
                     if args.clean:
-                        scenes["clean"] = repaired(scene, dist, c.radius)
+                        scenes["clean"] = repair_layers(scene, dist, c.radius)
+                        if args.also:
+                            scenes["also"] = repair_layers(found["also"], dist, c.radius)
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
                         scenes[r] = apply(scene, h)
@@ -127,7 +124,7 @@ def run(args):
                     for m, s in scenes.items():
                         frozen_step(steps[p, m], j, rgb, c, s, flow)
                         # The repairs change depth of the backing, so blend relief against their own plane.
-                        plane = s if m == "clean" else scene
+                        plane = s if m in ("clean", "also") else scene
                         seen = lens_scene(s, plane, 1 - c.amount[j], c.radius, keep=0.0 if args.physical else 1.0)
                         im = render(seen, c, j, disk, steps[p, m], post, ("native",))["native"]
                         if cv2.absdiff(byte(integrate(s, 0.0, 0.0, disk[:1])), rgb[j]).max():
@@ -158,6 +155,7 @@ if __name__ == "__main__":
     c.add_argument("--earlier", type=Path)
     c.add_argument("--baseline", type=Path)
     c.add_argument("--lens", choices=("hold", "pull"), default="pull")
-    c.add_argument("--clean", action="store_true", help="Also render the flat scene with the three edge repairs")
+    c.add_argument("--clean", action="store_true", help="Also render the flat scene with the edge repairs")
+    c.add_argument("--also", type=Path, help="Second query weights, rendered with the repairs")
     c.add_argument("--physical", action="store_true", help="No sharpness protection for the tracked subject")
     run(c.parse_args())
