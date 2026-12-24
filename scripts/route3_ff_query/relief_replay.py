@@ -3,6 +3,7 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -12,9 +13,11 @@ import torch
 
 from src.ff_alpha import distance
 from src.ff_disparity import RADIUS as CONTROL
+from src.ff_edge_repair import SELECTED, repair_scene
 from src.ff_exposure_query import ExposureQuery
 from src.ff_layer_repair import repair_layers
 from src.ff_quadrature import pupil
+from src.ff_occluder_query import recover
 from src.ff_ownership import OwnershipNet, refine
 from src.ff_query_flow import bidirectional_pairs
 from src.ff_query_inference import restore
@@ -24,10 +27,10 @@ from src.ff_video_io import dump
 from src.ff_video_models import load_raft
 
 from .angular_video_replay import paired_old
-from .angular_video_scan import states
 from .continuity_inputs import parser
 from .continuity_render import frozen_step, posts
 from .cover_eval import read_heads
+from .edge_control import estimate
 from .motion_replay import Models
 from .near_distance import inputs, render
 from .step_real import byte, integrate
@@ -40,6 +43,16 @@ def schedule(name, c, j, count):
     first, last = 4, count - 5
     t = min(1.0, max(0.0, (j - first) / (last - first)))
     return float(c.scale / c.radius) * t * t * (3 - 2 * t)
+
+
+def scenes_and_bank(nets, head, readers, rgb, c, j, flow, pool):
+    """The deployed scene for every reader, and the backgrounds they were given."""
+    base, x, bank, hidden, opts = estimate(nets, head, rgb, c, j, flow, pool)
+    out = {}
+    for name, reader in readers.items():
+        scene = repair_scene(base, reader(base, x, bank)[0], c.masks, c.guide[j], c.anchors[j], c.scale, j, SELECTED, x=x, bank=bank)
+        out[name] = replace(recover(scene, *hidden), blocker_axes=opts["near_axes"]) if hidden else scene
+    return out, bank
 
 
 def signals(rgb, c, j):
@@ -90,6 +103,11 @@ def run(args):
             else:
                 rgb, cams, _ = paired_old(args, k)
             cams = {p: c for p, c in cams.items() if p in args.priors}
+            if args.openings and (args.openings / f"{k}.npz").exists():
+                # Focus and the depth gauge keep their original values.
+                masks = np.load(args.openings / f"{k}.npz")
+                for p, c in cams.items():
+                    c.masks = masks[p]
             if args.ownership:
                 correct(args, k, rgb, cams, owner)
                 if args.masks_only:
@@ -102,15 +120,15 @@ def run(args):
                 jobs.append(io.submit(store, args.out / k / "input" / f"{j:05}.png", rgb[j]))
                 for p, c in cams.items():
                     post = None if args.extension else posts(args, k, p, c, rgb, j)
-                    found = dict(states(nets, head, reader, rgb, c, j, flow, pool))
+                    found, bank = scenes_and_bank(nets, head, reader, rgb, c, j, flow, pool)
                     scene = found["flat"]
                     scenes, row = {"flat": scene}, {}
                     if relief or args.clean:
                         x, signed, dist = signals(rgb, c, j)
                     if args.clean:
-                        scenes["clean"] = repair_layers(scene, dist, c.radius)
+                        scenes["clean"] = repair_layers(scene, dist, c.radius, bank)
                         if args.also:
-                            scenes["also"] = repair_layers(found["also"], dist, c.radius)
+                            scenes["also"] = repair_layers(found["also"], dist, c.radius, bank)
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
                         scenes[r] = apply(scene, h)
@@ -146,6 +164,7 @@ if __name__ == "__main__":
     c.add_argument("--query", type=Path, required=True)
     c.add_argument("--relief", type=Path, required=True)
     c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
+    c.add_argument("--openings", type=Path, help="Tracked masks per clip and prior from src.ff_track_openings")
     c.add_argument("--masks-only", action="store_true", help="Store corrected masks without rendering")
     c.add_argument("--gain", type=Path, help="Also render at the aperture that matches Any-to-Bokeh's measured blur")
     c.add_argument("--runs", nargs="*", default=[])

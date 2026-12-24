@@ -20,13 +20,12 @@ from src.ff_query_inference import RADIUS, decode, restore
 from src.ff_relief import ReliefNet, apply, lens_scene, predict
 from src.ff_video_io import dump
 
-from .angular_video_scan import states
 from .cover_eval import read_heads
 from .motion_replay import TIMES, Capture, Models, flow_path, images
 from .motion_scores import regions
 from .motion_variants import PRIORS
 from .order_measure import measured
-from .relief_replay import signals
+from .relief_replay import scenes_and_bank, signals
 
 
 @torch.inference_mode()
@@ -52,12 +51,13 @@ def run(args):
                 c.scale = c.radius = RADIUS
                 for pos, j in enumerate(TIMES):
                     flow = np.load(flow_path(args.archive, code, j), mmap_mode="c")
-                    scene = dict(states(nets, head, reader, raw, c, j, flow, pool))["flat"]
+                    found, bank = scenes_and_bank(nets, head, reader, raw, c, j, flow, pool)
+                    scene = found["flat"]
                     x, signed, dist = signals(raw, c, j)
                     h, _ = predict(net, scene, x, signed, dist, c.scale, c.radius)
                     full = apply(scene, h)
                     t = float(c.amount[j])
-                    arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repair_layers(scene, dist, c.radius)}
+                    arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repair_layers(scene, dist, c.radius, bank)}
                     masks = regions(labels, pos)
                     for n, s in arms.items():
                         im = decode(s, t, disk, "adaptive", True, radius=c.radius)

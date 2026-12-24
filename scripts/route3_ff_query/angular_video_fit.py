@@ -10,6 +10,7 @@ import json
 import math
 import random
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -21,7 +22,7 @@ from src.ff_exposure_query import ExposureQuery
 from src.ff_optical_gs import display
 from src.ff_query_inference import restore
 from src.ff_query_surfaces import render
-from src.ff_shutter import ShutterPlate
+from src.ff_shutter import ShutterPlate, donor, feasible
 from src.ff_video_io import dump
 
 from . import data as queries
@@ -85,6 +86,34 @@ def misplaced(bank, limit, generator):
     return out.reshape(b, k, c, h, w).to(bank.dtype if bank.is_floating_point() else torch.float32)
 
 
+def haloed(base, x, strength, generator):
+    """False opacity outside the mask, as the single-frame plate leaves it on real clips.
+
+    Background that resembles the subject, such as dry grass next to an arm, comes
+    out half opaque and carries its own texture. Other frames show what is really
+    there. The picture through a closed aperture does not change.
+    """
+    distance = (x[:, 4:5].float() - 128) / 5
+    raw = base.fg + (1 - base.alpha) * base.bg
+    n, _, h, w = raw.shape
+
+    def draw(*shape):
+        return torch.rand(shape, device=raw.device, generator=generator)
+
+    subject, seen = donor(raw, distance > 3, 25)
+    ground, _ = donor(raw, distance < -3, 25)
+    alike = torch.exp(-(display(raw) - display(subject)).square().mean(1, keepdim=True) / 0.03) * (seen > 0.02)
+    patch = F.interpolate(draw(n, 1, 5, 5), (h, w), mode="bicubic", align_corners=True)
+    patch = ((patch - 0.45) * 4).clamp(0, 1)
+    ramp = (1 + distance / (4 + 10 * draw(n, 1, 1, 1))).clamp(0, 1) * (distance < 0)
+    on = (draw(n, 1, 1, 1) < 0.6).float()
+    extra = on * strength * draw(n, 1, 1, 1) * patch * ramp * (0.3 + 0.7 * alike)
+    alpha = 1 - (1 - base.alpha) * (1 - extra)
+    backing, front = feasible(raw, torch.lerp(base.bg, ground, 0.6 * draw(n, 1, 1, 1)), alpha)
+    edit = extra > 1e-3
+    return replace(base, alpha=torch.where(edit, alpha, base.alpha), bg=torch.where(edit, backing, base.bg), fg=torch.where(edit, front, base.fg))
+
+
 def source_items(args, need_rgb):
     names, _ = setup(args)
     queries.DEST = args.banks
@@ -121,6 +150,8 @@ def run(args):
     plate = restore(ShutterPlate(), args.portable / "plate.pt").requires_grad_(args.update_plate)
     plate.train(args.update_plate)
     model = restore(ExposureQuery(), args.portable / "motion.pt").train()
+    if args.clear:
+        model.add_clear()
     root = args.out / ("motion-probe" if args.probe else "motion") / (args.kind + args.suffix)
     root.mkdir(parents=True)
     steps = args.steps
@@ -144,6 +175,9 @@ def run(args):
         recipe="relative_rgb",
         project="adaptive",
         misalign=args.misalign,
+        halo=args.halo,
+        cover_weight=args.cover_weight,
+        clear=args.clear,
     )
     dump(root / "config.json", cfg)
     print(cfg, flush=True)
@@ -155,7 +189,8 @@ def run(args):
 
         extra = copy(normal)
         extra.rng = np.random.default_rng(args.seed + 2)
-    groups = [dict(params=list(model.parameters()))]
+    fresh = list(model.clear.parameters()) if args.clear else []
+    groups = [dict(params=[p for p in model.parameters() if all(p is not q for q in fresh)] + fresh)]
     if args.update_plate:
         groups.append(dict(params=list(plate.parameters())))
     params = [w for group in groups for w in group["params"]]
@@ -186,8 +221,9 @@ def run(args):
                 x, base, bank = batch[:3]
                 if args.misalign:
                     bank = misplaced(bank, args.misalign, noise)
-                prediction = model(base, x, bank)
+                prediction = model(haloed(base, x, args.halo, noise) if args.halo else base, x, bank)
                 loss, terms = objective(prediction, batch, "adaptive", nodes)
+                loss = loss + args.cover_weight * terms["coverage"]
             else:
                 if not todo:
                     todo = list(data)
@@ -205,10 +241,11 @@ def run(args):
                 target = queries.targets(k, item.last_crop, x)
                 if args.misalign:
                     bank = misplaced(bank, args.misalign, noise)
-                pred = model(base, x, bank)[0]
+                pred = model(haloed(base, x, args.halo, noise) if args.halo else base, x, bank)[0]
                 choice = rng.randrange(2)
                 indices = [choice, 3 - choice]
                 loss, terms = camera_loss(pred, base, batch[2][indices], batch[3][indices], y, target, nodes)
+                loss = loss + args.cover_weight * terms["cover"]
                 slots = view_rng.sample(range(4), 2)
                 slots = slots + [k0 + 4 for k0 in slots]
                 plan.append([idx, *item.last_crop, choice, *slots])
@@ -270,6 +307,9 @@ if __name__ == "__main__":
     cli.add_argument("--steps", type=int, default=2640)
     cli.add_argument("--lr", type=float, default=0.0001)
     cli.add_argument("--misalign", type=float, default=0.0, help="Largest displacement of the retrieved backgrounds in pixels")
+    cli.add_argument("--halo", type=float, default=0.0, help="Largest false opacity added outside the mask of the input layers")
+    cli.add_argument("--clear", action="store_true", help="Add the output that removes false opacity completely")
+    cli.add_argument("--cover-weight", type=float, default=0.0, help="Extra weight on the opacity error")
     cli.add_argument("--suffix", default="")
     cli.add_argument("--probe", type=int, default=0)
     cli.add_argument("--seed", type=int, default=122326)

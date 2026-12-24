@@ -88,7 +88,7 @@ def run(args):
         if args.matte:
             arms = {"fill": dict(fill=True)}
             unit_px, start = float(s.command[0, 1]), scenes["pred"]
-            finish = lambda v: settle_backing(bounded_backing(v, s.dist), unit_px, window=3, rounds=1)  # noqa: E731
+            finish = lambda v: settle_backing(bounded_backing(v, s.dist, s.bank), unit_px, window=3, rounds=1)  # noqa: E731
             scenes = {"pred": start, "repair": finish(start), "flatrepair": finish(s.base)}
             truth_alpha = torch.as_tensor(np.array(s.item.y[:, :, 0]), device="cuda").float()
             band = (s.dist[0, 0].abs() < 12) & torch.isfinite(truth_alpha)

@@ -197,5 +197,5 @@ def motion_scenes(
             from .ff_layer_repair import repair_layers
 
             field = torch.as_tensor(distance(mask[j]).clip(-120, 120), device=current.alpha.device)[None, None]
-            current = repair_layers(current, field.float(), RADIUS)
+            current = repair_layers(current, field.float(), RADIUS, bank)
         yield j, current

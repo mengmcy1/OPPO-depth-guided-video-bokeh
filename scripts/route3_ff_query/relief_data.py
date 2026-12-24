@@ -42,6 +42,7 @@ class Scene:
     solid: torch.Tensor
     command: torch.Tensor  # near and far focus at f/1.4 and f/2, in the same gauge
     scale: torch.Tensor  # global reliability cues
+    bank: torch.Tensor  # backgrounds retrieved from other frames
     span: float  # blur radius in pixels between subject and backing at f/1.4
 
 
@@ -68,7 +69,8 @@ def load(name, masks, plate, query, member=None):
     dist = torch.as_tensor(distance(front), device="cuda")[None, None].clamp(-120, 120)
     rgb = x[:, :3].float() / 255
     first = layers(split_image(plate, rgb, dist, signed, float(near[0]), 0.8 * STRENGTH, extend=False))
-    base = query(first, x, queries.load_bank(name, FULL, x, "long"))[0]
+    bank = queries.load_bank(name, FULL, x, "long")
+    base = query(first, x, bank)[0]
 
     y = torch.as_tensor(np.array(item.y), device="cuda").float().permute(2, 0, 1)
     offset, strength = item.meta["lens"] / item.meta["focus"][1], item.meta["strength"]
@@ -88,7 +90,7 @@ def load(name, masks, plate, query, member=None):
     height = torch.where(valid, (z - top) / gap, torch.zeros_like(z))[None, None]
     if not torch.isfinite(height).all():
         raise FloatingPointError(name)
-    return Scene(name, item, x, rgb, signed, dist, base, height, actor[None, None], command, scale_cues(signed, dist, RADIUS), float(command[0, 1]))
+    return Scene(name, item, x, rgb, signed, dist, base, height, actor[None, None], command, scale_cues(signed, dist, RADIUS), bank, float(command[0, 1]))
 
 
 def extended(scene):

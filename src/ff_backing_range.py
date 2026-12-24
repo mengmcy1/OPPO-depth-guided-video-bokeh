@@ -14,6 +14,7 @@ import torch
 from torch.nn import functional as F
 
 from .aperture_renderer import srgb_to_linear
+from .ff_background_match import colour_distance
 from .ff_optical_gs import display
 from .ff_relief import _box
 
@@ -39,11 +40,13 @@ def matting_opacity(raw, front, backing):
     return ((raw - backing) * line).sum(1, keepdim=True) / line.square().sum(1, keepdim=True).clamp_min(1e-4)
 
 
-def bounded_backing(scene, distance, *, size=21, slack=0.03, clear=3.0, reach=5.0, front_slack=0.08, matting=True):
+def bounded_backing(scene, distance, bank=None, *, size=21, slack=0.03, clear=3.0, reach=5.0, front_slack=0.08, matting=True):
     """Edit only silhouette pixels whose backing leaves the local colour range.
 
     The colour moved to the front must also look like the solid subject nearby.
     Otherwise it is another object next to the silhouette, and nothing changes.
+    Two pixels outside the mask and beyond, a pixel that other frames show as
+    background stays there. Tracked masks often miss the last pixel or two.
     """
     raw = scene.fg + (1 - scene.alpha) * scene.bg
     shown = display(scene.bg)
@@ -66,6 +69,10 @@ def bounded_backing(scene, distance, *, size=21, slack=0.03, clear=3.0, reach=5.
         colour = display((front / alpha.clamp_min(1e-4)).clamp(0, 1))
         alike = ((colour >= low - front_slack) & (colour <= high + front_slack)).all(1, keepdim=True)
         edit = edit & known & alike & (distance.abs() < reach)
+    if bank is not None:
+        # One chance match covers a whole search disc. Ask for most of a larger window.
+        found = _box((colour_distance(display(raw), bank) < 0.05).float(), 11) > 0.6
+        edit = edit & ~((distance < -2) & found)
     return replace(
         scene,
         fg=torch.where(edit, front, scene.fg),

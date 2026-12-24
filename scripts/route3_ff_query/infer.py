@@ -6,8 +6,8 @@ normalized coordinates on the first frame. For example:
 
   python -m route3_ff_query.infer input.mp4 outputs/new-clip --point .5 .45 --scales 1 1.5
 
-Learned weights default to models/ours/query/portable. Use --weights to
-reproduce a particular export. The third-party bundles default to the
+Learned weights default to models/ours/query/misalign-20261224. Use --weights
+to reproduce a particular export, such as models/ours/query/portable. The third-party bundles default to the
 project's sibling third_party directory. See --help for individual overrides.
 
 The motion path uses relative depth. The output aperture is specified relative
@@ -22,6 +22,10 @@ and a focus command, matching the controlled benchmark.
 Each finished scene has its borders cleaned: subject colour leaves the backing,
 in-between depths join a surface, and gaps at depth steps show the far side. The closed-aperture picture is unchanged. Use --raw-borders
 for the earlier output.
+
+--open-gaps tracks the subject a second time from the frame whose openings are
+clearest, and opens the same gaps in the other frames when the depth agrees. A
+wheel tracked as a solid disc otherwise keeps the scenery behind it sharp.
 
 Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
@@ -73,7 +77,7 @@ from src.ff_video_models import dp2_disparity, load_dp2, require_file
 from src.ff_video_priors import choose_prior, dp_lens_candidate, focus_pull, lens_profile, quantize
 from src.ff_video_subjects import track_subject
 
-from .assets import PORTABLE, add_paths
+from .assets import DEFAULT, PORTABLE, add_paths
 
 
 class VideoControls(NamedTuple):
@@ -94,7 +98,7 @@ class VideoControls(NamedTuple):
 
 
 def file(args, key):
-    directory = args.weights if args.weights is not None else PORTABLE
+    directory = args.weights if args.weights is not None else DEFAULT
     return require_file(directory / f"{key}.pt")
 
 
@@ -149,6 +153,7 @@ def controls(args, rgb, roi):
             dino_checkpoint=args.dinov2_checkpoint,
             sam_bundle=args.sam2_root or args.third_party / "ext-sam2-20261216",
             sam_checkpoint=args.sam2_checkpoint,
+            open_gaps=args.open_gaps,
         )
         if gate is not None:
             diagnostic["track_gate"] = gate
@@ -571,6 +576,8 @@ if __name__ == "__main__":
                    help="Estimate local foreground coverage and the color behind an accepted motion occluder")
     sep.add_argument("--separate-exterior",action="store_true",
                      help="Apply the two-material color correction away from subject support only")
+    p.add_argument("--open-gaps", action="store_true",
+                   help="Keep openings in the tracked subject, such as a wheel, consistent over the clip")
     p.add_argument("--raw-borders", action="store_true",
                    help="Skip the default clean-up of backing colours and depth steps")
     p.add_argument("--repair-edges", action="store_true",

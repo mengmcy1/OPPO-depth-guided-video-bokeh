@@ -1,0 +1,579 @@
+{
+ "date": "2026-12-24",
+ "default_change": "User approved models/ours/query/misalign-20261224 as the default query weights. The frozen first export stays in models/ours/query/portable.",
+ "candidate": {
+  "weights": "models/ours/query/evidence-20261224",
+  "option": "--open-gaps",
+  "status": "Awaiting the user's viewing. Not the default."
+ },
+ "arm_cause": "The single-frame plate leaves a halo outside the mask. It is stronger where the scenery resembles the subject, such as dry grass beside an arm. The query could lower opacity by about 0.24 at most, so grass tufts stayed sharp.",
+ "arm_fix": "33 added parameters let the query clear opacity completely, only where the pixel's colour is found in another frame. Trained 6000 steps with displaced backgrounds and false halos. Retrieved candidates that disagree with the visible scenery (mean error 0.11 or more) are dropped as a whole.",
+ "first_repair_change": "More than two pixels outside the mask, a pixel is not turned into subject when most of an 11 px window is found in other frames.",
+ "wheel_cause": "The click-prompted SAM 2.1 track fills the motorbike's wheels in most frames and opens them in a few, so forest and sky inside the wheel stayed sharp and flickered.",
+ "wheel_fix": "src/ff_track_openings.py tracks again, both ways, from the frame with the clearest openings, up to three rounds. It only opens the inside of the original mask, and only where depth is nearer the scenery than the subject.",
+ "validation": {
+  "approved vs noveto static": {
+   "near_full": {
+    "before": 39.636,
+    "after": 39.651,
+    "gain": 0.015,
+    "ci95": [
+     0.002,
+     0.036
+    ],
+    "better": 2,
+    "worse": 0,
+    "n": 30
+   },
+   "near_edge": {
+    "before": 32.528,
+    "after": 32.552,
+    "gain": 0.023,
+    "ci95": [
+     0.002,
+     0.058
+    ],
+    "better": 2,
+    "worse": 3,
+    "n": 30
+   },
+   "far_full": {
+    "before": 39.452,
+    "after": 39.457,
+    "gain": 0.005,
+    "ci95": [
+     -0.014,
+     0.025
+    ],
+    "better": 2,
+    "worse": 1,
+    "n": 30
+   },
+   "far_weighted": {
+    "before": 32.308,
+    "after": 32.286,
+    "gain": -0.022,
+    "ci95": [
+     -0.063,
+     -0.002
+    ],
+    "better": 0,
+    "worse": 4,
+    "n": 30
+   },
+   "far_edge": {
+    "before": 32.948,
+    "after": 32.956,
+    "gain": 0.007,
+    "ci95": [
+     -0.029,
+     0.047
+    ],
+    "better": 4,
+    "worse": 2,
+    "n": 30
+   },
+   "middle_full": {
+    "before": 38.898,
+    "after": 38.893,
+    "gain": -0.004,
+    "ci95": [
+     -0.011,
+     0.003
+    ],
+    "better": 0,
+    "worse": 1,
+    "n": 30
+   }
+  },
+  "approved vs noveto synthetic vda": {
+   "full": {
+    "before": 31.15,
+    "after": 31.15,
+    "gain": -0.0,
+    "ci95": [
+     -0.0,
+     0.0
+    ],
+    "better": 0,
+    "worse": 0,
+    "n": 48
+   },
+   "weighted": {
+    "before": 28.967,
+    "after": 28.967,
+    "gain": 0.001,
+    "ci95": [
+     -0.001,
+     0.003
+    ],
+    "better": 1,
+    "worse": 1,
+    "n": 48
+   },
+   "ob": {
+    "before": 28.7,
+    "after": 28.7,
+    "gain": 0.0,
+    "ci95": [
+     -0.001,
+     0.001
+    ],
+    "better": 1,
+    "worse": 1,
+    "n": 48
+   }
+  },
+  "approved vs noveto synthetic dpL": {
+   "full": {
+    "before": 31.459,
+    "after": 31.459,
+    "gain": -0.0,
+    "ci95": [
+     -0.0,
+     0.0
+    ],
+    "better": 1,
+    "worse": 0,
+    "n": 48
+   },
+   "weighted": {
+    "before": 28.072,
+    "after": 28.071,
+    "gain": -0.001,
+    "ci95": [
+     -0.003,
+     0.002
+    ],
+    "better": 2,
+    "worse": 1,
+    "n": 48
+   },
+   "ob": {
+    "before": 27.94,
+    "after": 27.939,
+    "gain": -0.0,
+    "ci95": [
+     -0.002,
+     0.001
+    ],
+    "better": 1,
+    "worse": 1,
+    "n": 48
+   }
+  },
+  "candidate vs approved static": {
+   "near_full": {
+    "before": 39.651,
+    "after": 39.622,
+    "gain": -0.029,
+    "ci95": [
+     -0.328,
+     0.356
+    ],
+    "better": 12,
+    "worse": 13,
+    "n": 30
+   },
+   "near_edge": {
+    "before": 32.552,
+    "after": 32.519,
+    "gain": -0.033,
+    "ci95": [
+     -0.239,
+     0.205
+    ],
+    "better": 12,
+    "worse": 11,
+    "n": 30
+   },
+   "far_full": {
+    "before": 39.457,
+    "after": 39.537,
+    "gain": 0.08,
+    "ci95": [
+     -0.153,
+     0.329
+    ],
+    "better": 11,
+    "worse": 8,
+    "n": 30
+   },
+   "far_weighted": {
+    "before": 32.286,
+    "after": 32.407,
+    "gain": 0.12,
+    "ci95": [
+     -0.084,
+     0.4
+    ],
+    "better": 19,
+    "worse": 11,
+    "n": 30
+   },
+   "far_edge": {
+    "before": 32.956,
+    "after": 33.066,
+    "gain": 0.11,
+    "ci95": [
+     -0.054,
+     0.268
+    ],
+    "better": 16,
+    "worse": 11,
+    "n": 30
+   },
+   "middle_full": {
+    "before": 38.893,
+    "after": 38.723,
+    "gain": -0.17,
+    "ci95": [
+     -0.361,
+     -0.025
+    ],
+    "better": 6,
+    "worse": 15,
+    "n": 30
+   }
+  },
+  "candidate vs approved synthetic vda": {
+   "full": {
+    "before": 31.15,
+    "after": 31.151,
+    "gain": 0.002,
+    "ci95": [
+     -0.001,
+     0.005
+    ],
+    "better": 1,
+    "worse": 2,
+    "n": 48
+   },
+   "weighted": {
+    "before": 28.967,
+    "after": 28.972,
+    "gain": 0.005,
+    "ci95": [
+     -0.019,
+     0.024
+    ],
+    "better": 11,
+    "worse": 15,
+    "n": 48
+   },
+   "ob": {
+    "before": 28.7,
+    "after": 28.698,
+    "gain": -0.002,
+    "ci95": [
+     -0.017,
+     0.01
+    ],
+    "better": 10,
+    "worse": 13,
+    "n": 48
+   }
+  },
+  "candidate vs approved synthetic dpL": {
+   "full": {
+    "before": 31.459,
+    "after": 31.457,
+    "gain": -0.001,
+    "ci95": [
+     -0.005,
+     0.001
+    ],
+    "better": 2,
+    "worse": 9,
+    "n": 48
+   },
+   "weighted": {
+    "before": 28.071,
+    "after": 28.058,
+    "gain": -0.013,
+    "ci95": [
+     -0.055,
+     0.014
+    ],
+    "better": 14,
+    "worse": 17,
+    "n": 48
+   },
+   "ob": {
+    "before": 27.939,
+    "after": 27.925,
+    "gain": -0.015,
+    "ci95": [
+     -0.041,
+     0.003
+    ],
+    "better": 9,
+    "worse": 16,
+    "n": 48
+   }
+  },
+  "candidate vs original static": {
+   "near_full": {
+    "before": 39.544,
+    "after": 39.622,
+    "gain": 0.078,
+    "ci95": [
+     -0.08,
+     0.291
+    ],
+    "better": 12,
+    "worse": 10,
+    "n": 30
+   },
+   "near_edge": {
+    "before": 32.497,
+    "after": 32.519,
+    "gain": 0.022,
+    "ci95": [
+     -0.135,
+     0.164
+    ],
+    "better": 13,
+    "worse": 12,
+    "n": 30
+   },
+   "far_full": {
+    "before": 39.376,
+    "after": 39.537,
+    "gain": 0.161,
+    "ci95": [
+     0.047,
+     0.326
+    ],
+    "better": 14,
+    "worse": 8,
+    "n": 30
+   },
+   "far_weighted": {
+    "before": 32.218,
+    "after": 32.407,
+    "gain": 0.188,
+    "ci95": [
+     -0.098,
+     0.62
+    ],
+    "better": 22,
+    "worse": 7,
+    "n": 30
+   },
+   "far_edge": {
+    "before": 32.861,
+    "after": 33.066,
+    "gain": 0.204,
+    "ci95": [
+     0.082,
+     0.36
+    ],
+    "better": 18,
+    "worse": 7,
+    "n": 30
+   },
+   "middle_full": {
+    "before": 38.76,
+    "after": 38.723,
+    "gain": -0.037,
+    "ci95": [
+     -0.104,
+     0.03
+    ],
+    "better": 10,
+    "worse": 14,
+    "n": 30
+   }
+  },
+  "candidate vs original synthetic vda": {
+   "full": {
+    "before": 31.149,
+    "after": 31.151,
+    "gain": 0.002,
+    "ci95": [
+     -0.001,
+     0.006
+    ],
+    "better": 3,
+    "worse": 6,
+    "n": 48
+   },
+   "weighted": {
+    "before": 28.93,
+    "after": 28.972,
+    "gain": 0.041,
+    "ci95": [
+     -0.0,
+     0.092
+    ],
+    "better": 20,
+    "worse": 18,
+    "n": 48
+   },
+   "ob": {
+    "before": 28.682,
+    "after": 28.698,
+    "gain": 0.016,
+    "ci95": [
+     -0.006,
+     0.037
+    ],
+    "better": 14,
+    "worse": 17,
+    "n": 48
+   }
+  },
+  "candidate vs original synthetic dpL": {
+   "full": {
+    "before": 31.459,
+    "after": 31.457,
+    "gain": -0.002,
+    "ci95": [
+     -0.007,
+     0.001
+    ],
+    "better": 2,
+    "worse": 12,
+    "n": 48
+   },
+   "weighted": {
+    "before": 28.067,
+    "after": 28.058,
+    "gain": -0.009,
+    "ci95": [
+     -0.071,
+     0.041
+    ],
+    "better": 15,
+    "worse": 19,
+    "n": 48
+   },
+   "ob": {
+    "before": 27.933,
+    "after": 27.925,
+    "gain": -0.009,
+    "ci95": [
+     -0.049,
+     0.018
+    ],
+    "better": 10,
+    "worse": 19,
+    "n": 48
+   }
+  }
+ },
+ "opacity_mae_synthetic": {
+  "approved": 0.1211,
+  "candidate": 0.101
+ },
+ "mean_frame_difference_12_clips_two_lenses": {
+  "approved": 15.892,
+  "candidate": 15.89,
+  "largest_rise_of_one_clip": 0.031
+ },
+ "openings_50_real_clips_two_priors": {
+  "changed": {
+   "boat dpL": {
+    "prompt_frames_from_1": [
+     23,
+     2
+    ],
+    "opened_share_mean": 0.027,
+    "opened_share_max": 0.0389,
+    "frames_above_0_3_percent": 25
+   },
+   "boat vda": {
+    "prompt_frames_from_1": [
+     23,
+     2,
+     3
+    ],
+    "opened_share_mean": 0.0324,
+    "opened_share_max": 0.0505,
+    "frames_above_0_3_percent": 25
+   },
+   "motocross-bumps dpL": {
+    "prompt_frames_from_1": [
+     25
+    ],
+    "opened_share_mean": 0.0004,
+    "opened_share_max": 0.0038,
+    "frames_above_0_3_percent": 1
+   },
+   "motocross-jump dpL": {
+    "prompt_frames_from_1": [
+     25,
+     17
+    ],
+    "opened_share_mean": 0.0728,
+    "opened_share_max": 0.1833,
+    "frames_above_0_3_percent": 17
+   },
+   "motocross-jump vda": {
+    "prompt_frames_from_1": [
+     25,
+     17
+    ],
+    "opened_share_mean": 0.07,
+    "opened_share_max": 0.1833,
+    "frames_above_0_3_percent": 17
+   },
+   "parkour vda": {
+    "prompt_frames_from_1": [
+     6
+    ],
+    "opened_share_mean": 0.0003,
+    "opened_share_max": 0.0041,
+    "frames_above_0_3_percent": 1
+   }
+  },
+  "note": "Clips not listed change less than 0.3 percent of the subject in every frame. Checked by eye, no ground truth."
+ },
+ "motocross_mask_share_frames_17_to_23": {
+  "before": [
+   0.521,
+   0.538,
+   0.443,
+   0.516,
+   0.457,
+   0.507,
+   0.464
+  ],
+  "after": [
+   0.426,
+   0.457,
+   0.436,
+   0.437,
+   0.456,
+   0.471,
+   0.417
+  ]
+ },
+ "depth_position_0_scenery_1_subject": {
+  "motocross front wheel": [
+   -0.01,
+   0.05
+  ],
+  "motorbike rider's trousers": [
+   0.99,
+   1.3
+  ],
+  "breakdance cap": [
+   1.09,
+   1.84
+  ],
+  "note": "Without the depth check the trousers and the cap were wrongly opened. Range over the VDA and Depth Pro 2 L measurements taken before the check was written."
+ },
+ "closed_aperture": "Pixel-identical between the original weights with raw borders and the candidate with --open-gaps, on motocross-jump through the official command.",
+ "dropped": "Clearing opacity without colour evidence removed the goat's standing hair. A windowed credibility check left a hard step on the fender, replaced by one decision per candidate.",
+ "known_issues": [
+  "Middle focus on 30 static scenes is 0.17 dB lower than the approved weights.",
+  "breakdance frame 9 has tiny red specks in a black gap, dance-twirl frame 5 a few specks in the skirt corner.",
+  "boat: two posts 3 to 4 px wide blur with the scenery once the gaps are opened.",
+  "motocross-jump wheels stay filled before frame 8, and the rear wheel in some fast frames.",
+  "bmx-trees frame 16 keeps a very faint line on the tree.",
+  "Repairs do not cover the optional surface_video branch."
+ ],
+ "frame_numbers": "Counted from 1, as on the comparison page."
+}

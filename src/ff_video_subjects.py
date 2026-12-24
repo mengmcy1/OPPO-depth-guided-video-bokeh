@@ -93,9 +93,13 @@ def track(net, path, rgb, point):
 
 
 def track_subject(
-    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint
+    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint, open_gaps=False
 ):
-    """Select a prompt once, then track with a single SAM2 predictor for this clip."""
+    """Select a prompt once, then track with a single SAM2 predictor for this clip.
+
+    With open_gaps, a wheel or similar opening found in one frame is opened in the
+    others too. See ff_track_openings.
+    """
     automatic = point is None
     point = select_point(
         rgb, q, roi, point, subject, dino_repo=dino_repo, dino_checkpoint=dino_checkpoint
@@ -134,6 +138,12 @@ def track_subject(
         masks, lost, gate = resolve(rgb, single, masks, missed, lost, encoder, roi=roi)
         if not gate["use_expanded"]:
             point = point[0]
+    if open_gaps:
+        from .ff_track_openings import reopen
+
+        with torch.inference_mode():
+            masks, frames = reopen(instance, work_dir, rgb, masks, q)
+        gate = {**(gate or {}), "opened_from": frames}
     del instance
     torch.cuda.empty_cache()
     return point, masks, lost, gate

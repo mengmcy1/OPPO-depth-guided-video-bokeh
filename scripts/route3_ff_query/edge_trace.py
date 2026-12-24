@@ -93,7 +93,7 @@ def restrict_growth(base, proposal, preferred, dist):
 def read_query(net, base, x, bank):
     """Recover the unprojected colour and the two alpha terms before clipping."""
     captured = []
-    hook = net.fuse.register_forward_hook(lambda mod, args, out: captured.append(out))
+    hook = net.fuse[-1].register_forward_hook(lambda mod, args, out: captured.append(out))
     try:
         proposal, logits = net(base, x, bank)
     finally:

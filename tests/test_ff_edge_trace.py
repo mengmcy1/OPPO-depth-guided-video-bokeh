@@ -65,7 +65,7 @@ class EdgeTrace(unittest.TestCase):
         bank = torch.randint(1, 256, (1, 8, 10, 32, 32), dtype=torch.uint8)
         bank[:, :, 5, :, :4] = 0
         revised, preferred, fields = read_query(net, base, x, bank)
-        self.assertEqual(len(net.fuse._forward_hooks), 0)
+        self.assertEqual(len(net.fuse[-1]._forward_hooks), 0)
         fixed = net(base, x, bank, mode="fixed_coverage")[0]
         frozen = crossed(base, revised, preferred, 14)
         torch.testing.assert_close(frozen.fg, fixed.fg)

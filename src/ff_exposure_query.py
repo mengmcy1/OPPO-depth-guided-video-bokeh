@@ -7,6 +7,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .aperture_renderer import srgb_to_linear
+from .ff_background_match import colour_distance, credible
 from .ff_optical_gs import display, unpack
 from .ff_query_surfaces import conv, protect_backing
 from .ff_shutter import donor, feasible
@@ -28,8 +29,29 @@ class ExposureQuery(nn.Module):
         self.fuse = nn.Sequential(conv(32 + 8 + 8, 48), conv(48, 40, 2), conv(40, 32), nn.Conv2d(32, 17, 1))
         nn.init.zeros_(self.fuse[-1].weight)
         nn.init.zeros_(self.fuse[-1].bias)
+        self.clear = None
+        self._register_load_state_dict_pre_hook(self._match)
         with torch.no_grad():
             self.query.bias[-1] = 2.0
+
+    def _match(self, state, prefix, *_):
+        """Later exports carry an extra output. Build it only for them."""
+        if prefix + "clear.weight" in state and self.clear is None:
+            self.add_clear()
+
+    def add_clear(self):
+        """Let retrieved background remove false opacity completely.
+
+        The other two terms lower the opacity by about 0.24 at most. This one acts
+        only where the pixel's colour is found in another frame, so fine hair in
+        front of a different background is out of its reach. Starts near zero, so
+        an existing network behaves as before.
+        """
+        self.clear = nn.Conv2d(32, 1, 1)
+        nn.init.zeros_(self.clear.weight)
+        nn.init.constant_(self.clear.bias, -0.5)
+        self.clear.to(self.query.weight.device)
+        return self.clear
 
     def forward(self, layer, x, bank, *, mode="full"):
         rgb, q, distance, _ = unpack(x)
@@ -38,7 +60,13 @@ class ExposureQuery(nn.Module):
         # Use the image represented beneath a third, nearer object. Reusing
         # the unseparated source here would introduce a second copy of it.
         obs = layer.fg + (1 - p) * layer.bg
-        bank = bank.float() / 255
+        if self.clear is not None:
+            # A broken flow returns unrelated pieces. Drop candidates that already
+            # disagree with the picture where the background is visible.
+            with torch.no_grad():
+                keep = credible(display(obs), bank, distance).to(bank.dtype)
+            bank = torch.cat([bank[:, :, :5], bank[:, :, 5:6] * keep, bank[:, :, 6:]], 2)
+        source, bank = bank, bank.float() / 255
         color = bank[:, :, :3]
         contrast = color - rgb[:, None]
         back = display(layer.bg)
@@ -98,7 +126,8 @@ class ExposureQuery(nn.Module):
             ],
             1,
         )
-        delta = self.fuse(mix).float()
+        hidden = self.fuse[:-1](mix)
+        delta = self.fuse[-1](hidden).float()
         available = strength * ((distance + 16.0) / 10.0).clamp(0, 1)
         if layer.blocker is not None:
             available = available * (1.0 - layer.blocker[0][None, 3:4])
@@ -110,6 +139,10 @@ class ExposureQuery(nn.Module):
             + confidence
             * (0.24 * delta[:, 1:2].tanh() + 0.5 * delta[:, 2:3].sigmoid() * (a.clamp(0, 1) - p))
         ).clamp(0, 1)
+        if self.clear is not None:
+            with torch.no_grad():
+                found = torch.exp(-(colour_distance(display(obs), source) / 0.06).square())
+            revised = revised * (1 - confidence * found * (8 * self.clear(hidden).float()).sigmoid())
         if mode == "fixed_coverage":
             revised = p
         if mode == "shape_only":
