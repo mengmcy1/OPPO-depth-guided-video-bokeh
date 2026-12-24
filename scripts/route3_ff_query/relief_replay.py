@@ -1,0 +1,140 @@
+"""Real clips with and without subject relief. Everything else in the video path is identical."""
+
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+
+from src.ff_alpha import distance
+from src.ff_disparity import RADIUS as CONTROL
+from src.ff_exposure_query import ExposureQuery
+from src.ff_quadrature import pupil
+from src.ff_ownership import OwnershipNet, refine
+from src.ff_query_flow import bidirectional_pairs
+from src.ff_query_inference import restore
+from src.ff_relief import ReliefNet, apply, lens_scene, predict
+from src.ff_step_inference import StepRenderer
+from src.ff_video_io import dump
+from src.ff_video_models import load_raft
+
+from .angular_video_replay import paired_old
+from .angular_video_scan import states
+from .continuity_inputs import parser
+from .continuity_render import frozen_step, posts
+from .cover_eval import read_heads
+from .motion_replay import Models
+from .near_distance import inputs, render
+from .step_real import byte, integrate
+
+
+def schedule(name, c, j, count):
+    """Blur-radius distance between focus and subject, over the lens radius."""
+    if name == "hold":
+        return 0.0
+    first, last = 4, count - 5
+    t = min(1.0, max(0.0, (j - first) / (last - first)))
+    return float(c.scale / c.radius) * t * t * (3 - 2 * t)
+
+
+def signals(rgb, c, j):
+    x = torch.as_tensor(rgb[j].copy(), device="cuda").permute(2, 0, 1)[None].float() / 255
+    signed = 0.8 * CONTROL * (torch.as_tensor(c.guide[j].copy(), device="cuda")[None, None].float() - float(c.anchors[j]))
+    dist = torch.as_tensor(distance(c.masks[j]), device="cuda")[None, None].clamp(-120, 120)
+    return x, signed, dist
+
+
+def correct(args, k, rgb, cams, net):
+    """Replace the tracked masks. Focus and the depth gauge keep their original values."""
+    for p, c in cams.items():
+        new = []
+        for j in range(len(rgb)):
+            x, signed, dist = signals(rgb, c, j)
+            new.append(refine(net, x, signed * (1 / c.scale), dist, factor=2)[0, 0].cpu().numpy())
+        path = args.out / k / p
+        path.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path / "masks.npz", old=np.packbits(np.stack(c.masks), -1), new=np.packbits(np.stack(new), -1))
+        c.masks = np.stack(new)
+
+
+@torch.inference_mode()
+def run(args):
+    cv2.setNumThreads(1)
+    torch.set_num_threads(2)
+    nets = Models()
+    head = read_heads(args.archive / "models", ["motion_gs"])["motion_gs"][0]
+    raft = load_raft()
+    disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
+    reader = {"flat": restore(ExposureQuery(), args.query)}
+    relief = {r: restore(ReliefNet(), args.relief / r / "ema.pt") for r in args.runs}
+    owner = restore(OwnershipNet(), args.ownership) if args.ownership else None
+    start = time.monotonic()
+
+    def store(path, im):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not cv2.imwrite(str(path), im[:, :, ::-1], [cv2.IMWRITE_PNG_COMPRESSION, 1]):
+            raise OSError(path)
+
+    with ThreadPoolExecutor(4) as pool, ThreadPoolExecutor(6) as io:
+        for k in args.clips:
+            if args.extension or args.earlier is None:
+                rgb, cams = inputs(args, k)
+            else:
+                rgb, cams, _ = paired_old(args, k)
+            cams = {p: c for p, c in cams.items() if p in args.priors}
+            if args.ownership:
+                correct(args, k, rgb, cams, owner)
+                if args.masks_only:
+                    continue
+            arms = ["flat", *relief]
+            steps = {(p, m): StepRenderer(args.steps, disk, 0.8 * CONTROL, c.radius, 1.5 * c.radius) for p, c in cams.items() for m in arms}
+            log = {p: [] for p in cams}
+            jobs = []
+            for j, _, flow in bidirectional_pairs(rgb, *raft):
+                jobs.append(io.submit(store, args.out / k / "input" / f"{j:05}.png", rgb[j]))
+                for p, c in cams.items():
+                    post = None if args.extension else posts(args, k, p, c, rgb, j)
+                    scene = dict(states(nets, head, reader, rgb, c, j, flow, pool))["flat"]
+                    scenes, row = {"flat": scene}, {}
+                    if relief:
+                        x, signed, dist = signals(rgb, c, j)
+                    for r, net in relief.items():
+                        h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
+                        scenes[r] = apply(scene, h)
+                        inside = dist > 0
+                        px = h * c.radius
+                        row[r] = [float(gate[inside].mean()) if inside.any() else 0.0, float(px[inside].abs().mean()) if inside.any() else 0.0]
+                        view = ((px[0, 0] / 3).clamp(-1, 1) * 127 + 128).byte().cpu().numpy()
+                        jobs.append(io.submit(store, args.out / k / p / f"{r}-height" / f"{j:05}.png", np.repeat(view[..., None], 3, 2)))
+                    log[p].append(dict(j=j, span=float(c.scale), **row))
+                    c.amount[j] = schedule(args.lens, c, j, len(rgb))
+                    for m, s in scenes.items():
+                        frozen_step(steps[p, m], j, rgb, c, s, flow)
+                        seen = lens_scene(s, scene, 1 - c.amount[j], c.radius, keep=0.0 if args.physical else 1.0)
+                        im = render(seen, c, j, disk, steps[p, m], post, ("native",))["native"]
+                        if cv2.absdiff(byte(integrate(s, 0.0, 0.0, disk[:1])), rgb[j]).max():
+                            raise ValueError(("Closed aperture changed", k, p, m, j))
+                        jobs.append(io.submit(store, args.out / k / p / m / f"{j:05}.png", im))
+            for job in jobs:
+                job.result()
+            dump(args.out / k / "log.json", log)
+            print(k, {p: {r: [round(float(np.mean([v[r][i] for v in rows])), 3) for i in (0, 1)] for r in relief} | {"span": round(rows[0]["span"], 2)} for p, rows in log.items()}, round(time.monotonic() - start, 1), flush=True)
+
+
+if __name__ == "__main__":
+    c = parser()
+    c.add_argument("--query", type=Path, required=True)
+    c.add_argument("--relief", type=Path, required=True)
+    c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
+    c.add_argument("--masks-only", action="store_true", help="Store corrected masks without rendering")
+    c.add_argument("--runs", nargs="*", default=[])
+    c.add_argument("--priors", nargs="+", default=["vda", "dpL"])
+    c.add_argument("--poles", type=Path, required=True)
+    c.add_argument("--extension", type=Path)
+    c.add_argument("--earlier", type=Path)
+    c.add_argument("--baseline", type=Path)
+    c.add_argument("--lens", choices=("hold", "pull"), default="pull")
+    c.add_argument("--physical", action="store_true", help="No sharpness protection for the tracked subject")
+    run(c.parse_args())

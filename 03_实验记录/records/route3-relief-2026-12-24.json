@@ -1,0 +1,1021 @@
+{
+ "date": "2026-12-24",
+ "question": "Does per-pixel relief on the tracked subject improve the layered Gaussian scene, and can depth correct the mask?",
+ "protocol": "30 internal held-out B scenes (not the sealed project test set), one frame, unmodified SAM 2.1 masks from box and points, focus calibrated by two label scalars shared by all arms, physical lens without subject protection. SSE-pooled dB, bootstrap over scenes.",
+ "default_changed": false,
+ "params_relief": 193222,
+ "static_vs_plane": {
+  "flat": {
+   "near_full": {
+    "db": 38.096,
+    "gain": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": 0,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 30.9,
+    "gain": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": 0,
+    "n": 30
+   },
+   "far_full": {
+    "db": 38.493,
+    "gain": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": 0,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.095,
+    "gain": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": 0,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 31.749,
+    "gain": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": 0,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 37.507,
+    "gain": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "wins": 0,
+    "n": 30
+   }
+  },
+  "flat_tent": {
+   "near_full": {
+    "db": 38.096,
+    "gain": -0.001,
+    "ci95": [
+     -0.046,
+     0.053
+    ],
+    "wins": 19,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 30.89,
+    "gain": -0.01,
+    "ci95": [
+     -0.065,
+     0.041
+    ],
+    "wins": 18,
+    "n": 30
+   },
+   "far_full": {
+    "db": 38.572,
+    "gain": 0.079,
+    "ci95": [
+     0.044,
+     0.133
+    ],
+    "wins": 26,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.298,
+    "gain": 0.203,
+    "ci95": [
+     0.102,
+     0.354
+    ],
+    "wins": 26,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 31.788,
+    "gain": 0.039,
+    "ci95": [
+     0.002,
+     0.089
+    ],
+    "wins": 21,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 37.531,
+    "gain": 0.024,
+    "ci95": [
+     -0.006,
+     0.065
+    ],
+    "wins": 24,
+    "n": 30
+   }
+  },
+  "measured": {
+   "near_full": {
+    "db": 35.151,
+    "gain": -2.945,
+    "ci95": [
+     -5.342,
+     0.298
+    ],
+    "wins": 13,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 27.229,
+    "gain": -3.671,
+    "ci95": [
+     -5.614,
+     -0.591
+    ],
+    "wins": 12,
+    "n": 30
+   },
+   "far_full": {
+    "db": 37.764,
+    "gain": -0.729,
+    "ci95": [
+     -2.089,
+     0.752
+    ],
+    "wins": 17,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 29.409,
+    "gain": -1.686,
+    "ci95": [
+     -2.624,
+     -0.656
+    ],
+    "wins": 13,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 30.731,
+    "gain": -1.017,
+    "ci95": [
+     -2.66,
+     0.481
+    ],
+    "wins": 16,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 36.535,
+    "gain": -0.972,
+    "ci95": [
+     -2.825,
+     1.182
+    ],
+    "wins": 17,
+    "n": 30
+   }
+  },
+  "truth": {
+   "near_full": {
+    "db": 40.284,
+    "gain": 2.188,
+    "ci95": [
+     1.115,
+     3.079
+    ],
+    "wins": 27,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 32.718,
+    "gain": 1.818,
+    "ci95": [
+     0.953,
+     2.819
+    ],
+    "wins": 26,
+    "n": 30
+   },
+   "far_full": {
+    "db": 40.117,
+    "gain": 1.624,
+    "ci95": [
+     0.886,
+     2.433
+    ],
+    "wins": 28,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.784,
+    "gain": 0.689,
+    "ci95": [
+     0.395,
+     1.134
+    ],
+    "wins": 25,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 33.591,
+    "gain": 1.842,
+    "ci95": [
+     1.002,
+     2.962
+    ],
+    "wins": 29,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 40.441,
+    "gain": 2.934,
+    "ci95": [
+     2.024,
+     3.754
+    ],
+    "wins": 29,
+    "n": 30
+   }
+  },
+  "soft1224": {
+   "near_full": {
+    "db": 39.296,
+    "gain": 1.199,
+    "ci95": [
+     0.283,
+     1.962
+    ],
+    "wins": 19,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.895,
+    "gain": 0.995,
+    "ci95": [
+     0.284,
+     1.804
+    ],
+    "wins": 20,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.326,
+    "gain": 0.834,
+    "ci95": [
+     0.319,
+     1.414
+    ],
+    "wins": 20,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.301,
+    "gain": 0.206,
+    "ci95": [
+     0.055,
+     0.481
+    ],
+    "wins": 19,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.565,
+    "gain": 0.816,
+    "ci95": [
+     0.309,
+     1.436
+    ],
+    "wins": 21,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.912,
+    "gain": 1.404,
+    "ci95": [
+     0.62,
+     2.225
+    ],
+    "wins": 21,
+    "n": 30
+   }
+  },
+  "soft17": {
+   "near_full": {
+    "db": 39.3,
+    "gain": 1.204,
+    "ci95": [
+     0.276,
+     2.007
+    ],
+    "wins": 17,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.892,
+    "gain": 0.992,
+    "ci95": [
+     0.295,
+     1.796
+    ],
+    "wins": 18,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.343,
+    "gain": 0.851,
+    "ci95": [
+     0.332,
+     1.43
+    ],
+    "wins": 19,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.308,
+    "gain": 0.213,
+    "ci95": [
+     0.059,
+     0.491
+    ],
+    "wins": 18,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.586,
+    "gain": 0.837,
+    "ci95": [
+     0.328,
+     1.446
+    ],
+    "wins": 20,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.928,
+    "gain": 1.421,
+    "ci95": [
+     0.633,
+     2.254
+    ],
+    "wins": 20,
+    "n": 30
+   }
+  },
+  "soft17_tent": {
+   "near_full": {
+    "db": 39.281,
+    "gain": 1.185,
+    "ci95": [
+     0.262,
+     1.976
+    ],
+    "wins": 21,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.868,
+    "gain": 0.969,
+    "ci95": [
+     0.257,
+     1.748
+    ],
+    "wins": 23,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.443,
+    "gain": 0.951,
+    "ci95": [
+     0.433,
+     1.54
+    ],
+    "wins": 26,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.528,
+    "gain": 0.433,
+    "ci95": [
+     0.218,
+     0.816
+    ],
+    "wins": 27,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.648,
+    "gain": 0.899,
+    "ci95": [
+     0.392,
+     1.523
+    ],
+    "wins": 25,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.975,
+    "gain": 1.468,
+    "ci95": [
+     0.672,
+     2.303
+    ],
+    "wins": 24,
+    "n": 30
+   }
+  },
+  "soft5": {
+   "near_full": {
+    "db": 39.307,
+    "gain": 1.21,
+    "ci95": [
+     0.25,
+     2.044
+    ],
+    "wins": 16,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.892,
+    "gain": 0.992,
+    "ci95": [
+     0.276,
+     1.81
+    ],
+    "wins": 18,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.294,
+    "gain": 0.801,
+    "ci95": [
+     0.289,
+     1.394
+    ],
+    "wins": 20,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.292,
+    "gain": 0.197,
+    "ci95": [
+     0.047,
+     0.471
+    ],
+    "wins": 19,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.505,
+    "gain": 0.756,
+    "ci95": [
+     0.276,
+     1.361
+    ],
+    "wins": 20,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.897,
+    "gain": 1.389,
+    "ci95": [
+     0.586,
+     2.236
+    ],
+    "wins": 19,
+    "n": 30
+   }
+  },
+  "sharp": {
+   "near_full": {
+    "db": 32.11,
+    "gain": -5.986,
+    "ci95": [
+     -8.369,
+     -3.826
+    ],
+    "wins": 2,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 24.977,
+    "gain": -5.923,
+    "ci95": [
+     -8.105,
+     -3.56
+    ],
+    "wins": 2,
+    "n": 30
+   },
+   "far_full": {
+    "db": 34.523,
+    "gain": -3.97,
+    "ci95": [
+     -6.072,
+     -1.983
+    ],
+    "wins": 6,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 29.221,
+    "gain": -1.874,
+    "ci95": [
+     -3.324,
+     -0.4
+    ],
+    "wins": 10,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 28.481,
+    "gain": -3.268,
+    "ci95": [
+     -5.19,
+     -1.508
+    ],
+    "wins": 7,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 33.69,
+    "gain": -3.817,
+    "ci95": [
+     -6.529,
+     -1.281
+    ],
+    "wins": 8,
+    "n": 30
+   }
+  }
+ },
+ "static_vs_soft17": {
+  "sharp": {
+   "near_full": {
+    "db": 32.11,
+    "gain": -7.19,
+    "ci95": [
+     -9.259,
+     -5.174
+    ],
+    "wins": 0,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 24.977,
+    "gain": -6.914,
+    "ci95": [
+     -8.924,
+     -4.677
+    ],
+    "wins": 1,
+    "n": 30
+   },
+   "far_full": {
+    "db": 34.523,
+    "gain": -4.821,
+    "ci95": [
+     -6.829,
+     -2.895
+    ],
+    "wins": 3,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 29.221,
+    "gain": -2.086,
+    "ci95": [
+     -3.567,
+     -0.627
+    ],
+    "wins": 8,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 28.481,
+    "gain": -4.105,
+    "ci95": [
+     -5.942,
+     -2.363
+    ],
+    "wins": 4,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 33.69,
+    "gain": -5.238,
+    "ci95": [
+     -8.041,
+     -2.64
+    ],
+    "wins": 4,
+    "n": 30
+   }
+  },
+  "soft17_tent": {
+   "near_full": {
+    "db": 39.281,
+    "gain": -0.019,
+    "ci95": [
+     -0.106,
+     0.059
+    ],
+    "wins": 15,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.868,
+    "gain": -0.023,
+    "ci95": [
+     -0.116,
+     0.047
+    ],
+    "wins": 15,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.443,
+    "gain": 0.1,
+    "ci95": [
+     0.058,
+     0.165
+    ],
+    "wins": 27,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.528,
+    "gain": 0.22,
+    "ci95": [
+     0.112,
+     0.386
+    ],
+    "wins": 28,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.648,
+    "gain": 0.062,
+    "ci95": [
+     0.022,
+     0.119
+    ],
+    "wins": 25,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.975,
+    "gain": 0.047,
+    "ci95": [
+     0.017,
+     0.088
+    ],
+    "wins": 25,
+    "n": 30
+   }
+  },
+  "mask_attached": {
+   "near_full": {
+    "db": 39.237,
+    "gain": -0.063,
+    "ci95": [
+     -0.306,
+     0.167
+    ],
+    "wins": 14,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.805,
+    "gain": -0.087,
+    "ci95": [
+     -0.426,
+     0.242
+    ],
+    "wins": 15,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.369,
+    "gain": 0.026,
+    "ci95": [
+     -0.05,
+     0.12
+    ],
+    "wins": 14,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.395,
+    "gain": 0.088,
+    "ci95": [
+     0.013,
+     0.196
+    ],
+    "wins": 15,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.645,
+    "gain": 0.058,
+    "ci95": [
+     -0.07,
+     0.215
+    ],
+    "wins": 13,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.888,
+    "gain": -0.04,
+    "ci95": [
+     -0.166,
+     0.103
+    ],
+    "wins": 15,
+    "n": 30
+   }
+  },
+  "mask_gaps": {
+   "near_full": {
+    "db": 39.211,
+    "gain": -0.089,
+    "ci95": [
+     -0.318,
+     0.119
+    ],
+    "wins": 2,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 31.766,
+    "gain": -0.125,
+    "ci95": [
+     -0.444,
+     0.184
+    ],
+    "wins": 2,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.337,
+    "gain": -0.007,
+    "ci95": [
+     -0.061,
+     0.058
+    ],
+    "wins": 3,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 31.341,
+    "gain": 0.033,
+    "ci95": [
+     -0.013,
+     0.11
+    ],
+    "wins": 5,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 32.577,
+    "gain": -0.01,
+    "ci95": [
+     -0.106,
+     0.105
+    ],
+    "wins": 3,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 38.859,
+    "gain": -0.07,
+    "ci95": [
+     -0.177,
+     0.023
+    ],
+    "wins": 1,
+    "n": 30
+   }
+  },
+  "mask_label": {
+   "near_full": {
+    "db": 39.699,
+    "gain": 0.399,
+    "ci95": [
+     0.136,
+     0.737
+    ],
+    "wins": 23,
+    "n": 30
+   },
+   "near_edge": {
+    "db": 32.442,
+    "gain": 0.551,
+    "ci95": [
+     0.182,
+     0.992
+    ],
+    "wins": 21,
+    "n": 30
+   },
+   "far_full": {
+    "db": 39.724,
+    "gain": 0.381,
+    "ci95": [
+     0.122,
+     0.791
+    ],
+    "wins": 24,
+    "n": 30
+   },
+   "far_weighted": {
+    "db": 32.033,
+    "gain": 0.726,
+    "ci95": [
+     -0.104,
+     1.986
+    ],
+    "wins": 22,
+    "n": 30
+   },
+   "far_edge": {
+    "db": 33.238,
+    "gain": 0.652,
+    "ci95": [
+     0.217,
+     1.315
+    ],
+    "wins": 24,
+    "n": 30
+   },
+   "middle_full": {
+    "db": 39.305,
+    "gain": 0.377,
+    "ci95": [
+     0.151,
+     0.762
+    ],
+    "wins": 24,
+    "n": 30
+   }
+  }
+ },
+ "relief_rms_px": {
+  "flat": {
+   "median": 0.541,
+   "mean": 0.766
+  },
+  "measured": {
+   "median": 0.582,
+   "mean": 1.257
+  },
+  "truth": {
+   "median": 0.0,
+   "mean": 0.0
+  },
+  "soft1224": {
+   "median": 0.348,
+   "mean": 0.52
+  },
+  "soft17": {
+   "median": 0.335,
+   "mean": 0.521
+  },
+  "soft5": {
+   "median": 0.35,
+   "mean": 0.522
+  }
+ },
+ "planar_synthetic_48_clips_frames_3_13_23": {
+  "vda": {
+   "full": {
+    "flat_db": 31.2,
+    "relief": {
+     "gain": -0.045,
+     "ci95": [
+      -0.063,
+      -0.032
+     ]
+    },
+    "physical": {
+     "gain": -0.073,
+     "ci95": [
+      -0.106,
+      -0.05
+     ]
+    }
+   },
+   "weighted": {
+    "flat_db": 28.85,
+    "relief": {
+     "gain": -0.302,
+     "ci95": [
+      -0.51,
+      -0.167
+     ]
+    },
+    "physical": {
+     "gain": -0.474,
+     "ci95": [
+      -0.921,
+      -0.208
+     ]
+    }
+   }
+  },
+  "dpL": {
+   "full": {
+    "flat_db": 31.359,
+    "relief": {
+     "gain": -0.055,
+     "ci95": [
+      -0.117,
+      -0.02
+     ]
+    },
+    "physical": {
+     "gain": -0.074,
+     "ci95": [
+      -0.16,
+      -0.028
+     ]
+    }
+   },
+   "weighted": {
+    "flat_db": 27.803,
+    "relief": {
+     "gain": -0.182,
+     "ci95": [
+      -0.38,
+      -0.075
+     ]
+    },
+    "physical": {
+     "gain": -0.218,
+     "ci95": [
+      -0.445,
+      -0.086
+     ]
+    }
+   }
+  }
+ },
+ "mask_correction_static_iou": {
+  "keep17": {
+   "mean_iou": [
+    0.8604,
+    0.8773
+   ],
+   "better": 16,
+   "worse": 6
+  },
+  "att17": {
+   "mean_iou": [
+    0.8604,
+    0.8659
+   ],
+   "better": 10,
+   "worse": 1
+  },
+  "gap17": {
+   "mean_iou": [
+    0.8604,
+    0.8589
+   ],
+   "better": 2,
+   "worse": 1
+  }
+ },
+ "mask_correction_real": "18 clips. Free additions pulled in riders, a fence and water and changed between frames. Enclosed gaps on motocross-jump switch on and off between frames. Not adopted.",
+ "corrections": [
+  "SHARP does not match the system in the recoverable region once unmodified SAM masks replace simulated ones.",
+  "The Gaussian kernel does not beat a 2D tent splat of the same surface. Tent is better in the recoverable region."
+ ],
+ "real_clips": {
+  "rendered": [
+   "goat",
+   "blackswan",
+   "dog",
+   "camel",
+   "car-turn",
+   "dance-twirl"
+  ],
+  "closed_aperture_max_difference": 0
+ }
+}
