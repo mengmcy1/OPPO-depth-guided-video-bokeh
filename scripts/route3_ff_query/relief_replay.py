@@ -22,6 +22,7 @@ from src.ff_ownership import OwnershipNet, refine
 from src.ff_query_flow import bidirectional_pairs
 from src.ff_query_inference import restore
 from src.ff_relief import ReliefNet, apply, lens_scene, predict
+from src.ff_motion_ownership import give_back, neighbours
 from src.ff_step_inference import StepRenderer
 from src.ff_video_io import dump
 from src.ff_video_models import load_raft
@@ -80,6 +81,7 @@ def run(args):
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
     nets = Models()
+    nets.near.skip_own_rim = args.refine
     head = read_heads(args.archive / "models", ["motion_gs"])["motion_gs"][0]
     raft = load_raft()
     disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
@@ -116,7 +118,7 @@ def run(args):
             steps = {(p, m): StepRenderer(args.steps, disk, 0.8 * CONTROL, c.radius, 1.5 * c.radius) for p, c in cams.items() for m in arms}
             log = {p: [] for p in cams}
             jobs = []
-            for j, _, flow in bidirectional_pairs(rgb, *raft):
+            for j, ids, flow in bidirectional_pairs(rgb, *raft):
                 jobs.append(io.submit(store, args.out / k / "input" / f"{j:05}.png", rgb[j]))
                 for p, c in cams.items():
                     post = None if args.extension else posts(args, k, p, c, rgb, j)
@@ -128,7 +130,10 @@ def run(args):
                     if args.clean:
                         scenes["clean"] = repair_layers(scene, dist, c.radius, bank)
                         if args.also:
-                            scenes["also"] = repair_layers(found["also"], dist, c.radius, bank)
+                            second = found["also"]
+                            if args.refine:
+                                second = give_back(second, dist.float(), bank, *neighbours(rgb, c.masks, ids, flow))[0]
+                            scenes["also"] = repair_layers(second, dist, c.radius, bank)
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
                         scenes[r] = apply(scene, h)
@@ -164,6 +169,7 @@ if __name__ == "__main__":
     c.add_argument("--query", type=Path, required=True)
     c.add_argument("--relief", type=Path, required=True)
     c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
+    c.add_argument("--refine", action="store_true", help="Correct mistaken occluder rims, and swallowed background for --also")
     c.add_argument("--openings", type=Path, help="Tracked masks per clip and prior from src.ff_track_openings")
     c.add_argument("--masks-only", action="store_true", help="Store corrected masks without rendering")
     c.add_argument("--gain", type=Path, help="Also render at the aperture that matches Any-to-Bokeh's measured blur")

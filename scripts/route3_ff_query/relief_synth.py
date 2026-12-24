@@ -15,7 +15,9 @@ import torch
 
 from src.ff_exposure_query import ExposureQuery
 from src.ff_layer_repair import repair_layers
+from src.ff_motion_ownership import give_back, neighbours
 from src.ff_quadrature import pupil
+from src.ff_query_flow import source_indices
 from src.ff_query_inference import RADIUS, decode, restore
 from src.ff_relief import ReliefNet, apply, lens_scene, predict
 from src.ff_video_io import dump
@@ -33,6 +35,7 @@ def run(args):
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
     nets = Models()
+    nets.near.skip_own_rim = args.refine
     head = read_heads(args.archive / "models", ["motion_gs"])["motion_gs"][0]
     reader = {"flat": restore(ExposureQuery(), args.query)}
     net = restore(ReliefNet(), args.relief / "ema.pt")
@@ -58,6 +61,9 @@ def run(args):
                     full = apply(scene, h)
                     t = float(c.amount[j])
                     arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repair_layers(scene, dist, c.radius, bank)}
+                    if args.refine:
+                        near = neighbours(raw, c.masks, source_indices(j, len(c.masks)), flow)
+                        arms["refined"] = repair_layers(give_back(scene, dist.float(), bank, *near)[0], dist, c.radius, bank)
                     masks = regions(labels, pos)
                     for n, s in arms.items():
                         im = decode(s, t, disk, "adaptive", True, radius=c.radius)
@@ -74,6 +80,7 @@ if __name__ == "__main__":
     for k in ("data", "archive", "query", "relief", "out"):
         q.add_argument("--" + k, type=Path, required=True)
     q.add_argument("--study", default="synth")
+    q.add_argument("--refine", action="store_true", help="Also score the ownership corrections")
     q.add_argument("--start", type=int, default=0)
     q.add_argument("--stop", type=int, default=48)
     run(q.parse_args())

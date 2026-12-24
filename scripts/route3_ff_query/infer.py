@@ -26,6 +26,9 @@ for the earlier output.
 --open-gaps tracks the subject a second time from the frame whose openings are
 clearest, and opens the same gaps in the other frames when the depth agrees. A
 wheel tracked as a solid disc otherwise keeps the scenery behind it sharp.
+--refine corrects two mistakes about ownership at the silhouette. Depth spilled
+over the subject's outline is not read as a near occluder. Background inside the
+mask is given back when it moves with the scenery and not with the subject.
 
 Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
@@ -270,6 +273,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         steady_near=log.setdefault("steady_near", {"brief": True} if getattr(args,"brief_near",False) else {})
         if getattr(args,"steady_near",False) else None,
         repair_borders=not getattr(args, "raw_borders", False),
+        refine=getattr(args, "refine", False),
     )
     log["border_repair"] = not getattr(args, "raw_borders", False)
     for j, scene in scenes:
@@ -578,6 +582,8 @@ if __name__ == "__main__":
                      help="Apply the two-material color correction away from subject support only")
     p.add_argument("--open-gaps", action="store_true",
                    help="Keep openings in the tracked subject, such as a wheel, consistent over the clip")
+    p.add_argument("--refine", action="store_true",
+                   help="Keep the subject's rim out of the occluder layer, and return background swallowed by the mask")
     p.add_argument("--raw-borders", action="store_true",
                    help="Skip the default clean-up of backing colours and depth steps")
     p.add_argument("--repair-edges", action="store_true",

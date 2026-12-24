@@ -69,10 +69,35 @@ def block(scene, opacity, radius, *, inferred=None):
     return Exposure(hwc(layer), hwc(rear), rear_gap[0, 0], scene.anchor, scene.strength, closest)
 
 
+def without_own_rim(signed, mask, *, reach=12, margin=1.0, core=7, regrow=9, solid=13):
+    """Do not read the subject's own depth, spilled over its outline, as an occluder.
+
+    A wheel can be nearer than the focus, which is one depth for the whole subject.
+    An occluder has to be nearer than the piece of subject it touches. Pixels next
+    to the subject that are not stay only if they border a solid nearer object, or
+    are part of something wider than a spilled rim, such as a trunk in front.
+    """
+    inside = (mask > 0.5).to(signed)
+    size = 2 * reach + 1
+    sums = F.avg_pool2d(torch.cat((inside, inside * signed), 1), size, 1, reach, count_include_pad=False)
+    beside = (inside < 0.5) & (sums[:, :1] > 0.01)
+    spilled = beside & (signed - sums[:, 1:] / sums[:, :1].clamp_min(1e-4) < margin)
+    front = (inside < 0.5) & (signed > 1.0)
+
+    def opened(where, width, extra):
+        kept = -F.max_pool2d(-where.to(signed), width, 1, width // 2)
+        return F.max_pool2d(kept, width + 2 * extra, 1, width // 2 + extra) > 0.5
+
+    kept = opened(front & ~spilled, core, regrow) | opened(front, solid, regrow)
+    return torch.where(spilled & ~kept, signed.clamp_max(0), signed)
+
+
 def add_near(scene, model, raw, mask, signed):
     if model == "depth":
         observed = (1.0 - mask) * smooth((signed - 0.25) / 1.5)
         return block(scene, observed, signed)
+    if model.skip_own_rim:
+        signed = without_own_rim(signed, mask)
     pred = model(raw, mask, signed)
     return block(scene, pred.opacity, pred.radius, inferred=pred.sharp)
 

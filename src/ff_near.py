@@ -33,6 +33,9 @@ class Near(NamedTuple):
 
 
 class NearLayer(nn.Module):
+    # Set to ignore the subject's own depth beyond its outline. See ff_rack_near.
+    skip_own_rim = False
+
     def __init__(self, *, infer_missing=False):
         super().__init__()
         self.infer_missing = infer_missing

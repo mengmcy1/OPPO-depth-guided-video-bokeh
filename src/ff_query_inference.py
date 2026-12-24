@@ -98,7 +98,7 @@ def motion_scenes(
     rgb, disparity, masks, profile, anchors, *,
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
-    steady_near=None, repair_borders=True,
+    steady_near=None, repair_borders=True, refine=False,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -110,6 +110,9 @@ def motion_scenes(
     Border repair (on by default) runs last. It cleans the backing colours and
     the depth steps of each finished scene. See ff_layer_repair. It does not
     touch the separate scene of surface_video.
+    refine corrects two mistakes about which surface a pixel belongs to: the
+    subject's own rim read as an occluder (ff_rack_near), and background that the
+    mask swallowed (ff_motion_ownership).
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -123,6 +126,8 @@ def motion_scenes(
     query = restore(ExposureQuery(), motion_weights)
     plate = restore(ShutterPlate(), plate_weights)
     blocker = restore(NearLayer(), near_weights) if near_weights is not None else None
+    if blocker is not None:
+        blocker.skip_own_rim = refine
     cover = None
     if cover_weights is not None:
         from .ff_motion_cover import MotionCover, proposal, sensor_inputs
@@ -144,7 +149,7 @@ def motion_scenes(
                                       steady_near, reuse=reuse or compact)
     for j, bank, *fields in stream_banks(
         rgb, z.astype("f") / 255, mask, raft, transform, reuse=reuse, compact=compact,
-        with_flow=cover is not None or step_renderer is not None, flow_source=flow_source,
+        with_flow=cover is not None or step_renderer is not None or refine, flow_source=flow_source,
     ):
         x = rgb[j]
         guide = resize(profile[j].astype("f") / 255.0)
@@ -197,5 +202,11 @@ def motion_scenes(
             from .ff_layer_repair import repair_layers
 
             field = torch.as_tensor(distance(mask[j]).clip(-120, 120), device=current.alpha.device)[None, None]
+            if refine:
+                from .ff_motion_ownership import give_back, neighbours
+                from .ff_query_flow import source_indices
+
+                near = neighbours(rgb, mask, source_indices(j, len(rgb)), fields[0])
+                current = give_back(current, field.float(), bank, *near)[0]
             current = repair_layers(current, field.float(), RADIUS, bank)
         yield j, current

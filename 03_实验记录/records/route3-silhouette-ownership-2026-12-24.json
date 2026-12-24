@@ -1,0 +1,270 @@
+{
+ "date": "2026-12-24",
+ "trigger": "Third-party audit pasted by the user. It located a coverage dip across the motorbike's tyre (frames 15-17) and a bystander's sunglasses kept as part of the dancer's elbow (frame 8).",
+ "audit_confirmed": [
+  "Coverage .48 to .13 across the tyre rim in frame 16, reproduced exactly.",
+  "All 8 retrieved backgrounds rejected and no Query change in frames 15-17.",
+  "The sunglasses are inside the tracked mask with coverage 1.0.",
+  "The candidate should not become the default yet."
+ ],
+ "audit_corrected": "The dip is not predicted by ShutterPlate. Its raw output has a second outline on 0 to 0.05 percent of the rim in these frames. The near-occluder step (NearLayer, block) runs right after it, read the tyre's own spilled depth as an occluder, and rewrote the coverage. The audit's a0 was taken after that step. A monotonicity constraint on ShutterPlate would have addressed the wrong part.",
+ "fixes": {
+  "own_rim": "src/ff_rack_near.py without_own_rim. An occluder has to be nearer than the piece of subject it touches, not only nearer than the focus. No parameters.",
+  "swallowed": "src/ff_motion_ownership.py. A solid pixel just inside the mask goes back to the scenery if two other frames show it when following the scenery's motion, none when following the subject's, and it looks like neither side. Thick parts only.",
+  "switch": "--refine in route3_ff_query.infer. Off by default."
+ },
+ "metrics": "src/ff_outline_metrics.py and scripts/route3_ff_query/outline_eval.py. second_outline is the share of rim profiles that turn back in the result and not in the input. flicker is the motion-aligned change along the rim beyond the input's, in grey levels. Fixed focus, VDA, matched strength.",
+ "outline_12_clips": {
+  "blackswan": {
+   "default": {
+    "second_outline": 0.0011,
+    "flicker": 0.348
+   },
+   "candidate_before": {
+    "second_outline": 0.0012,
+    "flicker": 0.338
+   },
+   "candidate_now": {
+    "second_outline": 0.0012,
+    "flicker": 0.338
+   }
+  },
+  "bmx-trees": {
+   "default": {
+    "second_outline": 0.0015,
+    "flicker": 0.863
+   },
+   "candidate_before": {
+    "second_outline": 0.0015,
+    "flicker": 0.735
+   },
+   "candidate_now": {
+    "second_outline": 0.0015,
+    "flicker": 0.735
+   }
+  },
+  "breakdance": {
+   "default": {
+    "second_outline": 0.0247,
+    "flicker": 1.502
+   },
+   "candidate_before": {
+    "second_outline": 0.0256,
+    "flicker": 1.393
+   },
+   "candidate_now": {
+    "second_outline": 0.0256,
+    "flicker": 1.393
+   }
+  },
+  "camel": {
+   "default": {
+    "second_outline": 0.0011,
+    "flicker": 0.361
+   },
+   "candidate_before": {
+    "second_outline": 0.0011,
+    "flicker": 0.345
+   },
+   "candidate_now": {
+    "second_outline": 0.0011,
+    "flicker": 0.345
+   }
+  },
+  "car-turn": {
+   "default": {
+    "second_outline": 0.003,
+    "flicker": 0.38
+   },
+   "candidate_before": {
+    "second_outline": 0.0124,
+    "flicker": 0.492
+   },
+   "candidate_now": {
+    "second_outline": 0.0124,
+    "flicker": 0.492
+   }
+  },
+  "cows": {
+   "default": {
+    "second_outline": 0.0026,
+    "flicker": 0.57
+   },
+   "candidate_before": {
+    "second_outline": 0.0027,
+    "flicker": 0.589
+   },
+   "candidate_now": {
+    "second_outline": 0.0027,
+    "flicker": 0.59
+   }
+  },
+  "dance-twirl": {
+   "default": {
+    "second_outline": 0.01,
+    "flicker": 0.995
+   },
+   "candidate_before": {
+    "second_outline": 0.0102,
+    "flicker": 0.927
+   },
+   "candidate_now": {
+    "second_outline": 0.0102,
+    "flicker": 0.926
+   }
+  },
+  "dog": {
+   "default": {
+    "second_outline": 0.0032,
+    "flicker": 0.496
+   },
+   "candidate_before": {
+    "second_outline": 0.0033,
+    "flicker": 0.453
+   },
+   "candidate_now": {
+    "second_outline": 0.0033,
+    "flicker": 0.454
+   }
+  },
+  "goat": {
+   "default": {
+    "second_outline": 0.0026,
+    "flicker": 1.231
+   },
+   "candidate_before": {
+    "second_outline": 0.0029,
+    "flicker": 1.185
+   },
+   "candidate_now": {
+    "second_outline": 0.0029,
+    "flicker": 1.185
+   }
+  },
+  "horsejump-high": {
+   "default": {
+    "second_outline": 0.0025,
+    "flicker": 1.397
+   },
+   "candidate_before": {
+    "second_outline": 0.0043,
+    "flicker": 1.399
+   },
+   "candidate_now": {
+    "second_outline": 0.0043,
+    "flicker": 1.399
+   }
+  },
+  "libby": {
+   "default": {
+    "second_outline": 0.0003,
+    "flicker": 0.375
+   },
+   "candidate_before": {
+    "second_outline": 0.0003,
+    "flicker": 0.355
+   },
+   "candidate_now": {
+    "second_outline": 0.0003,
+    "flicker": 0.355
+   }
+  },
+  "motocross-jump": {
+   "default": {
+    "second_outline": 0.0176,
+    "flicker": 0.803
+   },
+   "candidate_before": {
+    "second_outline": 0.0076,
+    "flicker": 0.738
+   },
+   "candidate_now": {
+    "second_outline": 0.0053,
+    "flicker": 0.661
+   }
+  }
+ },
+ "motocross_frame_17_second_outline": {
+  "candidate_before": 0.0233,
+  "candidate_now": 0.0048
+ },
+ "synthetic_48_pulls_change_dB": {
+  "vda full rim and swallowed": {
+   "gain": 0.0,
+   "ci95": [
+    0.0,
+    0.0001
+   ],
+   "changed": 2,
+   "worst": 0.0,
+   "best": 0.001
+  },
+  "vda weighted rim and swallowed": {
+   "gain": 0.0004,
+   "ci95": [
+    0.0,
+    0.0013
+   ],
+   "changed": 2,
+   "worst": 0.0,
+   "best": 0.01
+  },
+  "vda ob rim and swallowed": {
+   "gain": 0.0002,
+   "ci95": [
+    0.0,
+    0.0006
+   ],
+   "changed": 2,
+   "worst": 0.0,
+   "best": 0.004
+  },
+  "dpL full rim and swallowed": {
+   "gain": -0.0,
+   "ci95": [
+    -0.0001,
+    0.0
+   ],
+   "changed": 2,
+   "worst": -0.009,
+   "best": 0.005
+  },
+  "dpL weighted rim and swallowed": {
+   "gain": 0.0,
+   "ci95": [
+    0.0,
+    0.0001
+   ],
+   "changed": 1,
+   "worst": 0.0,
+   "best": 0.005
+  },
+  "dpL ob rim and swallowed": {
+   "gain": 0.0001,
+   "ci95": [
+    0.0,
+    0.0002
+   ],
+   "changed": 1,
+   "worst": 0.0,
+   "best": 0.01
+  }
+ },
+ "static_30_scenes": "Not affected. They use neither the near layer nor frame motion.",
+ "closed_aperture": "Pixel-identical to the original weights with raw borders, on motocross-jump through the official command.",
+ "dropped": [
+  "Raising dips from the picture's colour along the mask normal: treated the symptom, left fragments.",
+  "Backgrounds from adjacent frames when the usual ones fail: 4 to 5 of 8 candidates become credible in frames 16-19 instead of 0 or 1, but their different motion blur cut jagged or bright edges, both for coverage and for colour only. Needs training on blurred backgrounds.",
+  "A local agreement weight for retrieved backgrounds: no effect on the car's bright line."
+ ],
+ "false_positives_found_and_removed": [
+  "bmx-trees frame 23, a real trunk in front removed from the occluder layer.",
+  "goat horn thinned, breeches in horsejump-high and a hoof in cows notched by the first ownership rule."
+ ],
+ "new_known_issue": "The candidate weights draw a thin bright line inside the wheel of car-turn, frames 16-19 (second_outline .0030 to .0124). The car's shadow moves with it, so other frames supply sunlit road next to the outline. The approved default does not show it.",
+ "other_known_issues": [
+  "horsejump-high frame 16 with Depth Pro 2 L has a small speck on the red flag.",
+  "Forest texture right at the tyre's edge in frames 15 and 16 stays, no credible background exists there."
+ ],
+ "frame_numbers": "Counted from 1."
+}
