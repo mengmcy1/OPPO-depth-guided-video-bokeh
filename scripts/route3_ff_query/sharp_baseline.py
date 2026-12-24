@@ -70,6 +70,7 @@ def raster(g, size, focal, offsets=None, focus=None, *, features=None, chunk=8):
         y, a, _ = rasterization(
             g.mean_vectors[0], g.quaternions[0], g.singular_values[0], g.opacities[0], colour, view, k, w, h,
             packed=False, near_plane=1e-3, far_plane=1e4, rasterize_mode="classic",
+            eps2d=0.0,  # as in the official renderer. The gsplat default of 0.3 blurs every view
         )
         out.append(torch.cat([y, a], -1))
     return torch.cat(out)

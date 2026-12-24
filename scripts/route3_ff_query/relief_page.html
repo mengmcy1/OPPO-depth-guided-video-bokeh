@@ -12,7 +12,7 @@ figure{margin:0;background:var(--card);border:1px solid var(--line);border-radiu
 .v{overflow:hidden;aspect-ratio:var(--r,16/9);cursor:grab;touch-action:none;background:#000}.v img{width:100%;height:100%;display:block;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
 input[type=range]{flex:1;min-width:160px;accent-color:var(--on)}output{font-variant-numeric:tabular-nums;min-width:5.5ch}
 </style>
-<h1>主体起伏对照</h1><p id="note"></p>
+<h1 id="title">主体起伏对照</h1><p id="note"></p>
 <div class="bar" id="tabs"></div><div class="bar" id="items"></div><div class="bar" id="opts"></div>
 <div class="grid" id="grid"></div>
 <div class="bar" id="time"><button id="play">播放</button><button id="back" aria-label="上一帧">←</button><button id="next" aria-label="下一帧">→</button><input id="t" type="range" min="0" value="0" aria-label="帧"><output id="n"></output><button id="slow">1/4 速</button><button id="reset">复位画面</button></div>
@@ -20,16 +20,16 @@ input[type=range]{flex:1;min-width:160px;accent-color:var(--on)}output{font-vari
 <script>
 const $=i=>document.getElementById(i);let D,tab=0,item=0,opt=0,f=0,z=1,ox=0,oy=0,timer=null,rate=6,cache=new Map();
 const q=new URLSearchParams(location.hash.slice(1));
-fetch('data.json').then(r=>r.json()).then(d=>{D=d;tab=Math.max(0,d.tabs.findIndex(t=>t.id==q.get('tab')));item=Math.max(0,d.tabs[tab].items.findIndex(t=>t.id==q.get('item')));build()});
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;if(d.title)document.title=$('title').textContent=d.title;tab=Math.max(0,d.tabs.findIndex(t=>t.id==q.get('tab')));item=Math.max(0,d.tabs[tab].items.findIndex(t=>t.id==q.get('item')));opt=d.tabs[tab].opts.findIndex(t=>t.id==q.get('opt'));if(opt<0)opt=d.tabs[tab].start||0;build()});
 const T=()=>D.tabs[tab],I=()=>T().items[item];
 function btns(el,label,list,cur,fn){el.replaceChildren();if(!list.length)return;const b=document.createElement('b');b.textContent=label;el.append(b);list.forEach((v,i)=>{const e=document.createElement('button');e.textContent=v;e.setAttribute('aria-pressed',i==cur);e.onclick=()=>fn(i);el.append(e)})}
-const src=(p,k)=>p.path.replace('{item}',I().id).replace('{opt}',(T().opts[opt]||{}).id||'').replace('{f}',String(k).padStart(5,'0'));
-function build(){btns($('tabs'),'内容',D.tabs.map(t=>t.name),tab,i=>{tab=i;item=f=0;opt=i==1?1:0;fit();build()});btns($('items'),T().label,T().items.map(t=>t.name),item,i=>{item=i;fit();build()});btns($('opts'),T().optlabel||'',T().opts.map(t=>t.name),opt,i=>{opt=i;build()});
+const src=(p,k)=>{const o=T().opts[opt]||{};return p.path.replace(/\{(\w+)\}/g,(_,n)=>n=='item'?I().id:n=='f'?String(k).padStart(5,'0'):n=='opt'?o.id||'':o[n]||'')};
+function build(){btns($('tabs'),'内容',D.tabs.map(t=>t.name),tab,i=>{tab=i;item=f=0;opt=D.tabs[i].start||0;fit();build()});btns($('items'),T().label,T().items.map(t=>t.name),item,i=>{item=i;fit();build()});btns($('opts'),T().optlabel||'',T().opts.map(t=>t.name),opt,i=>{opt=i;build()});
 $('note').textContent=(I().note||'')||T().note;const g=$('grid');g.style.setProperty('--n',T().columns||2);g.style.setProperty('--r',T().ratio||'16/9');g.replaceChildren();
 T().panels.forEach(p=>{const F=document.createElement('figure');F.innerHTML='<figcaption></figcaption><div class="v"><img alt="" draggable="false"></div>';const c=F.firstChild;c.textContent=p.name;const s=document.createElement('span');s.textContent=(((I().values||{})[(T().opts[opt]||{}).id]||{})[p.id]||p.hint||'');c.append(s);F.querySelector('img').alt=p.name;g.append(F);const v=F.lastChild;
 v.onwheel=e=>{e.preventDefault();const r=v.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,k=Math.exp(-e.deltaY*.0015),n=Math.min(12,Math.max(1,z*k));ox=x-(x-ox)*n/z;oy=y-(y-oy)*n/z;z=n;move()};
 v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);let a=e.clientX,b=e.clientY;v.onpointermove=m=>{const r=v.getBoundingClientRect();ox+=(m.clientX-a)/r.width;oy+=(m.clientY-b)/r.height;a=m.clientX;b=m.clientY;move()}};v.onpointerup=v.onpointercancel=()=>v.onpointermove=null;v.ondblclick=fit});
-const n=I().frames||1;$('time').style.display=n>1?'':'none';$('t').max=n-1;f=Math.min(f,n-1);location.replace('#tab='+T().id+'&item='+I().id);cache.clear();if(n>1)for(let k=0;k<n;k++)T().panels.forEach(p=>{const m=new Image;m.src=src(p,k);cache.set(src(p,k),m)});draw();move()}
+const n=I().frames||1;$('time').style.display=n>1?'':'none';$('t').max=n-1;f=Math.min(f,n-1);location.replace('#tab='+T().id+'&item='+I().id+'&opt='+((T().opts[opt]||{}).id||''));cache.clear();if(n>1)for(let k=0;k<n;k++)T().panels.forEach(p=>{const m=new Image;m.src=src(p,k);cache.set(src(p,k),m)});draw();move()}
 function draw(){document.querySelectorAll('.v img').forEach((e,i)=>e.src=src(T().panels[i],f));$('t').value=f;$('n').textContent=(f+1)+' / '+(I().frames||1)}
 function move(){ox=Math.min(0,Math.max(1-z,ox));oy=Math.min(0,Math.max(1-z,oy));document.querySelectorAll('.v img').forEach(e=>{e.style.transform=`translate(${ox*100}%,${oy*100}%) scale(${z})`;e.style.imageRendering=z>3?'pixelated':'auto'})}
 function fit(){z=1;ox=oy=0;move()}function step(d){const n=I().frames||1;f=(f+d+n)%n;draw()}

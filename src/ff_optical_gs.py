@@ -44,6 +44,7 @@ class Layers:
 
     hidden: ObservationLayer | None = None
     blocker_axes: torch.Tensor | None = None  # 6 x H x W, None keeps the original fixed occluder
+    far: tuple[torch.Tensor, torch.Tensor] | None = None  # continued far side of the backing, for its gaps only
 
     def background(self):
         if self.hidden is not None:

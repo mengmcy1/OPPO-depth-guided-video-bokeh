@@ -25,7 +25,7 @@ from .motion_replay import TIMES, Capture, Models, flow_path, images
 from .motion_scores import regions
 from .motion_variants import PRIORS
 from .order_measure import measured
-from .relief_replay import signals
+from .relief_replay import repaired, signals
 
 
 @torch.inference_mode()
@@ -56,13 +56,13 @@ def run(args):
                     h, _ = predict(net, scene, x, signed, dist, c.scale, c.radius)
                     full = apply(scene, h)
                     t = float(c.amount[j])
-                    arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full}
+                    arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repaired(scene, dist, c.radius)}
                     masks = regions(labels, pos)
                     for n, s in arms.items():
                         im = decode(s, t, disk, "adaptive", True, radius=c.radius)
                         for zone, val in measured(im, gt[j].astype("f"), masks).items():
                             result.setdefault(p, {}).setdefault(n, {}).setdefault(str(j), {})[zone] = [float(u) for u in np.ravel(val)]
-            dump(args.out / "synth" / (code + ".json"), result)
+            dump(args.out / args.study / (code + ".json"), result)
             print(code, round(time.monotonic() - start, 1), flush=True)
 
 
@@ -72,6 +72,7 @@ if __name__ == "__main__":
     q = argparse.ArgumentParser(description=__doc__)
     for k in ("data", "archive", "query", "relief", "out"):
         q.add_argument("--" + k, type=Path, required=True)
+    q.add_argument("--study", default="synth")
     q.add_argument("--start", type=int, default=0)
     q.add_argument("--stop", type=int, default=48)
     run(q.parse_args())

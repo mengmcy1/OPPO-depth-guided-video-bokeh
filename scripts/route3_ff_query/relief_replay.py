@@ -1,16 +1,21 @@
 """Real clips with and without subject relief. Everything else in the video path is identical."""
 
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import torch
 
 from src.ff_alpha import distance
+from src.ff_backing_range import bounded_backing
+from src.ff_depth_edges import settle_backing
 from src.ff_disparity import RADIUS as CONTROL
 from src.ff_exposure_query import ExposureQuery
+from src.ff_gap_fill import fill_gaps
 from src.ff_quadrature import pupil
 from src.ff_ownership import OwnershipNet, refine
 from src.ff_query_flow import bidirectional_pairs
@@ -37,6 +42,12 @@ def schedule(name, c, j, count):
     first, last = 4, count - 5
     t = min(1.0, max(0.0, (j - first) / (last - first)))
     return float(c.scale / c.radius) * t * t * (3 - 2 * t)
+
+
+def repaired(scene, dist, radius):
+    """Three edge repairs: silhouette colours, in-between depths, gaps at backing steps."""
+    clean = bounded_backing(scene, dist, size=41, reach=8.0)
+    return fill_gaps(settle_backing(clean, radius, window=3, rounds=1))
 
 
 def signals(rgb, c, j):
@@ -70,6 +81,7 @@ def run(args):
     reader = {"flat": restore(ExposureQuery(), args.query)}
     relief = {r: restore(ReliefNet(), args.relief / r / "ema.pt") for r in args.runs}
     owner = restore(OwnershipNet(), args.ownership) if args.ownership else None
+    gain = {p: v["main"]["gain"] for p, v in json.loads(args.gain.read_text()).items() if p in args.priors} if args.gain else {}
     start = time.monotonic()
 
     def store(path, im):
@@ -88,7 +100,7 @@ def run(args):
                 correct(args, k, rgb, cams, owner)
                 if args.masks_only:
                     continue
-            arms = ["flat", *relief]
+            arms = ["flat", *relief] + (["clean"] if args.clean else [])
             steps = {(p, m): StepRenderer(args.steps, disk, 0.8 * CONTROL, c.radius, 1.5 * c.radius) for p, c in cams.items() for m in arms}
             log = {p: [] for p in cams}
             jobs = []
@@ -98,8 +110,10 @@ def run(args):
                     post = None if args.extension else posts(args, k, p, c, rgb, j)
                     scene = dict(states(nets, head, reader, rgb, c, j, flow, pool))["flat"]
                     scenes, row = {"flat": scene}, {}
-                    if relief:
+                    if relief or args.clean:
                         x, signed, dist = signals(rgb, c, j)
+                    if args.clean:
+                        scenes["clean"] = repaired(scene, dist, c.radius)
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
                         scenes[r] = apply(scene, h)
@@ -112,11 +126,18 @@ def run(args):
                     c.amount[j] = schedule(args.lens, c, j, len(rgb))
                     for m, s in scenes.items():
                         frozen_step(steps[p, m], j, rgb, c, s, flow)
-                        seen = lens_scene(s, scene, 1 - c.amount[j], c.radius, keep=0.0 if args.physical else 1.0)
+                        # The repairs change depth of the backing, so blend relief against their own plane.
+                        plane = s if m == "clean" else scene
+                        seen = lens_scene(s, plane, 1 - c.amount[j], c.radius, keep=0.0 if args.physical else 1.0)
                         im = render(seen, c, j, disk, steps[p, m], post, ("native",))["native"]
                         if cv2.absdiff(byte(integrate(s, 0.0, 0.0, disk[:1])), rgb[j]).max():
                             raise ValueError(("Closed aperture changed", k, p, m, j))
                         jobs.append(io.submit(store, args.out / k / p / m / f"{j:05}.png", im))
+                        if args.gain:
+                            # Smaller pupil only. Depth, focus and scene stay the same.
+                            small = SimpleNamespace(amount=c.amount, radius=c.radius * gain[p])
+                            im = render(seen, small, j, disk, steps[p, m], post, ("native",))["native"]
+                            jobs.append(io.submit(store, args.out / k / p / f"{m}-matched" / f"{j:05}.png", im))
             for job in jobs:
                 job.result()
             dump(args.out / k / "log.json", log)
@@ -129,6 +150,7 @@ if __name__ == "__main__":
     c.add_argument("--relief", type=Path, required=True)
     c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
     c.add_argument("--masks-only", action="store_true", help="Store corrected masks without rendering")
+    c.add_argument("--gain", type=Path, help="Also render at the aperture that matches Any-to-Bokeh's measured blur")
     c.add_argument("--runs", nargs="*", default=[])
     c.add_argument("--priors", nargs="+", default=["vda", "dpL"])
     c.add_argument("--poles", type=Path, required=True)
@@ -136,5 +158,6 @@ if __name__ == "__main__":
     c.add_argument("--earlier", type=Path)
     c.add_argument("--baseline", type=Path)
     c.add_argument("--lens", choices=("hold", "pull"), default="pull")
+    c.add_argument("--clean", action="store_true", help="Also render the flat scene with the three edge repairs")
     c.add_argument("--physical", action="store_true", help="No sharpness protection for the tracked subject")
     run(c.parse_args())

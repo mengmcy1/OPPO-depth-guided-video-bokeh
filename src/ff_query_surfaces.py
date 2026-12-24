@@ -273,11 +273,11 @@ def sheet(d, params, mode):
     raise ValueError(mode)
 
 
-def splat(d, texture, params, rep, method, p, t, *, sparse=False):
+def splat(d, texture, params, rep, method, p, t, *, sparse=False, far=None):
     if sparse:
         holes = texture.new_zeros(len(p), *texture.shape)
     else:
-        holes = pull_views(texture, d, p, t)
+        holes = pull_views(*(far or (texture, d)), p, t)
     if method == "push":
         return push_views(texture, d, p, t, holes)
     if method in ("push_param", "push_gated"):
@@ -448,7 +448,7 @@ def render(
     for i in range(0, len(pts), chunk):
         p, t = pts[i : i + chunk], targets[i : i + chunk]
         maps = [
-            splat(d, tex, v, r, mode, p, t, sparse=k == 2)
+            splat(d, tex, v, r, mode, p, t, sparse=k == 2, far=base.far if k == 1 else None)
             for k, (d, tex, v, r, mode) in enumerate(zip(ds, textures, vs, rep, modes, strict=True))
         ]
         front, back = maps[:2]

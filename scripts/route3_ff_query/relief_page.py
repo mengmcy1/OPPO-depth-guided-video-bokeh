@@ -72,7 +72,7 @@ def run(args):
              note="第 5 到 21 帧，焦点从主体移到背景。开头焦点在主体上，两版应当完全一样。请重点看中段：主体离镜头远近不同的部位是否先后变虚，以及轮廓有没有新的细线或闪烁。实拍没有真值。",
              panels=[dict(id="input", name="输入原片", path=c + "input/{f}.webp"), dict(id="height", name="预测起伏", hint="橙近蓝远，±3 px", path=c + "{opt}/height/{f}.webp"),
                      dict(id="flat", name="现有版本", hint="主体是一个平面", path=c + "{opt}/flat/{f}.webp"), dict(id="relief", name="新版", hint="主体有起伏", path=c + "{opt}/relief/{f}.webp")]),
-        dict(id="scenes", name="三维场景（有真值）", label="场景", items=scenes, optlabel="焦点", opts=[dict(id="near", name="近焦"), dict(id="middle", name="中间"), dict(id="far", name="远焦")], columns=4, ratio="1/1",
+        dict(id="scenes", name="三维场景（有真值）", label="场景", items=scenes, optlabel="焦点", opts=[dict(id="near", name="近焦"), dict(id="middle", name="中间"), dict(id="far", name="远焦")], start=1, columns=4, ratio="1/1",
              note="留出场景，未参与训练。误差图越暗越接近真值。SHARP 是外部强基线，单图预测两层高斯，再做同样的光圈平均。",
              panels=[dict(id="input", name="输入", path=s + "input.webp"), dict(id="truth", name="光学真值", path=s + "truth.webp"), dict(id="flat", name="现有版本", path=s + "flat.webp"), dict(id="relief", name="新版", path=s + "relief.webp"),
                      dict(id="sharp", name="SHARP + 光圈平均", path=s + "sharp.webp"), dict(id="fe", name="现有版本误差 ×6", path=s + "flat-error.webp"), dict(id="re", name="新版误差 ×6", path=s + "relief-error.webp")]),

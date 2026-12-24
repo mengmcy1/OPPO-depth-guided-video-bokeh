@@ -74,10 +74,11 @@ def run(args):
         points, box = prompts(actor)
         net.set_image(np.ascontiguousarray(x[:, :, :3]))
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            found, _, _ = net.predict(points, np.ones(len(points)), box=box, multimask_output=True)
+            found, rank, _ = net.predict(points, np.ones(len(points)), box=box, multimask_output=True)
         old = np.asarray(x[:, :, 4]) > 128
         iou = lambda a: float((a & actor).sum() / max(1, (a | actor).sum()))  # noqa: E731
-        m = max((f > 0 for f in found), key=iou)
+        # A user cannot pick the best of three candidates by its overlap with the label.
+        m = found[int(np.argmax(rank))] > 0 if args.blind else max((f > 0 for f in found), key=iou)
         sam = iou(m)
         if sam < 0.85 and not args.raw:
             m = perturbed(actor, np.random.default_rng([1224, i]))
@@ -94,5 +95,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for k in ("batch", "split", "out"):
         p.add_argument("--" + k, type=Path, required=True)
+    p.add_argument("--blind", action="store_true", help="take the candidate that SAM itself ranks first")
     p.add_argument("--raw", action="store_true", help="keep SAM's own mask where it misses thin parts")
     run(p.parse_args())
