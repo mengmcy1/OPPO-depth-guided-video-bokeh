@@ -57,10 +57,11 @@ def with_depth_weight(params, d, beta):
     return out
 
 
-def render(scene, settings, disk, *, shape="flat", density=0.09, tent=False, beta=0.0, back="adaptive", fill=False, chunk=16):
+def render(scene, settings, disk, *, shape="flat", density=0.09, tent=False, beta=0.0, back="adaptive", fill=False, chunk=16, parts=False):
     """Two-layer pupil average with separate drawing options for the front and back layers.
 
     shape is flat, tilt or thin (no axial extent), back is adaptive, tangent (thin) or tent.
+    parts returns the premultiplied front RGBA and the backing for every ray instead.
     """
     if scene.blocker is not None or scene.hidden is not None or len(scene.d) != 1:
         raise ValueError("Expected one plain two-layer scene")
@@ -88,7 +89,9 @@ def render(scene, settings, disk, *, shape="flat", density=0.09, tent=False, bet
         holes = [pull_views(tex, d, p, t) for tex, d in ((colour, front), source)]
         f = flat_splat(front, colour, near, p, t, holes[0]) if tent else project(top, colour, p, t, holes[0])
         b = flat_splat(rear, scene.bg[0], params[1], p, t, holes[1]) if back == "tent" else project(floor, scene.bg[0], p, t, holes[1])
-        out.append(f[:, :3] + (1 - f[:, 3:4]) * b)
+        out.append(torch.cat((f[:, :4], b[:, :3]), 1) if parts else f[:, :3] + (1 - f[:, 3:4]) * b)
+    if parts:
+        return torch.cat(out).reshape(len(settings), len(disk), 7, h, w).split((4, 3), 2)
     return torch.cat(out).reshape(len(settings), len(disk), 3, h, w).mean(1)
 
 

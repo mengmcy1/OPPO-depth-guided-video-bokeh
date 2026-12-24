@@ -44,6 +44,7 @@ class Scene:
     scale: torch.Tensor  # global reliability cues
     bank: torch.Tensor  # backgrounds retrieved from other frames
     span: float  # blur radius in pixels between subject and backing at f/1.4
+    gauge: tuple = None  # offset, strength, top, gap: label disparity y to scene depth 1 + ((y - offset) / strength - top) / gap
 
 
 class Masks:
@@ -90,7 +91,8 @@ def load(name, masks, plate, query, member=None):
     height = torch.where(valid, (z - top) / gap, torch.zeros_like(z))[None, None]
     if not torch.isfinite(height).all():
         raise FloatingPointError(name)
-    return Scene(name, item, x, rgb, signed, dist, base, height, actor[None, None], command, scale_cues(signed, dist, RADIUS), bank, float(command[0, 1]))
+    return Scene(name, item, x, rgb, signed, dist, base, height, actor[None, None], command, scale_cues(signed, dist, RADIUS), bank, float(command[0, 1]),
+                 (float(offset), float(strength), float(top), gap))
 
 
 def extended(scene):

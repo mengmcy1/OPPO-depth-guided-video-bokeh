@@ -12,6 +12,7 @@ import numpy as np
 import torch
 
 from src.ff_alpha import distance
+from src.ff_contour import load_contour, video_scene
 from src.ff_disparity import RADIUS as CONTROL
 from src.ff_edge_repair import SELECTED, repair_scene
 from src.ff_exposure_query import ExposureQuery
@@ -21,7 +22,7 @@ from src.ff_occluder_query import recover
 from src.ff_ownership import OwnershipNet, refine
 from src.ff_query_flow import bidirectional_pairs
 from src.ff_query_inference import restore
-from src.ff_relief import ReliefNet, apply, lens_scene, predict
+from src.ff_relief import ReliefNet, apply, lens_scene, predict, scale_cues
 from src.ff_motion_ownership import give_back, neighbours
 from src.ff_step_inference import StepRenderer
 from src.ff_video_io import dump
@@ -89,6 +90,7 @@ def run(args):
     if args.also:
         reader["also"] = restore(ExposureQuery(), args.also)
         reader["also"].match_exposure = args.refine
+    contour = load_contour(args.contour).net if args.contour else None
     relief = {r: restore(ReliefNet(), args.relief / r / "ema.pt") for r in args.runs}
     owner = restore(OwnershipNet(), args.ownership) if args.ownership else None
     gain = {p: v["main"]["gain"] for p, v in json.loads(args.gain.read_text()).items() if p in args.priors} if args.gain else {}
@@ -115,7 +117,7 @@ def run(args):
                 correct(args, k, rgb, cams, owner)
                 if args.masks_only:
                     continue
-            arms = ["flat", *relief] + (["clean"] + (["also"] if args.also else []) if args.clean else [])
+            arms = ["flat", *relief] + (["clean"] + (["also"] if args.also else []) + (["contour"] if args.contour else []) if args.clean else [])
             steps = {(p, m): StepRenderer(args.steps, disk, 0.8 * CONTROL, c.radius, 1.5 * c.radius) for p, c in cams.items() for m in arms}
             log = {p: [] for p in cams}
             jobs = []
@@ -135,6 +137,8 @@ def run(args):
                             if args.refine:
                                 second = give_back(second, dist.float(), bank, *neighbours(rgb, c.masks, ids, flow), signed)[0]
                             scenes["also"] = repair_layers(second, dist, c.radius, bank)
+                            if contour is not None:
+                                scenes["contour"] = video_scene(contour, scenes["also"], x, signed, dist.float(), scale_cues(signed, dist, c.radius), bank, c.radius, 1 - schedule(args.lens, c, j, len(rgb)))
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
                         scenes[r] = apply(scene, h)
@@ -148,7 +152,7 @@ def run(args):
                     for m, s in scenes.items():
                         frozen_step(steps[p, m], j, rgb, c, s, flow)
                         # The repairs change depth of the backing, so blend relief against their own plane.
-                        plane = s if m in ("clean", "also") else scene
+                        plane = s if m in ("clean", "also", "contour") else scene
                         seen = lens_scene(s, plane, 1 - c.amount[j], c.radius, keep=0.0 if args.physical else 1.0)
                         im = render(seen, c, j, disk, steps[p, m], post, ("native",))["native"]
                         if cv2.absdiff(byte(integrate(s, 0.0, 0.0, disk[:1])), rgb[j]).max():
@@ -170,6 +174,7 @@ if __name__ == "__main__":
     c.add_argument("--query", type=Path, required=True)
     c.add_argument("--relief", type=Path, required=True)
     c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
+    c.add_argument("--contour", type=Path, help="Also render --also after the joint contour network")
     c.add_argument("--refine", action="store_true", help="Correct mistaken occluder rims, and swallowed background for --also")
     c.add_argument("--openings", type=Path, help="Tracked masks per clip and prior from src.ff_track_openings")
     c.add_argument("--masks-only", action="store_true", help="Store corrected masks without rendering")

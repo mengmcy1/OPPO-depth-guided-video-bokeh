@@ -1,0 +1,799 @@
+{
+ "date": "2026-12-24",
+ "trigger": "Second third-party audit pasted by the user, of commit 713cbe1.",
+ "audit_confirmed": {
+  "backing_already_right_share_of_error_median": {
+   "1x1": 0.4713871031999588,
+   "3x3": 0.7651843428611755,
+   "5x5": 0.8747328817844391
+  },
+  "swapping_ray_colours_dB": 2.34,
+  "scaled_prior_recoverable_dB": 0.2,
+  "note": "The earlier claim that retrieval is not the bottleneck rested on a 5x5 search. The colour is often near and still not met by the ray. Corrected."
+ },
+ "truth_swaps_recoverable_dB": {
+  "all": 5.76,
+  "all_but_colour": -1.78,
+  "all_but_depth": 2.93,
+  "back": -0.15,
+  "back_colour": 0.35,
+  "back_depth": -0.57,
+  "cover": -0.97,
+  "cover_and_back": 3.36,
+  "cover_and_colour": 1.58,
+  "cover_and_depth": -2.05,
+  "cover_and_front": -0.69,
+  "front": 0.58,
+  "front_and_back": 0.53,
+  "front_core": 0.21,
+  "front_rim": 0.39,
+  "front_scaled_prior": 0.2,
+  "now": 0.0
+ },
+ "truth_swaps_reading": "Parts were fitted to each other's errors. Coverage alone -0.97, colour alone +0.35, both +1.58. Back depth alone -0.57. All four +5.76 and ahead of SHARP in 30 of 30. Upper bounds, not results.",
+ "network": {
+  "file": "src/ff_contour.py",
+  "parameters": 434077,
+  "acts": "Within about 22 px of the silhouette. Front depth, back depth, back colour from 8 retrieved candidates, coverage. Closed aperture kept by construction.",
+  "weights": "models/ours/contour/joint-20261224 (not in Git)"
+ },
+ "ablation_3d_training_only": {
+  "per_part_losses_lead": {
+   "near_full": {
+    "change_dB": 0.03,
+    "ci95": [
+     -0.41,
+     0.65
+    ],
+    "up": 15,
+    "down": 15,
+    "lead_over_sharp": 5.09,
+    "lead_ci95": [
+     2.22,
+     8.0
+    ],
+    "wins": 23
+   },
+   "far_full": {
+    "change_dB": 0.07,
+    "ci95": [
+     -0.16,
+     0.44
+    ],
+    "up": 12,
+    "down": 17,
+    "lead_over_sharp": 3.63,
+    "lead_ci95": [
+     0.7,
+     6.15
+    ],
+    "wins": 16
+   },
+   "far_recoverable": {
+    "change_dB": -1.05,
+    "ci95": [
+     -2.29,
+     -0.33
+    ],
+    "up": 5,
+    "down": 23,
+    "lead_over_sharp": 0.49,
+    "lead_ci95": [
+     -2.11,
+     2.93
+    ],
+    "wins": 14
+   }
+  },
+  "image_loss_leads_joint": {
+   "near_full": {
+    "change_dB": 0.35,
+    "ci95": [
+     -0.13,
+     0.96
+    ],
+    "up": 17,
+    "down": 13,
+    "lead_over_sharp": 5.41,
+    "lead_ci95": [
+     2.53,
+     8.33
+    ],
+    "wins": 23
+   },
+   "far_full": {
+    "change_dB": 0.52,
+    "ci95": [
+     0.23,
+     0.92
+    ],
+    "up": 24,
+    "down": 4,
+    "lead_over_sharp": 4.08,
+    "lead_ci95": [
+     1.18,
+     6.54
+    ],
+    "wins": 17
+   },
+   "far_recoverable": {
+    "change_dB": 1.01,
+    "ci95": [
+     0.27,
+     2.81
+    ],
+    "up": 25,
+    "down": 5,
+    "lead_over_sharp": 2.56,
+    "lead_ci95": [
+     -0.37,
+     6.63
+    ],
+    "wins": 22
+   }
+  },
+  "image_loss_leads_colour_and_coverage": {
+   "near_full": {
+    "change_dB": 0.49,
+    "ci95": [
+     0.16,
+     1.08
+    ],
+    "up": 19,
+    "down": 9,
+    "lead_over_sharp": 5.55,
+    "lead_ci95": [
+     2.6,
+     8.59
+    ],
+    "wins": 23
+   },
+   "far_full": {
+    "change_dB": 0.31,
+    "ci95": [
+     0.01,
+     0.75
+    ],
+    "up": 24,
+    "down": 4,
+    "lead_over_sharp": 3.87,
+    "lead_ci95": [
+     0.98,
+     6.37
+    ],
+    "wins": 18
+   },
+   "far_recoverable": {
+    "change_dB": 0.63,
+    "ci95": [
+     -0.04,
+     1.93
+    ],
+    "up": 19,
+    "down": 10,
+    "lead_over_sharp": 2.18,
+    "lead_ci95": [
+     -0.35,
+     5.77
+    ],
+    "wins": 20
+   }
+  },
+  "image_loss_leads_depths": {
+   "near_full": {
+    "change_dB": 0.11,
+    "ci95": [
+     -0.18,
+     0.35
+    ],
+    "up": 16,
+    "down": 14,
+    "lead_over_sharp": 5.17,
+    "lead_ci95": [
+     2.41,
+     7.81
+    ],
+    "wins": 24
+   },
+   "far_full": {
+    "change_dB": 0.28,
+    "ci95": [
+     0.12,
+     0.43
+    ],
+    "up": 21,
+    "down": 7,
+    "lead_over_sharp": 3.84,
+    "lead_ci95": [
+     0.96,
+     6.16
+    ],
+    "wins": 16
+   },
+   "far_recoverable": {
+    "change_dB": 0.53,
+    "ci95": [
+     0.14,
+     1.49
+    ],
+    "up": 24,
+    "down": 6,
+    "lead_over_sharp": 2.07,
+    "lead_ci95": [
+     -0.46,
+     5.19
+    ],
+    "wins": 20
+   }
+  },
+  "note": "One seed each. These versions fail on real clips: jagged edges, cut hair, white rims."
+ },
+ "bridged_to_video": {
+  "recipe": "Half of each batch from composites of real mattes with hair and motion blur, plus displaced backgrounds, false halos, flat subjects, and a random depth of the flat scenery.",
+  "seed_1224_kept": {
+   "held_out": {
+    "near_full": {
+     "change_dB": 0.25,
+     "ci95": [
+      -0.32,
+      0.89
+     ],
+     "up": 18,
+     "down": 11,
+     "lead_over_sharp": 5.3,
+     "lead_ci95": [
+      2.48,
+      8.16
+     ],
+     "wins": 23
+    },
+    "far_full": {
+     "change_dB": 0.36,
+     "ci95": [
+      -0.03,
+      0.81
+     ],
+     "up": 20,
+     "down": 8,
+     "lead_over_sharp": 3.93,
+     "lead_ci95": [
+      0.87,
+      6.31
+     ],
+     "wins": 17
+    },
+    "far_recoverable": {
+     "change_dB": 0.67,
+     "ci95": [
+      0.06,
+      1.9
+     ],
+     "up": 21,
+     "down": 9,
+     "lead_over_sharp": 2.21,
+     "lead_ci95": [
+      -0.44,
+      5.64
+     ],
+     "wins": 20
+    }
+   },
+   "synthetic_48_pulls": {
+    "clips": 48,
+    "vda_full": {
+     "change_dB": 0.016,
+     "ci95": [
+      0.009,
+      0.026
+     ],
+     "up": 12,
+     "down": 3
+    },
+    "vda_recoverable": {
+     "change_dB": 0.22,
+     "ci95": [
+      0.121,
+      0.362
+     ],
+     "up": 35,
+     "down": 6
+    },
+    "dpL_full": {
+     "change_dB": 0.027,
+     "ci95": [
+      0.018,
+      0.042
+     ],
+     "up": 18,
+     "down": 5
+    },
+    "dpL_recoverable": {
+     "change_dB": 0.177,
+     "ci95": [
+      0.102,
+      0.318
+     ],
+     "up": 35,
+     "down": 8
+    }
+   }
+  },
+  "seed_17": {
+   "held_out": {
+    "near_full": {
+     "change_dB": 0.21,
+     "ci95": [
+      -0.4,
+      0.84
+     ],
+     "up": 17,
+     "down": 13,
+     "lead_over_sharp": 5.26,
+     "lead_ci95": [
+      2.47,
+      8.05
+     ],
+     "wins": 23
+    },
+    "far_full": {
+     "change_dB": 0.19,
+     "ci95": [
+      -0.31,
+      0.74
+     ],
+     "up": 21,
+     "down": 8,
+     "lead_over_sharp": 3.76,
+     "lead_ci95": [
+      0.65,
+      6.22
+     ],
+     "wins": 17
+    },
+    "far_recoverable": {
+     "change_dB": 0.19,
+     "ci95": [
+      -0.56,
+      1.26
+     ],
+     "up": 17,
+     "down": 13,
+     "lead_over_sharp": 1.74,
+     "lead_ci95": [
+      -0.91,
+      4.94
+     ],
+     "wins": 18
+    }
+   },
+   "synthetic_48_pulls": {
+    "clips": 48,
+    "vda_full": {
+     "change_dB": 0.013,
+     "ci95": [
+      0.006,
+      0.022
+     ],
+     "up": 11,
+     "down": 6
+    },
+    "vda_recoverable": {
+     "change_dB": 0.214,
+     "ci95": [
+      0.115,
+      0.359
+     ],
+     "up": 33,
+     "down": 8
+    },
+    "dpL_full": {
+     "change_dB": 0.016,
+     "ci95": [
+      0.007,
+      0.028
+     ],
+     "up": 11,
+     "down": 8
+    },
+    "dpL_recoverable": {
+     "change_dB": 0.167,
+     "ci95": [
+      0.094,
+      0.301
+     ],
+     "up": 35,
+     "down": 6
+    }
+   }
+  },
+  "more_coverage_weight": {
+   "held_out": {
+    "near_full": {
+     "change_dB": -0.01,
+     "ci95": [
+      -0.68,
+      0.78
+     ],
+     "up": 14,
+     "down": 16,
+     "lead_over_sharp": 5.04,
+     "lead_ci95": [
+      2.17,
+      7.95
+     ],
+     "wins": 23
+    },
+    "far_full": {
+     "change_dB": 0.21,
+     "ci95": [
+      -0.26,
+      0.72
+     ],
+     "up": 19,
+     "down": 10,
+     "lead_over_sharp": 3.77,
+     "lead_ci95": [
+      0.69,
+      6.18
+     ],
+     "wins": 17
+    },
+    "far_recoverable": {
+     "change_dB": 0.34,
+     "ci95": [
+      -0.66,
+      1.26
+     ],
+     "up": 15,
+     "down": 15,
+     "lead_over_sharp": 1.88,
+     "lead_ci95": [
+      -0.87,
+      4.96
+     ],
+     "wins": 20
+    }
+   },
+   "synthetic_48_pulls": {
+    "clips": 48,
+    "vda_full": {
+     "change_dB": 0.021,
+     "ci95": [
+      0.01,
+      0.033
+     ],
+     "up": 15,
+     "down": 9
+    },
+    "vda_recoverable": {
+     "change_dB": 0.216,
+     "ci95": [
+      0.099,
+      0.394
+     ],
+     "up": 32,
+     "down": 12
+    },
+    "dpL_full": {
+     "change_dB": 0.009,
+     "ci95": [
+      -0.015,
+      0.031
+     ],
+     "up": 15,
+     "down": 11
+    },
+    "dpL_recoverable": {
+     "change_dB": 0.102,
+     "ci95": [
+      -0.008,
+      0.25
+     ],
+     "up": 28,
+     "down": 10
+    }
+   }
+  }
+ },
+ "shortcut_found": "Composites always have scenery at depth 0. Without varying it, the network pushed near bystanders away and left a grey halo around the dancer's arm.",
+ "limits": [
+  "The held-out scenes guided the design of this round, so they are development data now. The sealed test scenes were not used.",
+  "Seeds differ: recoverable +0.67 and +0.19 on the 3D scenes, +0.22 and +0.21 on the pulls, both before the rule.",
+  "The lead over SHARP in the recoverable region still has an interval across zero.",
+  "second_outline rises for motocross-jump and dog. blackswan frame 6 keeps some sharp ripples beside the body.",
+  "Judging three clips first gave a wrong impression. The halos appeared on the other nine.",
+  "Not in the official command yet."
+ ],
+ "scripts": "contour_data.py caches truth, contour_audit.py swaps truth and scores networks, contour_fit.py trains. They replace oracle.py, prior_probe.py and why_lose.py, which existed only in outputs.",
+ "final": {
+  "rule_added": "The depth of visible scenery is measured, so the back depth may change only where the subject covers it (hidden_only). Without it the ground at the feet of cows, camel and dog blurred in a halo. Applied at inference, the kept weights were trained without it.",
+  "held_out": {
+   "near_full": {
+    "change_dB": 0.25,
+    "ci95": [
+     -0.32,
+     0.9
+    ],
+    "up": 17,
+    "down": 12,
+    "lead_over_sharp": 5.31,
+    "lead_ci95": [
+     2.49,
+     8.16
+    ],
+    "wins": 23
+   },
+   "far_full": {
+    "change_dB": 0.33,
+    "ci95": [
+     -0.06,
+     0.78
+    ],
+    "up": 19,
+    "down": 7,
+    "lead_over_sharp": 3.9,
+    "lead_ci95": [
+     0.8,
+     6.26
+    ],
+    "wins": 18
+   },
+   "far_recoverable": {
+    "change_dB": 0.64,
+    "ci95": [
+     -0.0,
+     1.77
+    ],
+    "up": 21,
+    "down": 9,
+    "lead_over_sharp": 2.19,
+    "lead_ci95": [
+     -0.48,
+     5.5
+    ],
+    "wins": 20
+   }
+  },
+  "3d_training_only_with_rule": {
+   "near_full": {
+    "change_dB": 0.34,
+    "ci95": [
+     -0.16,
+     1.01
+    ],
+    "up": 20,
+    "down": 10,
+    "lead_over_sharp": 5.4,
+    "lead_ci95": [
+     2.53,
+     8.35
+    ],
+    "wins": 23
+   },
+   "far_full": {
+    "change_dB": 0.38,
+    "ci95": [
+     0.1,
+     0.86
+    ],
+    "up": 23,
+    "down": 6,
+    "lead_over_sharp": 3.95,
+    "lead_ci95": [
+     0.98,
+     6.32
+    ],
+    "wins": 17
+   },
+   "far_recoverable": {
+    "change_dB": 1.05,
+    "ci95": [
+     0.37,
+     2.62
+    ],
+    "up": 24,
+    "down": 6,
+    "lead_over_sharp": 2.59,
+    "lead_ci95": [
+     -0.2,
+     6.6
+    ],
+    "wins": 20
+   }
+  },
+  "synthetic_48_pulls": {
+   "clips": 48,
+   "vda_full": {
+    "change_dB": 0.005,
+    "ci95": [
+     0.0,
+     0.012
+    ],
+    "up": 10,
+    "down": 3
+   },
+   "vda_recoverable": {
+    "change_dB": 0.186,
+    "ci95": [
+     0.1,
+     0.307
+    ],
+    "up": 35,
+    "down": 6
+   },
+   "dpL_full": {
+    "change_dB": 0.01,
+    "ci95": [
+     0.005,
+     0.02
+    ],
+    "up": 10,
+    "down": 4
+   },
+   "dpL_recoverable": {
+    "change_dB": 0.149,
+    "ci95": [
+     0.082,
+     0.274
+    ],
+    "up": 31,
+    "down": 9
+   }
+  },
+  "real_12_clips_fixed_focus": {
+   "vda": {
+    "default": {
+     "second_outline_percent": 0.637,
+     "without_motocross_percent": 0.518,
+     "flicker": 0.876
+    },
+    "candidate": {
+     "second_outline_percent": 0.586,
+     "without_motocross_percent": 0.599,
+     "flicker": 0.833
+    },
+    "joint": {
+     "second_outline_percent": 0.659,
+     "without_motocross_percent": 0.609,
+     "flicker": 0.8
+    }
+   },
+   "dpL": {
+    "default": {
+     "second_outline_percent": 0.667,
+     "without_motocross_percent": 0.511,
+     "flicker": 0.8
+    },
+    "candidate": {
+     "second_outline_percent": 0.542,
+     "without_motocross_percent": 0.568,
+     "flicker": 0.757
+    },
+    "joint": {
+     "second_outline_percent": 0.586,
+     "without_motocross_percent": 0.57,
+     "flicker": 0.719
+    }
+   }
+  },
+  "flicker_better_than_candidate": "8 of 12 clips with either prior",
+  "motocross_focus_pull_second_outline": {
+   "candidate": 0.0032,
+   "joint": 0.0099
+  }
+ },
+ "real_clips_3_before_rule": {
+  "vda": {
+   "dance-twirl": {
+    "default": {
+     "second_outline": 0.0105,
+     "flicker": 1.081
+    },
+    "candidate": {
+     "second_outline": 0.0108,
+     "flicker": 1.023
+    },
+    "gauge": {
+     "second_outline": 0.0129,
+     "flicker": 0.867
+    },
+    "gauge17": {
+     "second_outline": 0.0132,
+     "flicker": 0.818
+    }
+   },
+   "goat": {
+    "default": {
+     "second_outline": 0.0027,
+     "flicker": 1.311
+    },
+    "candidate": {
+     "second_outline": 0.0029,
+     "flicker": 1.274
+    },
+    "gauge": {
+     "second_outline": 0.0036,
+     "flicker": 1.236
+    },
+    "gauge17": {
+     "second_outline": 0.0037,
+     "flicker": 1.166
+    }
+   },
+   "motocross-jump": {
+    "default": {
+     "second_outline": 0.0177,
+     "flicker": 2.958
+    },
+    "candidate": {
+     "second_outline": 0.0032,
+     "flicker": 2.779
+    },
+    "gauge": {
+     "second_outline": 0.0099,
+     "flicker": 2.822
+    },
+    "gauge17": {
+     "second_outline": 0.0087,
+     "flicker": 2.763
+    }
+   }
+  },
+  "dpL": {
+   "dance-twirl": {
+    "default": {
+     "second_outline": 0.01,
+     "flicker": 0.913
+    },
+    "candidate": {
+     "second_outline": 0.0102,
+     "flicker": 0.856
+    },
+    "gauge": {
+     "second_outline": 0.0122,
+     "flicker": 0.735
+    },
+    "gauge17": {
+     "second_outline": 0.0125,
+     "flicker": 0.693
+    }
+   },
+   "goat": {
+    "default": {
+     "second_outline": 0.0036,
+     "flicker": 1.351
+    },
+    "candidate": {
+     "second_outline": 0.0033,
+     "flicker": 1.28
+    },
+    "gauge": {
+     "second_outline": 0.0044,
+     "flicker": 1.101
+    },
+    "gauge17": {
+     "second_outline": 0.0042,
+     "flicker": 1.051
+    }
+   },
+   "motocross-jump": {
+    "default": {
+     "second_outline": 0.02,
+     "flicker": 2.523
+    },
+    "candidate": {
+     "second_outline": 0.0039,
+     "flicker": 2.285
+    },
+    "gauge": {
+     "second_outline": 0.0079,
+     "flicker": 2.378
+    },
+    "gauge17": {
+     "second_outline": 0.0067,
+     "flicker": 2.326
+    }
+   }
+  }
+ }
+}

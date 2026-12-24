@@ -13,13 +13,14 @@ import cv2
 import numpy as np
 import torch
 
+from src.ff_contour import load_contour, video_scene
 from src.ff_exposure_query import ExposureQuery
 from src.ff_layer_repair import repair_layers
 from src.ff_motion_ownership import give_back, neighbours
 from src.ff_quadrature import pupil
 from src.ff_query_flow import source_indices
 from src.ff_query_inference import RADIUS, decode, restore
-from src.ff_relief import ReliefNet, apply, lens_scene, predict
+from src.ff_relief import ReliefNet, apply, lens_scene, predict, scale_cues
 from src.ff_video_io import dump
 
 from .cover_eval import read_heads
@@ -40,6 +41,7 @@ def run(args):
     reader = {"flat": restore(ExposureQuery(), args.query)}
     reader["flat"].match_exposure = args.refine
     net = restore(ReliefNet(), args.relief / "ema.pt")
+    contour = load_contour(args.contour).net if args.contour else None
     disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
     start = time.monotonic()
     with ThreadPoolExecutor(4) as pool:
@@ -65,6 +67,9 @@ def run(args):
                     if args.refine:
                         near = neighbours(raw, c.masks, source_indices(j, len(c.masks)), flow)
                         arms["refined"] = repair_layers(give_back(scene, dist.float(), bank, *near, signed)[0], dist, c.radius, bank)
+                    if contour is not None:
+                        ready = arms["refined"] if args.refine else arms["repaired"]
+                        arms["contour"] = video_scene(contour, ready, x, signed, dist.float(), scale_cues(signed, dist, c.radius), bank, c.radius, 1 - t)
                     masks = regions(labels, pos)
                     for n, s in arms.items():
                         im = decode(s, t, disk, "adaptive", True, radius=c.radius)
@@ -81,6 +86,7 @@ if __name__ == "__main__":
     for k in ("data", "archive", "query", "relief", "out"):
         q.add_argument("--" + k, type=Path, required=True)
     q.add_argument("--study", default="synth")
+    q.add_argument("--contour", type=Path, help="Also score the joint contour network")
     q.add_argument("--refine", action="store_true", help="Also score the ownership corrections")
     q.add_argument("--start", type=int, default=0)
     q.add_argument("--stop", type=int, default=48)
