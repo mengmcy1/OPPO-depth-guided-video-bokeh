@@ -112,7 +112,8 @@ def motion_scenes(
     touch the separate scene of surface_video.
     refine corrects two mistakes about which surface a pixel belongs to: the
     subject's own rim read as an occluder (ff_rack_near), and background that the
-    mask swallowed (ff_motion_ownership).
+    mask swallowed (ff_motion_ownership). It also carries retrieved backgrounds
+    over to the light of the frame, for shadows that travel with the subject.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -124,6 +125,7 @@ def motion_scenes(
     if (separate_occluder or surface_video is not None) and cover_weights is None:
         raise ValueError("Occluder color separation needs motion cover weights")
     query = restore(ExposureQuery(), motion_weights)
+    query.match_exposure = refine
     plate = restore(ShutterPlate(), plate_weights)
     blocker = restore(NearLayer(), near_weights) if near_weights is not None else None
     if blocker is not None:
@@ -207,6 +209,7 @@ def motion_scenes(
                 from .ff_query_flow import source_indices
 
                 near = neighbours(rgb, mask, source_indices(j, len(rgb)), fields[0])
-                current = give_back(current, field.float(), bank, *near)[0]
+                signed = 0.8 * CONTROL_STRENGTH * (torch.as_tensor(guide, device="cuda")[None, None].float() - float(anchors[j]))
+                current = give_back(current, field.float(), bank, *near, signed)[0]
             current = repair_layers(current, field.float(), RADIUS, bank)
         yield j, current

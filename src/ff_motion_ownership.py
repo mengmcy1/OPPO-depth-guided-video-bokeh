@@ -69,11 +69,19 @@ def measured_backing(shown, bank, visible, size=15):
     return (weight * colour[0]).sum(0, keepdim=True) / total.clamp_min(1e-9), total > 1e-6
 
 
-def give_back(scene, distance, bank, images, masks, flow, *, near=0.03, far=0.1, depth=1.0, contrast=0.2, ring=5):
+def behind(signed, distance, size=25):
+    """How much farther the scenery next to the outline is than the subject there, in blur pixels."""
+    beside, inside = (distance < -1).to(signed), (distance > 3).to(signed)
+    s = _box(torch.cat((beside, beside * signed, inside, inside * signed), 1), size)
+    return s[:, 3:] / s[:, 2:3].clamp_min(1e-4) - s[:, 1:2] / s[:, :1].clamp_min(1e-4)
+
+
+def give_back(scene, distance, bank, images, masks, flow, signed, *, near=0.03, far=0.1, depth=1.0, contrast=0.2, ring=5):
     """Clear solid opacity inside the mask where only the scenery explains the pixel.
 
     Soft edges are left alone: a mixed pixel matches neither side, and trimming it
-    would sharpen motion blur. Returns the scene and the changed pixels.
+    would sharpen motion blur. signed is the depth offset from focus in blur
+    pixels, nearer is larger. Returns the scene and the changed pixels.
     """
     raw = scene.fg + (1 - scene.alpha) * scene.bg
     shown = display(raw)
@@ -89,6 +97,9 @@ def give_back(scene, distance, bank, images, masks, flow, *, near=0.03, far=0.1,
     # to it. Worth an edit only if it looks like neither side, and not for a speck.
     seed = seed & (outside_range(shown, distance < -2, 21) > 0.02)
     seed = seed & (F.avg_pool2d(seed.float(), 5, 1, 2) * 25 > 2.5)
+    # What shows beside it has to lie behind the subject. A flag on an obstacle in
+    # front moves with the scenery too, and stays where it is.
+    seed = seed & (behind(signed, distance) > 2)
     if not seed.any():
         return scene, seed
     # The rest of the same object, up to the outline.

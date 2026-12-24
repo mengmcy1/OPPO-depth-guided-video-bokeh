@@ -17,7 +17,9 @@ from .relief_page import psnr, webp
 CLIPS = {"goat": "山羊", "dog": "跑犬", "blackswan": "天鹅", "camel": "骆驼", "car-turn": "转弯汽车", "dance-twirl": "旋转舞蹈", "libby": "栏杆后的狗", "bmx-trees": "树后骑车",
          "motocross-jump": "越野摩托", "breakdance": "街舞", "horsejump-high": "跳马", "cows": "牛"}
 SCENES = {"041": "凳子", "000": "玩具大象", "295": "鞋与地面", "010": "玩具狮子", "020": "圆筒", "214": "花瓶", "285": "玩具架", "071": "栅格", "111": "放射细丝", "142": "印有实物图案的盒子", "224": "塑料筐"}
-OPTS = [dict(id=f"{p}-{s}", p=p, s=tail, name=f"{pn} · {sn}") for p, pn in (("vda", "VDA"), ("dpL", "Depth Pro 2 L")) for s, tail, sn in (("matched", "-matched", "强度对齐"), ("nominal", "", "标称强度"))]
+OPTS = [dict(id=f"{p}-{s}", p=p, s=t, name=n) for p, s, t, n in (  # the two the user finds best come first
+    ("vda", "nominal", "", "VDA · 标称强度"), ("dpL", "matched", "-matched", "Depth Pro 2 L · 强度对齐"),
+    ("vda", "matched", "-matched", "VDA · 强度对齐"), ("dpL", "nominal", "", "Depth Pro 2 L · 标称强度"))]
 
 
 def run(args):
@@ -76,10 +78,10 @@ def run(args):
     c, s = "{item}/{p}/", "scenes/{item}-{opt}/"
     source = dict(id="input", name="输入原片", path="input/{item}/{f}.webp")
     same = "两种方法使用相同的输入帧、主体、深度和焦点。“强度对齐”用固定倍率缩小我们的光圈，让背景虚化程度接近 Any-to-Bokeh。"
-    ours = lambda lens: [dict(id="clean", name="我们 · 默认版", hint="抗错位权重", path=lens + c + "clean{s}/{f}.webp"), dict(id="also", name="我们 · 新候选", hint="清除假主体，修正遮挡与归属", path=lens + c + "also{s}/{f}.webp")]  # noqa: E731
+    ours = lambda lens: [dict(id="clean", name="我们 · 默认版", hint="抗错位权重", path=lens + c + "clean{s}/{f}.webp"), dict(id="also", name="我们 · 新候选", hint="清除假主体，修正遮挡、归属与亮度", path=lens + c + "also{s}/{f}.webp")]  # noqa: E731
     tabs = [
         dict(id="hold", name="实拍 · 固定焦距", label="片段", items=lists["hold"], optlabel="深度与强度", opts=OPTS, columns=2,
-             note="焦点始终在主体上。请重点看主体轮廓外有没有划痕、麻点和重影，主体细节有没有被改动。旋转舞蹈看第 4 到 9 帧的手臂和第 8 帧的肘窝，越野摩托看第 14 到 20 帧的轮胎边缘。新候选的已知缺点：转弯汽车第 16 到 19 帧车轮内侧有一条细亮线。" + same,
+             note="焦点始终在主体上。请重点看主体轮廓外有没有划痕、麻点和重影，主体细节有没有被改动。旋转舞蹈看第 4 到 9 帧的手臂和第 8 帧的肘窝，越野摩托看第 14 到 20 帧的轮胎边缘。转弯汽车第 16 到 19 帧车轮内侧的亮线已减到很短一段。" + same,
              panels=[source, dict(id="atb", name="Any-to-Bokeh", path="hold/" + c + "atb/{f}.webp"), *ours("hold/")]),
         dict(id="pull", name="实拍 · 拉焦", label="片段", items=lists["pull"], optlabel="深度与强度", opts=OPTS, columns=2,
              note="第 5 到 21 帧，焦点从主体移到背景。请重点看主体变虚时的边缘，以及背景里远近交界处有没有清晰的细线。" + same,

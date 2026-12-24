@@ -29,6 +29,8 @@ wheel tracked as a solid disc otherwise keeps the scenery behind it sharp.
 --refine corrects two mistakes about ownership at the silhouette. Depth spilled
 over the subject's outline is not read as a near occluder. Background inside the
 mask is given back when it moves with the scenery and not with the subject.
+Backgrounds from other frames take on the light of this one, so that a shadow
+moving with its car does not leave a bright line at the wheel.
 
 Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden

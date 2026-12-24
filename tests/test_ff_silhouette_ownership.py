@@ -6,6 +6,7 @@ import torch
 
 from src.aperture_renderer import srgb_to_linear
 from src.ff_alpha import distance
+from src.ff_background_match import exposure_match
 from src.ff_motion_ownership import give_back, neighbours
 from src.ff_optical_gs import Layers
 from src.ff_outline_metrics import second_outline
@@ -65,7 +66,7 @@ class OwnRim(unittest.TestCase):
 class SwallowedBackground(unittest.TestCase):
     """A dark object behind the subject's edge, taken into the mask."""
 
-    def scene(self, seen_in=4, radius=30, colour=(25, 20, 20)):
+    def scene(self, seen_in=4, radius=30, colour=(25, 20, 20), beyond=6.0):
         scenery = np.full((H, W, 3), 0, "u1") + np.array([110, 130, 60], "u1")
         spot = disc(60 + radius - 2, 64, 3)
         scenery[spot] = colour
@@ -87,7 +88,8 @@ class SwallowedBackground(unittest.TestCase):
         raw = srgb_to_linear(torch.as_tensor(shown).permute(2, 0, 1)[None].float() / 255)
         zero = torch.zeros(1, 2, H, W)
         layers = Layers(raw * alpha, raw.clone(), alpha, zero, torch.zeros(1, 12, H, W), zero)
-        near = neighbours(frames, masks, ids, flow, device="cpu")
+        signed = torch.where(torch.as_tensor(mask)[None, None], torch.tensor(0.0), torch.tensor(-beyond))
+        near = (*neighbours(frames, masks, ids, flow, device="cpu"), signed)
         return layers, field(mask), torch.as_tensor(bank), near, torch.as_tensor(spot & mask)[None, None]
 
     def test_returned_to_the_scenery(self):
@@ -110,6 +112,28 @@ class SwallowedBackground(unittest.TestCase):
     def test_thin_parts_are_left_alone(self):
         scene, dist, bank, near, _ = self.scene(radius=7)
         self.assertIs(give_back(scene, dist, bank, *near)[0], scene)
+
+
+    def test_things_in_front_are_not_scenery(self):
+        scene, dist, bank, near, _ = self.scene(beyond=-1.4)
+        self.assertIs(give_back(scene, dist, bank, *near)[0], scene)
+
+
+class ExposureMatch(unittest.TestCase):
+    def test_a_travelling_shadow_is_continued_and_agreement_is_left_alone(self):
+        d = field(disc(80, 64, 24))
+        road = torch.full((1, 3, H, W), 0.4)
+        shaded = road.clone()
+        shaded[..., :80] = 0.05
+        visible = d < -2
+        gain = exposure_match(shaded, road, visible)
+        rim = (d > 0) & (d < 4)
+        left, right = rim.clone(), rim.clone()
+        left[..., 66:] = False
+        right[..., :94] = False
+        self.assertLess(float((road * gain)[left.expand(1, 3, H, W)].max()), 0.12)
+        torch.testing.assert_close((road * gain)[right.expand(1, 3, H, W)], road[right.expand(1, 3, H, W)])
+        torch.testing.assert_close(exposure_match(road * 1.1, road, visible), torch.ones_like(road))
 
 
 class SecondOutline(unittest.TestCase):

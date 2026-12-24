@@ -1,0 +1,230 @@
+{
+ "date": "2026-12-24",
+ "question": "Where do the held-out scenes lose to SHARP in the recoverable background, and which part should be improved?",
+ "data": "30 internal held-out 3D scenes with per-ray truth. The sealed test scenes were not used. SHARP rendered with eps2d=0. Ours is the candidate query with relief and all repairs. The deployed video path is the flat variant.",
+ "arms": "Each part of our prediction is replaced by the truth on its own: depth of the subject's points, colour of the hidden background, coverage.",
+ "lead_over_sharp": {
+  "far_weighted": {
+   "flat": {
+    "lead_dB": 1.18,
+    "ci95": [
+     -1.4,
+     3.62
+    ],
+    "wins_of_30": 17
+   },
+   "now": {
+    "lead_dB": 1.54,
+    "ci95": [
+     -0.93,
+     4.19
+    ],
+    "wins_of_30": 18
+   },
+   "true_depth": {
+    "lead_dB": 2.14,
+    "ci95": [
+     -0.25,
+     4.87
+    ],
+    "wins_of_30": 23
+   },
+   "true_colour": {
+    "lead_dB": 1.97,
+    "ci95": [
+     -0.48,
+     4.82
+    ],
+    "wins_of_30": 20
+   },
+   "true_cover": {
+    "lead_dB": 0.58,
+    "ci95": [
+     -1.8,
+     3.63
+    ],
+    "wins_of_30": 15
+   },
+   "depth_colour": {
+    "lead_dB": 2.66,
+    "ci95": [
+     0.11,
+     5.71
+    ],
+    "wins_of_30": 27
+   },
+   "depth_cover": {
+    "lead_dB": 0.86,
+    "ci95": [
+     -1.62,
+     4.21
+    ],
+    "wins_of_30": 20
+   },
+   "all": {
+    "lead_dB": 4.52,
+    "ci95": [
+     2.53,
+     7.41
+    ],
+    "wins_of_30": 29
+   }
+  },
+  "far_full": {
+   "flat": {
+    "lead_dB": 2.68,
+    "ci95": [
+     -0.43,
+     5.23
+    ],
+    "wins_of_30": 14
+   },
+   "now": {
+    "lead_dB": 3.57,
+    "ci95": [
+     0.51,
+     5.95
+    ],
+    "wins_of_30": 16
+   },
+   "true_depth": {
+    "lead_dB": 4.33,
+    "ci95": [
+     1.46,
+     6.6
+    ],
+    "wins_of_30": 21
+   },
+   "true_colour": {
+    "lead_dB": 3.64,
+    "ci95": [
+     0.71,
+     5.97
+    ],
+    "wins_of_30": 16
+   },
+   "true_cover": {
+    "lead_dB": 3.42,
+    "ci95": [
+     0.57,
+     5.87
+    ],
+    "wins_of_30": 18
+   },
+   "depth_colour": {
+    "lead_dB": 4.41,
+    "ci95": [
+     1.61,
+     6.68
+    ],
+    "wins_of_30": 21
+   },
+   "depth_cover": {
+    "lead_dB": 4.35,
+    "ci95": [
+     1.59,
+     6.8
+    ],
+    "wins_of_30": 23
+   },
+   "all": {
+    "lead_dB": 4.9,
+    "ci95": [
+     2.3,
+     7.03
+    ],
+    "wins_of_30": 24
+   }
+  },
+  "near_full": {
+   "flat": {
+    "lead_dB": 3.89,
+    "ci95": [
+     0.99,
+     6.92
+    ],
+    "wins_of_30": 22
+   },
+   "now": {
+    "lead_dB": 5.06,
+    "ci95": [
+     2.18,
+     7.88
+    ],
+    "wins_of_30": 23
+   },
+   "true_depth": {
+    "lead_dB": 6.18,
+    "ci95": [
+     3.47,
+     8.82
+    ],
+    "wins_of_30": 26
+   },
+   "true_colour": {
+    "lead_dB": 5.11,
+    "ci95": [
+     2.32,
+     7.82
+    ],
+    "wins_of_30": 22
+   },
+   "true_cover": {
+    "lead_dB": 4.55,
+    "ci95": [
+     2.07,
+     7.18
+    ],
+    "wins_of_30": 23
+   },
+   "depth_colour": {
+    "lead_dB": 6.24,
+    "ci95": [
+     3.51,
+     8.85
+    ],
+    "wins_of_30": 26
+   },
+   "depth_cover": {
+    "lead_dB": 5.75,
+    "ci95": [
+     3.24,
+     8.37
+    ],
+    "wins_of_30": 26
+   },
+   "all": {
+    "lead_dB": 6.25,
+    "ci95": [
+     3.89,
+     8.83
+    ],
+    "wins_of_30": 27
+   }
+  }
+ },
+ "retrieval": {
+  "scenes_with_any_unretrieved_recoverable_area": 2,
+  "largest_such_share": 0.011479591950774193,
+  "median_colour_error_of_best_retrieved": 0.0111,
+  "median_colour_error_of_our_backing": 0.0209,
+  "share_of_error_where_backing_is_already_right": {
+   "median": 0.875,
+   "scenes_above_60_percent": 27
+  }
+ },
+ "subject_depth": {
+  "mean_abs_error_relief_network": 0.058,
+  "prior_with_true_scale_and_offset_per_scene": 0.03,
+  "flat_plane": 0.109,
+  "correlation_of_prior_with_truth_on_14_scenes_with_relief": 0.928,
+  "unit": "Share of the depth gap between subject and background"
+ },
+ "reading": [
+  "Retrieval is not the bottleneck.",
+  "The largest single gain comes from the depth of the subject's own points.",
+  "The prior has the shape right and the scale wrong. One frame cannot fix the scale. Parallax between frames can, which a single-image method does not have."
+ ],
+ "limits": "Replacing by truth gives an upper bound, not a result. The recoverable lead of the current prediction still has an interval across zero.",
+ "next": "Estimate the scale of the subject's relief from its parallax between frames."
+}

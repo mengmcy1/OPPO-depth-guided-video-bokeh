@@ -38,6 +38,7 @@ def run(args):
     nets.near.skip_own_rim = args.refine
     head = read_heads(args.archive / "models", ["motion_gs"])["motion_gs"][0]
     reader = {"flat": restore(ExposureQuery(), args.query)}
+    reader["flat"].match_exposure = args.refine
     net = restore(ReliefNet(), args.relief / "ema.pt")
     disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
     start = time.monotonic()
@@ -63,7 +64,7 @@ def run(args):
                     arms = {"flat": scene, "relief": lens_scene(full, scene, 1 - t, c.radius), "physical": full, "repaired": repair_layers(scene, dist, c.radius, bank)}
                     if args.refine:
                         near = neighbours(raw, c.masks, source_indices(j, len(c.masks)), flow)
-                        arms["refined"] = repair_layers(give_back(scene, dist.float(), bank, *near)[0], dist, c.radius, bank)
+                        arms["refined"] = repair_layers(give_back(scene, dist.float(), bank, *near, signed)[0], dist, c.radius, bank)
                     masks = regions(labels, pos)
                     for n, s in arms.items():
                         im = decode(s, t, disk, "adaptive", True, radius=c.radius)

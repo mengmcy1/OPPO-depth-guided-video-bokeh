@@ -7,7 +7,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .aperture_renderer import srgb_to_linear
-from .ff_background_match import colour_distance, credible
+from .ff_background_match import colour_distance, credible, exposure_match
 from .ff_optical_gs import display, unpack
 from .ff_query_surfaces import conv, protect_backing
 from .ff_shutter import donor, feasible
@@ -20,6 +20,9 @@ class ExposureQuery(nn.Module):
     acceptance and spatial support of the moving silhouette. The same edited
     scene is subsequently re-used by every lens and focus.
     """
+
+    # Carry retrieved backgrounds over to the light of the current frame.
+    match_exposure = False
 
     def __init__(self):
         super().__init__()
@@ -106,6 +109,11 @@ class ExposureQuery(nn.Module):
         weights = prob / strength[:, None].clamp_min(1e-7)
         context = (weights * key[:, :, 8:16]).sum(1)
         alternative = (weights * srgb_to_linear(color)).sum(1)
+        if self.match_exposure:
+            with torch.no_grad():
+                visible = (p < 0.05) & (distance < -2) & (strength > 0.2)
+                gain = exposure_match(obs, alternative, visible)
+            alternative = (alternative * gain).clamp(0, 1)
         # Least-squares alpha from an independently seen background. It is a
         # feature, not a compulsory replacement when the two colours overlap.
         diff = front - alternative

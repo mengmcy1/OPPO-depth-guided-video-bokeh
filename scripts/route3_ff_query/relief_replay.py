@@ -88,6 +88,7 @@ def run(args):
     reader = {"flat": restore(ExposureQuery(), args.query)}
     if args.also:
         reader["also"] = restore(ExposureQuery(), args.also)
+        reader["also"].match_exposure = args.refine
     relief = {r: restore(ReliefNet(), args.relief / r / "ema.pt") for r in args.runs}
     owner = restore(OwnershipNet(), args.ownership) if args.ownership else None
     gain = {p: v["main"]["gain"] for p, v in json.loads(args.gain.read_text()).items() if p in args.priors} if args.gain else {}
@@ -132,7 +133,7 @@ def run(args):
                         if args.also:
                             second = found["also"]
                             if args.refine:
-                                second = give_back(second, dist.float(), bank, *neighbours(rgb, c.masks, ids, flow))[0]
+                                second = give_back(second, dist.float(), bank, *neighbours(rgb, c.masks, ids, flow), signed)[0]
                             scenes["also"] = repair_layers(second, dist, c.radius, bank)
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
