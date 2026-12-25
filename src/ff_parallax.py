@@ -125,17 +125,49 @@ def register(scene, views, region, *, rounds=((8, 40), (4, 40), (2, 40), (1, 40)
         return [(moved(i), views[i][1], start[i] + shift[i]) for i in range(n)]
 
 
-def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, steps=90, prior=0.01, noise=0.012, seed=0):
-    """Correct the layers near the silhouette. Returns them with the errors of the views left out, before and after.
+def carry(scene, change, flow):
+    """Bring the depth correction of another frame to this one, for frames with too few close neighbours.
+
+    change is what fit added to the two depths there, flow leads from this frame to that one.
+    Without it a clip would jump back to the flat subject wherever the camera paused or began.
+    """
+    h, w = scene.d.shape[-2:]
+    y, x = torch.meshgrid(torch.arange(h, device=flow.device), torch.arange(w, device=flow.device), indexing="ij")
+    grid = (torch.stack([x, y], -1) + flow + 0.5) * flow.new_tensor([2 / w, 2 / h]) - 1
+    moved = F.grid_sample(change, grid[None].to(change), align_corners=False, padding_mode="border")
+    front = scene.d[:, :1] + moved[:, :1]
+    back = torch.minimum(scene.d[:, 1:] + moved[:, 1:], torch.maximum(front - 0.02, scene.d[:, 1:]))
+    return replace(scene, d=torch.cat([front, back], 1))
+
+
+def verdict(before, after):
+    """The pair that decides the self-check: the worst zone if any got worse, else the one that gained most.
+
+    Averaged over the whole picture a repaired rim hardly counts, so rim and picture are judged apart.
+    """
+    share = [b / a for a, b in zip(before, after)]
+    i = int(np.argmax(share) if max(share) > 1 else np.argmin(share))
+    return before[i], after[i]
+
+
+def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, steps=90, prior=0.01, noise=0.012, seed=0, whole=False):
+    """Correct the layers near the silhouette, or with whole everywhere. Returns them with the errors of the views left out, before and after.
 
     views holds (rectified picture, valid pixels, pupil position). The picture through
-    the closed aperture stays as it is. Every fourth view is never fitted.
+    the closed aperture stays as it is. Every fourth view is never fitted. The subject
+    comes in as a flat plate. Corrected near its rim only, it would turn from soft to
+    sharp at some distance from the rim, so whole also gives its inside and the visible
+    scenery their depth. The errors are then those of verdict.
     """
     torch.manual_seed(seed)
     h, w = scene.alpha.shape[-2:]
     near, region = ((22 - distance.abs()) / 10).clamp(0, 1), (distance.abs() <= 24).float()[0, 0]
     raw = (scene.fg + (1 - scene.alpha) * scene.bg).detach()
     hidden = ((scene.alpha - 0.05) / 0.5).clamp(0, 1)
+    deep, zones = hidden, [region]
+    if whole:
+        near, region, deep = torch.ones_like(near), torch.ones_like(region), torch.ones_like(hidden)
+        zones.append(region)
     area, start = (near > 0).float().mean(), torch.logit(scene.alpha.clamp(0.003, 0.997))
     v = {k: torch.zeros(1, 3 if k == "colour" else 1, h // STEEP[k][1], w // STEEP[k][1], device=raw.device, requires_grad=True) for k in parts}
     opt = torch.optim.Adam([dict(params=[v[k]], lr=RATE[k]) for k in parts], betas=(0.9, 0.99))
@@ -145,10 +177,10 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
         alpha = (scene.alpha + (start + 3 * near * get("alpha")).sigmoid() - start.sigmoid()).clamp(0, 1)
         bg, fg = feasible(raw, (scene.bg + near * hidden * get("colour")).clamp(0, 1), alpha)
         front = scene.d[:, :1] + near * get("front")
-        back = torch.minimum(scene.d[:, 1:] + near * hidden * get("back"), torch.maximum(front - 0.02, scene.d[:, 1:]))
+        back = torch.minimum(scene.d[:, 1:] + near * deep * get("back"), torch.maximum(front - 0.02, scene.d[:, 1:]))
         return replace(scene, fg=fg, bg=bg, alpha=alpha, d=torch.cat([front, back], 1))
 
-    def error(layers, view, robust):
+    def error(layers, view, robust, region=region):
         picture, ok, p = view
         m = region * ok
         e = (soften(display(render(layers, _unit(raw), p[None], fill=True)[0]), 2) - soften(picture, 2)).square().mean(0)
@@ -164,7 +196,7 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
 
     test, train = views[1::4], [u for i, u in enumerate(views) if i % 4 != 1]
     with torch.no_grad():
-        before = float(np.mean([float(error(scene, u, False)) for u in test]))
+        before = [float(np.mean([float(error(scene, u, False, z)) for u in test])) for z in zones]
     for _ in range(steps):
         layers = build()
         chosen = torch.randperm(len(train))[:3]
@@ -176,5 +208,5 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
             g["lr"] *= 0.985
     with torch.no_grad():
         layers = build()
-        after = float(np.mean([float(error(layers, u, False)) for u in test]))
-    return layers, before, after
+        after = [float(np.mean([float(error(layers, u, False, z)) for u in test])) for z in zones]
+    return layers, *verdict(before, after)

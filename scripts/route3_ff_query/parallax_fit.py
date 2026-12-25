@@ -4,7 +4,8 @@
 optical flow and the predicted depth only, frame by frame. --camera joint solves one
 camera path for all frames on flow and colours, and leaves a scene alone where the
 solutions from different evidence disagree by more than --trust. The aperture truth never enters the fit.
-Every arm names the parts it may change. Reads the cache of contour_data.
+Every arm names the parts it may change, near the silhouette only except for "whole",
+which corrects the depth of the entire picture. Reads the cache of contour_data.
 """
 
 import argparse
@@ -28,7 +29,7 @@ from src.ff_video_models import load_raft
 from .contour_audit import score, sharp, show, summary
 from .contour_data import layers
 
-ARMS = {"all": ("front", "back", "alpha", "colour"), "depth": ("front", "back"), "front": ("front",), "no_depth": ("alpha", "colour")}
+ARMS = {"all": ("front", "back", "alpha", "colour"), "depth": ("front", "back"), "whole": ("front", "back"), "front": ("front",), "no_depth": ("alpha", "colour")}
 LABEL = 12.698  # label disparity times depth in metres, constant over the dataset
 CENTRE = 30
 
@@ -145,7 +146,7 @@ def main(args):
                 torch.manual_seed(args.seed)
                 views = register(scene, views, (distance.abs() <= 40).float()[0, 0])
             for arm in args.arms:
-                arms[arm], *held[name][arm] = fit(scene, views, distance, ARMS[arm], seed=args.seed)
+                arms[arm], *held[name][arm] = fit(scene, views, distance, ARMS[arm], seed=args.seed, whole=arm == "whole")
         ratio = [float(v[2].cpu().numpy() @ truth[c[0]] / (truth[c[0]] @ truth[c[0]])) for v, c in zip(views, chosen)]
         across = [float(abs(np.cross(v[2].cpu().numpy(), truth[c[0]])) / (truth[c[0]] @ truth[c[0]])) for v, c in zip(views, chosen)]
         reach = [float(np.linalg.norm(truth[c[0]]) / radius) for c in chosen]

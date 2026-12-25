@@ -1,0 +1,765 @@
+{
+ "date": "2026-12-25",
+ "question": "does the depth correction from neighbouring frames hold on real photographs, against a real large aperture",
+ "entry": "python -m route3_ff_query.real_aperture prepare|run|report, cases in configs/route3-real-aperture.json",
+ "data": "Stanford light field archive, 17 x 17 real photographs per scene. The clip is a 25 frame walk over the grid, the truth is the mean of the photographs inside the lens that are not in the clip",
+ "rule": "fixed before the unseen scenes: corrected where the four motion solutions agree within 20 % and the frames left out agree at least 5 % better near the rim or over the picture and nowhere worse; a clip counts as used when the median frame passes and more than half are accepted",
+ "finding": "the subject was a flat plate. Corrected near its rim only, it turned from soft to sharp inside. Correcting the depth of the whole picture removes that",
+ "lens_strength": "one number per scene, fitted between predicted and measured disparity, the same for both versions",
+ "cases": {
+  "bunny": {
+   "used": true,
+   "doubt": 0.05,
+   "accepted_share": 0.92,
+   "parallax_over_real": 0.91,
+   "near_full": [
+    32.5,
+    44.75
+   ],
+   "near_edge": [
+    22.99,
+    37.58
+   ],
+   "near_inside": [
+    36.4,
+    44.2
+   ],
+   "far_full": [
+    31.98,
+    43.37
+   ],
+   "far_edge": [
+    22.58,
+    36.71
+   ],
+   "far_inside": [
+    35.77,
+    46.59
+   ],
+   "near_jump": [
+    4.44,
+    1.5
+   ],
+   "far_jump": [
+    3.86,
+    1.92
+   ]
+  },
+  "flower": {
+   "used": true,
+   "doubt": 0.07,
+   "accepted_share": 0.92,
+   "parallax_over_real": 0.97,
+   "near_full": [
+    30.62,
+    40.86
+   ],
+   "near_edge": [
+    28.32,
+    37.22
+   ],
+   "near_inside": [
+    27.23,
+    38.93
+   ],
+   "far_full": [
+    35.28,
+    42.4
+   ],
+   "far_edge": [
+    30.92,
+    39.03
+   ],
+   "far_inside": [
+    34.51,
+    43.46
+   ],
+   "near_jump": [
+    8.8,
+    2.74
+   ],
+   "far_jump": [
+    3.36,
+    2.28
+   ]
+  },
+  "blade": {
+   "used": true,
+   "doubt": 0.08,
+   "accepted_share": 0.92,
+   "parallax_over_real": 0.97,
+   "near_full": [
+    30.33,
+    37.72
+   ],
+   "near_edge": [
+    23.29,
+    31.56
+   ],
+   "near_inside": [
+    29.53,
+    35.82
+   ],
+   "far_full": [
+    30.05,
+    37.88
+   ],
+   "far_edge": [
+    23.66,
+    33.43
+   ],
+   "far_inside": [
+    30.77,
+    36.52
+   ],
+   "near_jump": [
+    8.3,
+    3.82
+   ],
+   "far_jump": [
+    7.7,
+    3.85
+   ]
+  },
+  "truck": {
+   "used": true,
+   "doubt": 0.08,
+   "accepted_share": 0.92,
+   "parallax_over_real": 0.96,
+   "near_full": [
+    36.5,
+    42.95
+   ],
+   "near_edge": [
+    32.66,
+    42.26
+   ],
+   "near_inside": [
+    32.91,
+    39.61
+   ],
+   "far_full": [
+    36.73,
+    43.45
+   ],
+   "far_edge": [
+    32.76,
+    41.88
+   ],
+   "far_inside": [
+    33.64,
+    42.03
+   ],
+   "near_jump": [
+    3.48,
+    2.16
+   ],
+   "far_jump": [
+    3.16,
+    2.15
+   ]
+  },
+  "knight_left": {
+   "used": true,
+   "doubt": 0.16,
+   "accepted_share": 0.68,
+   "parallax_over_real": 1.01,
+   "near_full": [
+    31.01,
+    35.3
+   ],
+   "near_edge": [
+    26.44,
+    32.38
+   ],
+   "near_inside": [
+    27.05,
+    34.48
+   ],
+   "far_full": [
+    32.19,
+    35.87
+   ],
+   "far_edge": [
+    28.6,
+    33.52
+   ],
+   "far_inside": [
+    29.82,
+    34.93
+   ],
+   "near_jump": [
+    6.11,
+    4.9
+   ],
+   "far_jump": [
+    5.95,
+    5.03
+   ]
+  },
+  "knight_right": {
+   "used": true,
+   "doubt": 0.17,
+   "accepted_share": 0.6,
+   "parallax_over_real": 1.01,
+   "near_full": [
+    30.39,
+    33.08
+   ],
+   "near_edge": [
+    27.2,
+    32.86
+   ],
+   "near_inside": [
+    28.99,
+    35.81
+   ],
+   "far_full": [
+    31.9,
+    34.5
+   ],
+   "far_edge": [
+    28.93,
+    33.49
+   ],
+   "far_inside": [
+    30.48,
+    35.55
+   ],
+   "near_jump": [
+    6.2,
+    5.49
+   ],
+   "far_jump": [
+    6.15,
+    5.79
+   ]
+  },
+  "rook_front": {
+   "used": true,
+   "doubt": 0.1,
+   "accepted_share": 1.0,
+   "parallax_over_real": 1.04,
+   "near_full": [
+    41.22,
+    44.0
+   ],
+   "near_edge": [
+    39.87,
+    41.82
+   ],
+   "near_inside": [
+    41.11,
+    41.28
+   ],
+   "far_full": [
+    40.77,
+    43.64
+   ],
+   "far_edge": [
+    43.08,
+    45.52
+   ],
+   "far_inside": [
+    44.09,
+    45.06
+   ],
+   "near_jump": [
+    2.55,
+    2.09
+   ],
+   "far_jump": [
+    2.13,
+    1.92
+   ]
+  },
+  "pawn_front": {
+   "used": true,
+   "doubt": 0.1,
+   "accepted_share": 1.0,
+   "parallax_over_real": 1.02,
+   "near_full": [
+    41.24,
+    44.11
+   ],
+   "near_edge": [
+    39.92,
+    40.72
+   ],
+   "near_inside": [
+    40.84,
+    40.47
+   ],
+   "far_full": [
+    40.88,
+    43.56
+   ],
+   "far_edge": [
+    41.56,
+    44.87
+   ],
+   "far_inside": [
+    42.91,
+    44.65
+   ],
+   "near_jump": [
+    2.56,
+    2.07
+   ],
+   "far_jump": [
+    2.13,
+    1.95
+   ]
+  },
+  "bean_pink": {
+   "used": true,
+   "doubt": 0.06,
+   "accepted_share": 0.88,
+   "parallax_over_real": 0.89,
+   "near_full": [
+    41.41,
+    42.84
+   ],
+   "near_edge": [
+    39.06,
+    39.74
+   ],
+   "near_inside": [
+    41.72,
+    42.2
+   ],
+   "far_full": [
+    42.06,
+    43.11
+   ],
+   "far_edge": [
+    41.06,
+    43.65
+   ],
+   "far_inside": [
+    44.52,
+    45.93
+   ],
+   "near_jump": [
+    2.08,
+    2.07
+   ],
+   "far_jump": [
+    2.34,
+    2.36
+   ]
+  },
+  "ball_fine": {
+   "used": true,
+   "doubt": 0.14,
+   "accepted_share": 1.0,
+   "parallax_over_real": 0.79,
+   "near_full": [
+    29.22,
+    30.25
+   ],
+   "near_edge": [
+    31.43,
+    30.92
+   ],
+   "near_inside": [
+    30.51,
+    32.87
+   ],
+   "far_full": [
+    31.95,
+    31.81
+   ],
+   "far_edge": [
+    32.51,
+    32.44
+   ],
+   "far_inside": [
+    30.59,
+    34.1
+   ],
+   "near_jump": [
+    9.27,
+    7.66
+   ],
+   "far_jump": [
+    4.18,
+    4.65
+   ]
+  },
+  "bracelet": {
+   "used": false,
+   "doubt": 0.25,
+   "accepted_share": 0.16,
+   "parallax_over_real": 0.55,
+   "near_full": [
+    24.16,
+    27.15
+   ],
+   "near_edge": [
+    21.4,
+    24.41
+   ],
+   "near_inside": [
+    19.84,
+    22.8
+   ],
+   "far_full": [
+    27.16,
+    30.87
+   ],
+   "far_edge": [
+    24.67,
+    28.44
+   ],
+   "far_inside": [
+    22.9,
+    26.58
+   ],
+   "near_jump": [
+    15.14,
+    10.54
+   ],
+   "far_jump": [
+    7.47,
+    5.91
+   ]
+  },
+  "knight_middle": {
+   "used": false,
+   "doubt": 0.49,
+   "accepted_share": 0.0,
+   "parallax_over_real": 0.7,
+   "near_full": [
+    29.24,
+    28.32
+   ],
+   "near_edge": [
+    26.87,
+    27.21
+   ],
+   "near_inside": [
+    28.51,
+    28.8
+   ],
+   "far_full": [
+    30.17,
+    28.18
+   ],
+   "far_edge": [
+    28.01,
+    28.78
+   ],
+   "far_inside": [
+    29.19,
+    31.16
+   ],
+   "near_jump": [
+    5.3,
+    6.37
+   ],
+   "far_jump": [
+    5.18,
+    9.82
+   ]
+  },
+  "pawn_centre": {
+   "used": false,
+   "doubt": 2.56,
+   "accepted_share": 0.0,
+   "parallax_over_real": 0.5,
+   "near_full": [
+    38.14,
+    34.53
+   ],
+   "near_edge": [
+    39.24,
+    34.01
+   ],
+   "near_inside": [
+    38.18,
+    37.56
+   ],
+   "far_full": [
+    38.99,
+    34.03
+   ],
+   "far_edge": [
+    39.22,
+    35.53
+   ],
+   "far_inside": [
+    39.98,
+    40.72
+   ],
+   "near_jump": [
+    2.58,
+    3.54
+   ],
+   "far_jump": [
+    1.81,
+    3.41
+   ]
+  }
+ },
+ "mean_of_used": {
+  "count": 10,
+  "near_full": 5.14,
+  "near_edge": 5.59,
+  "near_inside": 4.94,
+  "far_full": 4.58,
+  "far_edge": 5.89,
+  "far_inside": 5.17
+ },
+ "mean_of_used_unseen": {
+  "names": [
+   "bunny",
+   "flower",
+   "ball_fine"
+  ],
+  "near_full": 7.84,
+  "near_edge": 7.66,
+  "near_inside": 7.29,
+  "far_full": 6.12,
+  "far_edge": 7.39,
+  "far_inside": 7.76
+ },
+ "not_scored": {
+  "camera": "taken through a mirror, the subject moves with the camera; the rule would have accepted it",
+  "chest": "predicted and real depth do not match, no lens strength can be set; the rule refuses it",
+  "amethyst": "4 photographs inside the lens",
+  "ball_coarse": "4 photographs inside the lens"
+ },
+ "labelled_3d_scenes": {
+  "note": "own camera path, 30 training scenes used once before for the rim version, and the 30 development scenes",
+  "unseen_rim": {
+   "scenes": 30,
+   "accepted": 9,
+   "near_full": {
+    "scene_mean": 0.86,
+    "interval": [
+     0.32,
+     1.53
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "near_edge": {
+    "scene_mean": 1.42,
+    "interval": [
+     0.5,
+     2.58
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "far_full": {
+    "scene_mean": 0.65,
+    "interval": [
+     0.27,
+     1.1
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "far_edge": {
+    "scene_mean": 1.33,
+    "interval": [
+     0.57,
+     2.22
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "far_recoverable": {
+    "scene_mean": 1.03,
+    "interval": [
+     0.39,
+     1.86
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   }
+  },
+  "unseen_whole": {
+   "scenes": 30,
+   "accepted": 9,
+   "near_full": {
+    "scene_mean": 1.49,
+    "interval": [
+     0.63,
+     2.49
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "near_edge": {
+    "scene_mean": 1.58,
+    "interval": [
+     0.6,
+     2.76
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "far_full": {
+    "scene_mean": 1.14,
+    "interval": [
+     0.42,
+     2.05
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "far_edge": {
+    "scene_mean": 1.51,
+    "interval": [
+     0.67,
+     2.53
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   },
+   "far_recoverable": {
+    "scene_mean": 1.24,
+    "interval": [
+     0.47,
+     2.14
+    ],
+    "better": 9,
+    "worse": 0,
+    "worst": 0.0
+   }
+  },
+  "development_rim": {
+   "scenes": 30,
+   "accepted": 13,
+   "near_full": {
+    "scene_mean": 0.78,
+    "interval": [
+     0.28,
+     1.42
+    ],
+    "better": 11,
+    "worse": 1,
+    "worst": -1.23
+   },
+   "near_edge": {
+    "scene_mean": 0.9,
+    "interval": [
+     0.32,
+     1.62
+    ],
+    "better": 11,
+    "worse": 1,
+    "worst": -1.63
+   },
+   "far_full": {
+    "scene_mean": 1.0,
+    "interval": [
+     0.43,
+     1.71
+    ],
+    "better": 12,
+    "worse": 1,
+    "worst": -0.79
+   },
+   "far_edge": {
+    "scene_mean": 1.58,
+    "interval": [
+     0.73,
+     2.56
+    ],
+    "better": 12,
+    "worse": 1,
+    "worst": -1.12
+   },
+   "far_recoverable": {
+    "scene_mean": 0.86,
+    "interval": [
+     0.26,
+     1.42
+    ],
+    "better": 12,
+    "worse": 1,
+    "worst": -3.88
+   }
+  },
+  "development_whole": {
+   "scenes": 30,
+   "accepted": 14,
+   "near_full": {
+    "scene_mean": 1.26,
+    "interval": [
+     0.45,
+     2.34
+    ],
+    "better": 12,
+    "worse": 1,
+    "worst": -0.98
+   },
+   "near_edge": {
+    "scene_mean": 1.38,
+    "interval": [
+     0.51,
+     2.45
+    ],
+    "better": 12,
+    "worse": 1,
+    "worst": -1.59
+   },
+   "far_full": {
+    "scene_mean": 1.41,
+    "interval": [
+     0.6,
+     2.39
+    ],
+    "better": 12,
+    "worse": 1,
+    "worst": -0.67
+   },
+   "far_edge": {
+    "scene_mean": 2.02,
+    "interval": [
+     1.01,
+     3.17
+    ],
+    "better": 12,
+    "worse": 2,
+    "worst": -1.11
+   },
+   "far_recoverable": {
+    "scene_mean": 1.25,
+    "interval": [
+     0.51,
+     2.05
+    ],
+    "better": 13,
+    "worse": 1,
+    "worst": -3.87
+   }
+  },
+  "self_check_note": "averaged over the whole picture only 5 and 7 scenes passed, because a repaired rim hardly counts there; rim and picture are now judged apart"
+ },
+ "failures": [
+  "crystal ball: refraction, accepted, rim -0.5 dB with focus on it",
+  "bracelet refused although it would gain 3 dB",
+  "carried first frame of the bunny has small notches in the ear",
+  "ragged fine edges on objects that are not the subject, also in the present version"
+ ],
+ "davis": "82 of 90 clips solved, none has a subject at rest with enough close frames, so real clips came from the light fields",
+ "limits": [
+  "table-top objects at rest with strong relief, not people",
+  "a subject that moves in proportion to the camera cannot be told from one at another depth"
+ ],
+ "open_choice": "with focus on the subject, blur its own relief like a lens or keep all of it sharp"
+}

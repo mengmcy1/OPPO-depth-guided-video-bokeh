@@ -2,7 +2,7 @@ import unittest
 
 import torch
 
-from src.ff_joint_motion import Path, cross, disagreement, solve_path, turn
+from src.ff_joint_motion import Path, close_frames, cross, disagreement, solve_path, turn
 from src.ff_parallax import offset
 
 H = W = 128
@@ -106,6 +106,21 @@ class Joint(unittest.TestCase):
         torch.testing.assert_close(turn(w)[0] @ torch.tensor([1.0, 0, 0]).double(), torch.tensor([0.0, 1, 0]).double(), atol=1e-9, rtol=0)
         torch.testing.assert_close(cross(w)[0] @ torch.tensor([1.0, 0, 0]).double(), torch.linalg.cross(w[0], torch.tensor([1.0, 0, 0]).double()))
 
+
+
+class Close(unittest.TestCase):
+    def path(self, places):
+        direction = torch.tensor([[-x, -y, 0.0] for x, y in places]).double()
+        return Path(list(range(len(places))), torch.eye(3).double().expand(len(places), 3, 3), direction, None, 0.0, 1.0, None, None, 0.0)
+
+    def test_frames_too_near_and_outside_the_lens_are_left_out(self):
+        used = close_frames(self.path([(0.1, 0), (4, 0), (0, -2), (9, 0)]), (64, 64), 6.4)
+        self.assertEqual([v[0] for v in used], [2, 1])
+        self.assertAlmostEqual(float(used[1][2][0]), 4.0)
+
+    def test_many_frames_are_thinned_over_the_whole_lens(self):
+        used = close_frames(self.path([(1.5 + 0.1 * i, 0) for i in range(40)]), (64, 64), 6.4)
+        self.assertEqual((len(used), used[0][0], used[-1][0]), (10, 0, 39))
 
 if __name__ == "__main__":
     unittest.main()

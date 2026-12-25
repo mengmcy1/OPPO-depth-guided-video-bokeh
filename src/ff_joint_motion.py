@@ -18,8 +18,11 @@ themselves, from coarse to fine. A place without texture then has no say.
 
 from dataclasses import dataclass
 
+import numpy as np
 import torch
 from torch.nn import functional as F
+
+from .ff_parallax import fit, offset, rectify
 
 
 @dataclass
@@ -272,3 +275,41 @@ def disagreement(path, frames, positions):
     here = at(path)
     size = here.square().sum(1).clamp_min(1e-12)
     return max(float(((at(v) - here).norm(dim=1) / size.sqrt()).median()) for v in path.rivals)
+
+
+def close_frames(path, centre, span, *, least=0.15, most=1.2, count=10):
+    """Frames whose view lies about inside the lens, as (frame, plane, pupil position), nearest first."""
+    found = []
+    for a, j in enumerate(path.frames):
+        plane, direction = path.plane[a].cpu().numpy(), path.direction[a].cpu().numpy()
+        found.append((j, plane, offset(plane, direction, centre)))
+    size = lambda v: float(np.linalg.norm(v[2]))
+    found = sorted((v for v in found if least * span < size(v) < most * span), key=size)
+    if len(found) <= count:
+        return found
+    return [found[i] for i in np.linspace(0, len(found) - 1, count).round().astype(int)]
+
+
+def correct_frame(scene, distance, frame, pictures, flows, weights, span, *, trust=0.2, gate=0.05, least=4):
+    """Correct the depth of a whole frame from the frames around it. Returns the scene and what decided.
+
+    The subject has to stand still while the camera moves. pictures, flows and weights are
+    dictionaries by frame number, pictures also holds this frame. The depths come back in
+    "change" for carry even where accepted is False, so that a clip can decide as a whole.
+    """
+    d = torch.where(scene.alpha > 0.5, scene.d[:, :1], scene.d[:, 1:])[0, 0]
+    others = {j: v for j, v in pictures.items() if j != frame}
+    with torch.no_grad():
+        path = solve_path(d, flows, weights, distance, centre_frame=frame, picture=pictures[frame], pictures=others)
+    report = dict(doubt=None, frames=[], held_out=None, accepted=False)
+    if path is None:
+        return scene, report
+    centre = (distance.abs() < 4).nonzero().double().mean(0).cpu().numpy()[::-1]
+    used = close_frames(path, centre, span)
+    report |= dict(doubt=disagreement(path, [v[0] for v in used], lambda h, c: offset(h, c, centre)), frames=[v[0] for v in used], positions=[v[2].tolist() for v in used])
+    if len(used) < least:
+        return scene, report
+    views = [(*rectify(pictures[j], plane), torch.as_tensor(p, device=d.device, dtype=torch.float32)) for j, plane, p in used]
+    fixed, before, after = fit(scene, views, distance[None, None], ("front", "back"), whole=True)
+    report |= dict(held_out=[before, after], change=fixed.d - scene.d, accepted=report["doubt"] <= trust and after <= (1 - gate) * before)
+    return fixed, report
