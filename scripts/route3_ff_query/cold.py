@@ -51,6 +51,8 @@ def check(name):
         str(DEST / "portable"),
         "--prior",
         prior,
+        "--no-refine",
+        "--no-open-gaps",
     ]
     manual = command.startswith("--")
     if manual:

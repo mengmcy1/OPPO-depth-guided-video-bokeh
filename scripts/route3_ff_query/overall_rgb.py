@@ -68,6 +68,8 @@ def run(args):
             str(args.steps),
             "--scales",
             "1",
+            "--no-refine",
+            "--no-open-gaps",
         ]
         mem = []
         shared = False

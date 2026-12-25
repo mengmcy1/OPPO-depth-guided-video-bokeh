@@ -9,13 +9,13 @@ from src.ff_video_models import MODELS, ROOT, add_source, load_raft, require_fil
 # The frozen first export. Training starts from it and archived comparisons use it.
 PORTABLE = MODELS / "ours/query/portable"
 # What the official command loads. Only the cross-frame query differs from PORTABLE.
-DEFAULT = MODELS / "ours/query/misalign-20261224"
+DEFAULT = MODELS / "ours/query/evidence-20261224"
 
 
 def add_paths(parser):
     paths = parser.add_argument_group("local inference assets")
     paths.add_argument("--weights", type=Path, default=DEFAULT,
-                       help="Learned .pt directory (default: models/ours/query/misalign-20261224)")
+                       help="Learned .pt directory (default: models/ours/query/evidence-20261224)")
     paths.add_argument("--third-party", type=Path,
                        default=os.environ.get("QUERY_THIRD_PARTY", ROOT.parent / "third_party"),
                        help="External source bundles (default: QUERY_THIRD_PARTY or ../third_party)")

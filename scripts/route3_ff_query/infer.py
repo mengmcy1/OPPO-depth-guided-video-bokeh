@@ -6,7 +6,7 @@ normalized coordinates on the first frame. For example:
 
   python -m route3_ff_query.infer input.mp4 outputs/new-clip --point .5 .45 --scales 1 1.5
 
-Learned weights default to models/ours/query/misalign-20261224. Use --weights
+Learned weights default to models/ours/query/evidence-20261224. Use --weights
 to reproduce a particular export, such as models/ours/query/portable. The third-party bundles default to the
 project's sibling third_party directory. See --help for individual overrides.
 
@@ -23,14 +23,22 @@ Each finished scene has its borders cleaned: subject colour leaves the backing,
 in-between depths join a surface, and gaps at depth steps show the far side. The closed-aperture picture is unchanged. Use --raw-borders
 for the earlier output.
 
---open-gaps tracks the subject a second time from the frame whose openings are
+Without --point the subject is chosen by --subject linked, which weighs appearance
+and motion over several points. On unseen clips the earlier default, motion, often
+followed the road or a shadow. A click is still the safest choice.
+
+--open-gaps (on by default) tracks the subject a second time from the frame whose openings are
 clearest, and opens the same gaps in the other frames when the depth agrees. A
 wheel tracked as a solid disc otherwise keeps the scenery behind it sharp.
---refine corrects two mistakes about ownership at the silhouette. Depth spilled
+--refine (on by default) corrects two mistakes about ownership at the silhouette. Depth spilled
 over the subject's outline is not read as a near occluder. Background inside the
 mask is given back when it moves with the scenery and not with the subject.
 Backgrounds from other frames take on the light of this one, so that a shadow
-moving with its car does not leave a bright line at the wheel.
+moving with its car does not leave a bright line at the wheel. --raw-borders turns
+it off as well, unless it is asked for.
+
+The defaults of 2026-12-24 are --weights models/ours/query/misalign-20261224
+--no-refine --no-open-gaps --subject motion.
 
 Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
@@ -282,6 +290,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
     if getattr(args, "contour_weights", None) is not None:
         log["contour"] = args.contour_weights.parent.name
     log["border_repair"] = not getattr(args, "raw_borders", False)
+    log["refine"] = bool(getattr(args, "refine", False))
     for j, scene in scenes:
         if scene.blocker_axes is not None:
             log["motion_cover"]["active_zero_based"].append(j)
@@ -564,8 +573,8 @@ if __name__ == "__main__":
     p.add_argument(
         "--subject",
         choices=["motion", "semantic", "multiple", "conservative", "linked"],
-        default="motion",
-        help="Automatic point strategy. Semantic uses frozen DINOv2-S/14 and motion. Multiple covers its leading connected component",
+        default="linked",
+        help="Automatic point strategy, linked by default. Semantic uses frozen DINOv2-S/14 and motion. Multiple covers its leading connected component",
     )
     p.add_argument("--prepared", type=Path, help="q + masks on 1280x720, or q + focus + K for given")
     p.add_argument("--cover-weights", type=Path, help="Optional motion_gs EMA for a moving foreground occluder")
@@ -586,9 +595,9 @@ if __name__ == "__main__":
                    help="Estimate local foreground coverage and the color behind an accepted motion occluder")
     sep.add_argument("--separate-exterior",action="store_true",
                      help="Apply the two-material color correction away from subject support only")
-    p.add_argument("--open-gaps", action="store_true",
+    p.add_argument("--open-gaps", action=argparse.BooleanOptionalAction, default=True,
                    help="Keep openings in the tracked subject, such as a wheel, consistent over the clip")
-    p.add_argument("--refine", action="store_true",
+    p.add_argument("--refine", action=argparse.BooleanOptionalAction,
                    help="Keep the subject's rim out of the occluder layer, and return background swallowed by the mask")
     p.add_argument("--contour-weights", type=Path,
                    help="Research: revise both surfaces at the silhouette together, for example models/ours/contour/*/contour.pt. Needs --refine")
@@ -637,6 +646,8 @@ if __name__ == "__main__":
     args = p.parse_args()
     if args.brief_near:
         args.steady_near = True
+    if args.refine is None:
+        args.refine = not args.raw_borders
     if not os.environ.get("CUDA_VISIBLE_DEVICES"):
         p.error("Select one CUDA device explicitly")
     cv2.setNumThreads(1)
