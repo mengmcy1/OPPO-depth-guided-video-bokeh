@@ -91,6 +91,19 @@ def opacity_error(raw, front, back, alpha, spread_front, spread_back, *, noise=0
     return ((noise**2 + off + t.square() * spread_front + (1 - t).square() * behind) / axis.clamp_min(1e-5)).sqrt().clamp(max=2)
 
 
+def agree(values, error, distance, size=5, noise=0.1):
+    """Average decisions over the neighbours, weighted by how well each was measured.
+
+    The network may adopt the measured opacity on one pixel and refuse it on the
+    next. Dark scenery that touches the outline then stays behind as a sharp line.
+    Inside the subject nothing changes, or solid parts would open.
+    """
+    pool = lambda t: F.avg_pool2d(t, size, 1, size // 2, count_include_pad=False)
+    weight = 1 / (error.square() + noise**2)
+    outside = ((2 - distance) / 3).clamp(0, 1)
+    return torch.lerp(values, pool(values * weight) / pool(weight), outside)
+
+
 def attached(old, new, reach=30):
     """Let opacity rise only where it grows out of the subject.
 
@@ -114,11 +127,13 @@ class ContourNet(nn.Module):
     the measurement holds, and may add a small correction only. Left free, it learns
     to cut soft rims with a hard edge, or draws a second one next to them. bound
     limits the correction to that many standard errors of the measurement, so it
-    acts where nothing was measured well.
+    acts where nothing was measured well. calm lets both decisions about opacity
+    follow the better measured neighbours (agree). It needs no new weights.
     """
 
     hidden_only = True
     covered = (0.0, 0.6)  # opacity from which, and above which fully, the depth behind is open
+    calm = False
 
     def __init__(self, width=40, key=16, parts=PARTS, evidence=False, bound=0.0):
         super().__init__()
@@ -251,15 +266,18 @@ class ContourNet(nn.Module):
                 shallow, deep, _ = fronts(raw, distance)
             subject = torch.lerp(shallow, deep, o[:, 5:6].sigmoid())
             far = window(distance, 16.0, 30.0)
-            old = start
-            start = torch.lerp(start, measured_cover(raw, subject, backing.detach(), start), on("cover") * far * (3 * o[:, 4:5] - 3).sigmoid())
             reach = 3
+            if self.bound:
+                with torch.no_grad():
+                    behind = self.back_spread(colours, self.trust, backing)
+                    error = opacity_error(raw, deep, backing, start, front_spread(raw, distance, deep), behind)
+                if self.calm:
+                    o = agree(o, error, distance)
+            start = torch.lerp(start, measured_cover(raw, subject, backing.detach(), start), on("cover") * far * (3 * o[:, 4:5] - 3).sigmoid())
         logit = torch.logit(start.clamp(0.002, 0.998))
         change = (logit + reach * o[:, 2:3].tanh()).sigmoid() - logit.sigmoid()
         if self.evidence and self.bound:
-            with torch.no_grad():
-                behind = self.back_spread(colours, self.trust, backing)
-                limit = 0.02 + self.bound * opacity_error(raw, deep, backing, old, front_spread(raw, distance, deep), behind)
+            limit = 0.02 + self.bound * error
             change = limit * (change / limit).tanh()
         self.measured = start  # before the correction, supervised on its own
         cover = (start + on("cover") * near * change).clamp(0, 1)
@@ -299,6 +317,7 @@ def load_contour(path):
     state = torch.load(path, map_location="cpu", weights_only=True)
     parts = tuple(p for p, used in zip(PARTS, state.pop("parts").tolist()) if used)
     net = ContourNet(parts=parts, evidence=bool(state.pop("evidence", False)), bound=float(state.pop("bound", 0.0)))
+    net.calm = bool(state.pop("calm", False))
     net.load_state_dict(state, strict=True)
     return Reader(net.eval().requires_grad_(False).cuda().to(memory_format=torch.channels_last))
 

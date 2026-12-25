@@ -3,7 +3,7 @@ import unittest
 import torch
 
 from src.ff_background_match import credible
-from src.ff_contour import ContourNet, attached, local_error, measured_cover, opacity_error
+from src.ff_contour import ContourNet, agree, attached, local_error, measured_cover, opacity_error
 from src.ff_optical_gs import Layers, display
 from src.ff_outline_metrics import hardened
 
@@ -54,6 +54,31 @@ class Evidence(unittest.TestCase):
         a, b = (n.revise(s, *self.arguments(raw, distance, v)) for v in (bank, other))
         for k in ("alpha", "bg", "fg", "d"):
             self.assertTrue(torch.equal(getattr(a, k), getattr(b, k)), k)
+
+    @torch.no_grad()
+    def test_decisions_follow_the_better_measured_neighbours(self):
+        distance = (torch.arange(24).float() - 12.5).expand(24, 24)[None, None]
+        values, error = torch.zeros(1, 6, 24, 24), torch.full((1, 1, 24, 24), 0.1)
+        values[..., 10, 8] = 1.0
+        out = agree(values, error, distance)
+        self.assertAlmostEqual(float(out[0, 0, 10, 9]), 1 / 25, places=5)
+        error[..., 10, 8] = 5.0  # a decision that rests on nothing does not spread
+        self.assertLess(float(agree(values, error, distance)[0, 0, 10, 9]), 1e-3)
+        inside = distance >= 2
+        noisy = torch.rand(1, 6, 24, 24)
+        self.assertTrue(torch.equal(agree(noisy, error, distance)[inside.expand_as(noisy)], noisy[inside.expand_as(noisy)]))
+
+    @torch.no_grad()
+    def test_calm_changes_opacity_only_and_keeps_the_picture(self):
+        s, _, raw, _, distance, bank = scene()
+        n = net(bound=1.0)
+        a = n.revise(s, *self.arguments(raw, distance, bank))
+        n.calm = True
+        b = n.revise(s, *self.arguments(raw, distance, bank))
+        self.assertTrue(torch.equal(a.d, b.d))
+        self.assertTrue(torch.equal(a.alpha[distance >= 2], b.alpha[distance >= 2]))
+        self.assertGreater(float((a.alpha - b.alpha).abs().max()), 0.0)
+        torch.testing.assert_close(b.fg + (1 - b.alpha) * b.bg, raw, atol=2e-6, rtol=0)
 
     @torch.no_grad()
     def test_opacity_of_a_soft_rim_is_measured(self):

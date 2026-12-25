@@ -85,7 +85,7 @@ def run(args):
     nets.near.skip_own_rim = args.refine
     head = read_heads(args.archive / "models", ["motion_gs"])["motion_gs"][0]
     raft = load_raft()
-    disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
+    disk = pupil(args.samples, 1.0, device="cuda", dtype=torch.float32, scheme="split")
     reader = {"flat": restore(ExposureQuery(), args.query)}
     if args.also:
         reader["also"] = restore(ExposureQuery(), args.also)
@@ -177,6 +177,7 @@ if __name__ == "__main__":
     c.add_argument("--relief", type=Path, required=True)
     c.add_argument("--ownership", type=Path, help="Correct the tracked masks with these weights")
     c.add_argument("--only", nargs="+", help="Render these versions only, when the others exist already")
+    c.add_argument("--samples", type=int, default=32, help="Pupil positions. 64 hides the last contour lines next to bright scenery")
     c.add_argument("--contour", type=Path, help="Also render --also after the joint contour network")
     c.add_argument("--refine", action="store_true", help="Correct mistaken occluder rims, and swallowed background for --also")
     c.add_argument("--openings", type=Path, help="Tracked masks per clip and prior from src.ff_track_openings")
