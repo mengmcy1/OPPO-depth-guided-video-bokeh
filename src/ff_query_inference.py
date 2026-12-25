@@ -99,6 +99,7 @@ def motion_scenes(
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
     steady_near=None, repair_borders=True, refine=False, contour_weights=None, amounts=None,
+    keep_background=False,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -117,6 +118,8 @@ def motion_scenes(
     contour_weights revises both surfaces at the silhouette together (ff_contour),
     after the border repair. It needs amounts, the focus pull per frame, because the
     subject stays on one plane while the focus is on it.
+    keep_background hands the Query two more candidates per pixel, from background
+    Gaussians kept over the whole clip (ff_background_store).
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -154,6 +157,11 @@ def motion_scenes(
     mask = np.stack(
         [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
     )
+    store = None
+    if keep_background:
+        from .ff_background_store import BackgroundStore
+
+        store = BackgroundStore(rgb, z.astype("f") / 255, mask, raft, transform)
     scheduled, flow_source = None, None
     if steady_near is not None:
         from .ff_switch_surface import apply, scan
@@ -165,6 +173,8 @@ def motion_scenes(
         with_flow=cover is not None or step_renderer is not None or refine, flow_source=flow_source,
     ):
         x = rgb[j]
+        # The other modules pair the candidates with their source frames and take the retrieved ones only.
+        offered = bank if store is None else torch.cat([bank, store.candidates(j, bank)], 1)
         guide = resize(profile[j].astype("f") / 255.0)
         item = None
         if cover is not None:
@@ -184,7 +194,7 @@ def motion_scenes(
             pred, _, opacity, lead = item
             ref = block(ref, opacity, lead * RADIUS, inferred=pred.behind)
         base = layers(ref)
-        current = query(base, signal, bank)[0]
+        current = query(base, signal, offered)[0]
         if repair_edges:
             from .ff_edge_repair import SELECTED, repair_scene
 

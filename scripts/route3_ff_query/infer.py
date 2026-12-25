@@ -286,11 +286,13 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         refine=getattr(args, "refine", False),
         contour_weights=getattr(args, "contour_weights", None),
         amounts=ctrl.amount,
+        keep_background=getattr(args, "keep_background", False),
     )
     if getattr(args, "contour_weights", None) is not None:
         log["contour"] = args.contour_weights.parent.name
     log["border_repair"] = not getattr(args, "raw_borders", False)
     log["refine"] = bool(getattr(args, "refine", False))
+    log["keep_background"] = bool(getattr(args, "keep_background", False))
     for j, scene in scenes:
         if scene.blocker_axes is not None:
             log["motion_cover"]["active_zero_based"].append(j)
@@ -601,6 +603,8 @@ if __name__ == "__main__":
                    help="Keep the subject's rim out of the occluder layer, and return background swallowed by the mask")
     p.add_argument("--contour-weights", type=Path,
                    help="Research: revise both surfaces at the silhouette together, for example models/ours/contour/*/contour.pt. Needs --refine")
+    p.add_argument("--keep-background", action="store_true",
+                   help="Research: also offer background kept as Gaussians over the whole clip, for scenery hidden longer than twelve frames")
     p.add_argument("--raw-borders", action="store_true",
                    help="Skip the default clean-up of backing colours and depth steps")
     p.add_argument("--repair-edges", action="store_true",
@@ -688,6 +692,8 @@ if __name__ == "__main__":
         p.error("--step-weights requires the motion engine")
     if args.cross_step and args.step_weights is None:
         p.error("--cross-step requires --step-weights")
+    if args.keep_background and args.engine != "motion":
+        p.error("--keep-background requires the motion engine")
     if args.hold and args.sweep:
         p.error("Use one focus trajectory")
     if args.contour_weights is not None and (not args.refine or args.raw_borders):
