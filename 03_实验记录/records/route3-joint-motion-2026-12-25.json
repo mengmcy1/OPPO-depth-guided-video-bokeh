@@ -1,0 +1,300 @@
+{
+ "date": "2026-12-25",
+ "question": [
+  "can the parallax be found without the camera",
+  "can a subject that moves on its own be corrected in opacity and backing"
+ ],
+ "entry": "python -m route3_ff_query.parallax_fit --camera joint --arms depth --report ... --trust 0.2 --gate 0.05",
+ "method": "one camera path for all frames (6 numbers per frame, shared focal length, offset and depths), started on flow, solved on colours, gauge set back to the predicted depth; four solutions from different evidence must agree within 20 %",
+ "flow_error_px_near_a_large_subject": {
+  "224 weak scenery": 4.83,
+  "224 clear scenery": 0.14,
+  "255 weak": 2.6,
+  "265 flat": 2.89,
+  "note": "passes the forward-backward check"
+ },
+ "fresh_scenes": {
+  "names": [
+   "004",
+   "014",
+   "024",
+   "034",
+   "045",
+   "055",
+   "065",
+   "075",
+   "085",
+   "095",
+   "105",
+   "115",
+   "125",
+   "136",
+   "146",
+   "156",
+   "166",
+   "176",
+   "187",
+   "197",
+   "207",
+   "218",
+   "229",
+   "239",
+   "249",
+   "259",
+   "269",
+   "279",
+   "289",
+   "299"
+  ],
+  "choice": "every ninth training scene from the third on, never looked at for this method; the base networks were trained on them",
+  "depth_only": {
+   "near_full": [
+    0.86,
+    0.23,
+    1.66,
+    "9/0"
+   ],
+   "near_edge": [
+    0.89,
+    0.2,
+    2.39,
+    "9/0"
+   ],
+   "far_full": [
+    0.94,
+    0.21,
+    1.79,
+    "9/0"
+   ],
+   "far_edge": [
+    1.43,
+    0.33,
+    3.06,
+    "9/0"
+   ],
+   "far_recoverable": [
+    0.59,
+    0.1,
+    2.16,
+    "9/0"
+   ]
+  },
+  "depth_only_without_self_check": {
+   "near_full": [
+    0.86,
+    0.22,
+    1.65,
+    "14/2"
+   ],
+   "near_edge": [
+    0.88,
+    0.18,
+    2.37,
+    "13/2"
+   ],
+   "far_full": [
+    0.97,
+    0.25,
+    1.81,
+    "14/2"
+   ],
+   "far_edge": [
+    1.52,
+    0.42,
+    3.18,
+    "14/2"
+   ],
+   "far_recoverable": [
+    0.67,
+    0.15,
+    2.42,
+    "16/0"
+   ]
+  },
+  "true_camera": {
+   "near_full": [
+    1.14,
+    0.55,
+    1.87,
+    "13/0"
+   ],
+   "near_edge": [
+    1.21,
+    0.47,
+    2.8,
+    "13/0"
+   ],
+   "far_full": [
+    1.21,
+    0.54,
+    1.91,
+    "13/0"
+   ],
+   "far_edge": [
+    1.75,
+    0.65,
+    3.29,
+    "13/0"
+   ],
+   "far_recoverable": [
+    1.04,
+    0.4,
+    2.6,
+    "13/0"
+   ]
+  },
+  "threshold_sweep_far_recoverable": {
+   "0.05": [
+    0.55,
+    0.07,
+    2.06,
+    "6/0"
+   ],
+   "0.1": [
+    0.58,
+    0.08,
+    2.12,
+    "8/0"
+   ],
+   "0.15": [
+    0.58,
+    0.08,
+    2.12,
+    "8/0"
+   ],
+   "0.2": [
+    0.59,
+    0.1,
+    2.16,
+    "9/0"
+   ],
+   "0.25": [
+    0.59,
+    0.1,
+    2.16,
+    "9/0"
+   ],
+   "0.3": [
+    0.75,
+    0.16,
+    2.43,
+    "11/0"
+   ]
+  },
+  "accepted_parallax_over_truth": [
+   0.88,
+   0.92,
+   0.93,
+   0.95,
+   0.95,
+   0.96,
+   0.96,
+   0.97,
+   0.97,
+   0.98,
+   0.99,
+   0.99,
+   0.99,
+   1.0,
+   1.0,
+   1.01,
+   1.01,
+   1.03
+  ],
+  "refused": {
+   "014": 0.92,
+   "065": 0.71,
+   "075": 0.55,
+   "085": -2.47,
+   "105": -0.65,
+   "115": 0.06,
+   "197": 0.45,
+   "207": 0.21,
+   "218": 0.78,
+   "239": 0.68,
+   "259": 0.13,
+   "269": 0.13
+  }
+ },
+ "development_scenes": {
+  "depth_only": {
+   "near_full": [
+    0.76,
+    0.19,
+    1.43,
+    "11/1"
+   ],
+   "near_edge": [
+    0.81,
+    0.19,
+    1.68,
+    "12/1"
+   ],
+   "far_full": [
+    0.87,
+    0.28,
+    1.62,
+    "12/1"
+   ],
+   "far_edge": [
+    1.35,
+    0.43,
+    2.72,
+    "12/1"
+   ],
+   "far_recoverable": [
+    0.61,
+    0.23,
+    1.52,
+    "12/1"
+   ]
+  },
+  "worst": "071 grid, -3.88 dB recoverable, also worse with the true camera"
+ },
+ "labels_still_used": "simulated click and box for the subject, focus gauge of the score",
+ "moving_subject": {
+  "clips": 36,
+  "data": "flat photographs with known constant motions, clips with an occluder in front left out",
+  "known_motion_fit_recoverable": {
+   "vda": [
+    0.13,
+    -0.06,
+    0.33
+   ],
+   "dpL": [
+    0.16,
+    0.01,
+    0.4
+   ]
+  },
+  "wider_range": {
+   "vda": 0.16,
+   "dpL": 0.18
+  },
+  "trust_across_the_outline": {
+   "vda": 0.12,
+   "dpL": 0.15
+  },
+  "truth_put_in": {
+   "opacity": 0.3,
+   "backing": 0.31,
+   "both": [
+    1.18,
+    0.73,
+    1.93
+   ]
+  },
+  "twelve_clips_mismatch_of_frames_left_out": {
+   "now": 3.75,
+   "fit": 3.06,
+   "looser_or_longer": "3.05 to 3.09",
+   "truth": 2.79
+  },
+  "reading": "information is there, the fit cannot tell opacity from backing"
+ },
+ "decision": [
+  "the camera path passes both criteria on fresh scenes",
+  "clip by clip fitting for moving subjects is stopped",
+  "next: a network that reads the aligned neighbours, trained on static scenes and moving composites; first run on real clips"
+ ]
+}
