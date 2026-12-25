@@ -1,0 +1,114 @@
+{
+ "date": "2026-12-25",
+ "trigger": "third-party review of 17f095d",
+ "review_checked": {
+  "one_scene_cancels_twelve": "confirmed: 12 scenes save 3.811 of squared error, 224 adds 3.923; +.66 dB without it, 224 stays in every score",
+  "frames_out_of_range": "confirmed: 29 of about 180 beyond 1.2 radii",
+  "frame_choice_confounded": "confirmed, and now separated: not the cause",
+  "self_check_blind_to_scale": "confirmed by scaling the true parallax",
+  "labels_used": "confirmed: subject prompt, best of three masks for 8 of 30 scenes (4 of them nearly equal, 224 not among them), focus gauge",
+  "registration_saw_held_out_frames": "confirmed from the code"
+ },
+ "common_scenes": 25,
+ "far_recoverable_dB_depth_only_no_self_check": {
+  "true_camera_true_frames": [
+   1.37,
+   1.06,
+   2.22,
+   "23/2"
+  ],
+  "true_camera_flow_frames": [
+   1.32,
+   0.93,
+   2.29,
+   "23/2"
+  ],
+  "true_camera_true_frames_registered": [
+   0.6,
+   0.08,
+   1.69,
+   "21/4"
+  ],
+  "flow_camera_true_frames_registered": [
+   0.17,
+   -0.51,
+   1.59,
+   "20/5"
+  ],
+  "flow_camera_flow_frames_registered": [
+   0.17,
+   -0.55,
+   1.61,
+   "20/5"
+  ],
+  "flow_camera_flow_frames": [
+   -0.52,
+   -1.22,
+   1.18,
+   "15/9"
+  ]
+ },
+ "scene_mean_dB": {
+  "true_camera": 1.63,
+  "flow_camera_registered": 0.88
+ },
+ "parallax_scaled_on_purpose": {
+  "scenes": 27,
+  "depth": {
+   "0.55": {
+    "passes": 22,
+    "far_recoverable": -4.15,
+    "better_worse": "1/21"
+   },
+   "1.0": {
+    "passes": 14,
+    "far_recoverable": 1.09,
+    "better_worse": "14/0"
+   },
+   "1.5": {
+    "passes": 24,
+    "far_recoverable": -2.99,
+    "better_worse": "2/22"
+   }
+  },
+  "right_scale_has_lowest_final_held_out_error": {
+   "depth_fitted": "23 of 27",
+   "depth_kept": "26 of 27"
+  },
+  "median_penalty_of_a_wrong_scale_percent": {
+   "depth_fitted": [
+    6,
+    7
+   ],
+   "depth_kept": [
+    41,
+    55
+   ]
+  }
+ },
+ "scene_224_far_recoverable_dB": {
+  "true": 0.92,
+  "true_with_flow_frames": 0.69,
+  "true_registered": -0.27,
+  "flow_with_true_frames": -0.98,
+  "flow": -1.04,
+  "true_scaled_055": -0.54
+ },
+ "direction_error": "only scene 030 above 5 % of the parallax",
+ "real_clips": {
+  "total": 21,
+  "inside_range_at_some_gap": 10,
+  "also_moving_as_one_piece": [
+   "camel",
+   "tractor-sand"
+  ],
+  "rule": "uneven part below a quarter of the shift"
+ },
+ "repeatability": "registration was not seeded, up to .43 dB in one scene; seeded from now on",
+ "decision": [
+  "fix the parallax scale: joint motion over all frames, depth kept on average, scales compared by their final held-out error, registration without held-out frames, masks chosen without labels",
+  "ceiling for moving subjects on dynamic composites with known layer motion, opacity and backing only",
+  "train an update network only if either passes on estimated motion",
+  "no more contour rules, background memory or Gaussian shape work"
+ ]
+}

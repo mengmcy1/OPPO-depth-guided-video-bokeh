@@ -93,7 +93,10 @@ def main(args):
     optics.SPLIT, optics.DATA, train.OUT = args.split, args.data, args.batch
     names = json.loads(args.split.read_text())["validation"][args.start :: args.step]
     disk = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
-    raft = load_raft() if args.camera == "flow" else None
+    args.select = args.select or args.camera
+    args.every = args.every or (1 if args.camera == args.select == "true" else 2)
+    aligned = args.camera == "flow" if args.register is None else args.register
+    raft = load_raft() if "flow" in (args.camera, args.select) else None
     table, held, motion = {}, {}, {}
     for name in names:
         start = time.monotonic()
@@ -101,26 +104,33 @@ def main(args):
         scene, distance, unit = layers(r), r["dist"].cuda().float(), args.data / "units/training" / name
         centre = (distance[0, 0].abs() < 4).nonzero().double().mean(0).cpu().numpy()[::-1]
         radius = float(r["command"][0, 1])
-        truth = {j: p for j, _, p in true_views(r, unit, centre)}
+        exact = [v for v in true_views(r, unit, centre) if v[0] % args.every == 0]
+        truth = {v[0]: v[2] for v in exact}
         with torch.no_grad():
-            found = true_views(r, unit, centre) if raft is None else flow_views(unit, scene, distance, raft, centre)
-        chosen = choose(found, radius)
+            guess = flow_views(unit, scene, distance, raft, centre, step=args.every) if raft else []
+        # Which frames are used and which motion they get are separate questions.
+        motions = {v[0]: v for v in (exact if args.camera == "true" else guess)}
+        chosen = [motions[v[0]] for v in choose(exact if args.select == "true" else guess, radius) if v[0] in motions]
+        chosen = [(j, h, p * args.scale) for j, h, p in chosen]
         views = [(*rectify(torch.as_tensor(picture(unit, j), device="cuda").permute(2, 0, 1).float(), h), torch.as_tensor(p, device="cuda", dtype=torch.float32)) for j, h, p in chosen]
         arms, held[name] = {"now": scene}, {}
         if len(views) >= 4:
-            if raft is not None:
+            if aligned:
+                torch.manual_seed(args.seed)
                 views = register(scene, views, (distance.abs() <= 40).float()[0, 0])
             for arm in args.arms:
                 arms[arm], *held[name][arm] = fit(scene, views, distance, ARMS[arm], seed=args.seed)
         ratio = [float(v[2].cpu().numpy() @ truth[c[0]] / (truth[c[0]] @ truth[c[0]])) for v, c in zip(views, chosen)]
-        motion[name] = dict(frames=[c[0] for c in chosen], radius=radius, ratio=float(np.median(ratio)) if ratio else None)
+        across = [float(abs(np.cross(v[2].cpu().numpy(), truth[c[0]])) / (truth[c[0]] @ truth[c[0]])) for v, c in zip(views, chosen)]
+        reach = [float(np.linalg.norm(truth[c[0]]) / radius) for c in chosen]
+        motion[name] = dict(across=float(np.median(across)) if across else None, true_reach=reach, frames=[c[0] for c in chosen], radius=radius, ratio=float(np.median(ratio)) if ratio else None)
         with torch.inference_mode():
             table[name], frames = score(r, arms, disk)
         if args.frames:
             args.frames.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(args.frames / f"{name}.npz", **frames, **{f"{k}-truth": r["target"][i].permute(1, 2, 0).numpy() for k, i in (("near", 0), ("far", 2))})
         print(name[9:12], len(views), "frames, offset over truth", motion[name]["ratio"], round(time.monotonic() - start, 1), flush=True)
-    dump(args.out, dict(scenes=table, held_out=held, motion=motion, camera=args.camera, seed=args.seed))
+    dump(args.out, dict(scenes=table, held_out=held, motion=motion, camera=args.camera, select=args.select, register=aligned, scale=args.scale, every=args.every, seed=args.seed))
 
 
 def report(args):
@@ -141,6 +151,10 @@ if __name__ == "__main__":
     for k in ("cache", "split", "data", "batch", "out", "frames", "sharp"):
         c.add_argument("--" + k, type=Path)
     c.add_argument("--camera", choices=("true", "flow"), default="flow")
+    c.add_argument("--select", choices=("true", "flow"), help="Motion that decides which frames are used (default: --camera)")
+    c.add_argument("--register", action=argparse.BooleanOptionalAction, help="Refine the motion by rendering (default: with --camera flow)")
+    c.add_argument("--scale", type=float, default=1.0, help="Multiply every parallax, to test whether the self-check notices")
+    c.add_argument("--every", type=int, help="Use frames divisible by this (default: 1 with true motion, 2 with flow). Set it to compare conditions on one pool")
     c.add_argument("--arms", nargs="+", choices=list(ARMS), default=["all", "no_depth", "depth"])
     c.add_argument("--start", type=int, default=0)
     c.add_argument("--step", type=int, default=1)
