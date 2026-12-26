@@ -92,13 +92,30 @@ def track(net, path, rgb, point):
     return masks, lost.tolist()
 
 
+def grown(old, new, q, *, reach=15, keep=0.8, share=0.5):
+    """Whether a subject tracked with one more click is still the same thing with a part added, a rider for example.
+
+    It has to cover the old one, and what came on top touches it and stands at its distance. All are
+    single frames, q the disparity in bytes. share is of the step from the subject to the scenery.
+    """
+    part, rest = new & ~old, ~(new | old)
+    if not old.any() or not part.any() or not rest.any() or (new & old).sum() < keep * old.sum():
+        return False
+    near = cv2.dilate(old.astype("uint8"), np.ones((2 * reach + 1,) * 2, "uint8")) > 0
+    own, other, far = (float(np.median(q[v])) for v in (old, part, rest))
+    return bool((near & part).any()) and abs(other - own) <= share * abs(own - far)
+
+
 def track_subject(
-    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint, open_gaps=False
+    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint, open_gaps=False, focus=None
 ):
     """Select a prompt once, then track with a single SAM2 predictor for this clip.
 
     With open_gaps, a wheel or similar opening found in one frame is opened in the
     others too. See ff_track_openings.
+
+    focus, in pixels of the first frame, is where the lens will focus. If it lies beside the
+    subject, on a rider when the motorcycle was chosen, both are tracked as one.
     """
     automatic = point is None
     point = select_point(
@@ -138,6 +155,15 @@ def track_subject(
         masks, lost, gate = resolve(rgb, single, masks, missed, lost, encoder, roi=roi)
         if not gate["use_expanded"]:
             point = point[0]
+    if focus is not None:
+        x, y = (min(max(int(v), 0), n - 1) for v, n in zip(focus, masks.shape[:0:-1]))
+        if not masks[0, y, x]:
+            clicks = [*np.reshape(point, (-1, 2)).tolist(), [x, y]]
+            larger, missed = run(instance, clicks)
+            joined = bool(larger[0, y, x]) and grown(masks[0], larger[0], q[0])
+            if joined:
+                point, masks, lost = clicks, larger, missed
+            gate = {**(gate or {}), "focus_part_joined": joined}
     if open_gaps:
         from .ff_track_openings import reopen
 

@@ -2,7 +2,8 @@
 
 Run from the project root, with . and scripts on PYTHONPATH and one explicitly
 selected CUDA device. Omit --point for automatic selection, or supply
-normalized coordinates on the first frame. For example:
+normalized coordinates on the first frame. --focus picks the part of the subject that
+the lens focuses on, by default the one clicked with --point, or the near part. For example:
 
   python -m route3_ff_query.infer input.mp4 outputs/new-clip --point .5 .45 --scales 1 1.5
 
@@ -169,6 +170,7 @@ def controls(args, rgb, roi):
             sam_bundle=args.sam2_root or args.third_party / "ext-sam2-20261216",
             sam_checkpoint=args.sam2_checkpoint,
             open_gaps=args.open_gaps,
+            focus=None if getattr(args, "focus", None) is None else (args.focus[0] * q.shape[2], args.focus[1] * q.shape[1]),
         )
         if gate is not None:
             diagnostic["track_gate"] = gate
@@ -201,22 +203,22 @@ def controls(args, rgb, roi):
     return VideoControls(q, masks, profile, near, end, focus, amount, metadata)
 
 
-def near_part(ctrl, args):
-    """Where a real lens focuses in every frame, as depth above the subject's mean."""
-    from src.ff_alpha import distance
-    from src.ff_disparity import RADIUS as strength
-    from src.ff_query_inference import RADIUS, SIZE
-    from src.ff_relief import focus_depths
+def chosen_part(ctrl, args):
+    """The part of the subject a real lens focuses on: --focus, else the click on the subject, else the near part."""
+    from src.ff_focus import Focus, Follow
+    from src.ff_query_inference import SIZE
 
-    cuda = lambda v: torch.as_tensor(v.copy(), device="cuda")[None, None].float()
-    signed = (0.8 * strength * (cuda(resize(p.astype("f") / 255.0)) - float(a)) for p, a in zip(ctrl.profile, ctrl.near))
-    masks = (cv2.resize(m.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for m in ctrl.masks)
-    point = None
-    if args.point is not None:
+    if getattr(args, "focus", None) is not None:
+        point = np.asarray(args.focus, dtype="f") * SIZE
+    elif args.point is not None:
         h, w = ctrl.masks.shape[1:]
-        clicks = np.asarray(ctrl.metadata["click"], dtype="f").reshape(-1, 2)
-        point = clicks[0] * (SIZE[0] / w, SIZE[1] / h)
-    return focus_depths(signed, (cuda(distance(m).clip(-120, 120)) for m in masks), RADIUS, point=point)
+        point = np.asarray(ctrl.metadata["click"], dtype="f").reshape(-1, 2)[0] * (SIZE[0] / w, SIZE[1] / h)
+    else:
+        return Focus()
+    y, x = np.nonzero(cv2.resize(ctrl.masks[0].astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT))
+    if not len(x) or np.hypot(x - point[0], y - point[1]).min() > Follow.search:
+        raise ValueError("The focus point is not on the subject in the first frame")
+    return Focus(point)
 
 
 def snapshot(path, scene, amount):
@@ -287,10 +289,8 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
 
         log["edge_repair"] = SELECTED
     real = getattr(args, "lens", "sharp") == "real"
-    lift = near_part(ctrl, args) if real else np.zeros(len(rgb))
+    focus = chosen_part(ctrl, args) if real else None
     log["lens"] = "real" if real else "sharp"
-    if real:
-        log["focus_above_mean"] = [round(float(v), 4) for v in lift]
     scenes = motion_scenes(
         rgb, ctrl.disparity, ctrl.masks, ctrl.profile, ctrl.near,
         motion_weights=file(args, "motion"),
@@ -312,6 +312,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         contour_weights=getattr(args, "contour_weights", None),
         update_weights=getattr(args, "update_weights", None),
         relief_weights=args.relief_weights if real else None,
+        focus=focus,
         amounts=ctrl.amount,
         keep_background=getattr(args, "keep_background", False),
     )
@@ -322,11 +323,24 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
     log["border_repair"] = not getattr(args, "raw_borders", False)
     log["refine"] = bool(getattr(args, "refine", False))
     log["keep_background"] = bool(getattr(args, "keep_background", False))
-    for j, scene in scenes:
+    if real:
+        from src.ff_focus import in_focus
+
+        # depth of the chosen part in the subject's gauge (mean 1, scenery 0), and what is left of its blur in pixels
+        log["focus_depth"], log["focus_blur"] = [], []
+        scenes = in_focus(scenes, focus, lambda: None if step is None else step.current)
+    else:
+        scenes = ((j, scene, None if step is None else step.current, 1.0) for j, scene in scenes)
+    for j, scene, patch, depth in scenes:
+        if step is not None:
+            step.current = patch  # a scene may have waited for the frames after it
         if scene.blocker_axes is not None:
             log["motion_cover"]["active_zero_based"].append(j)
         amount = float(ctrl.amount[j])
-        amount -= (1 - amount) * float(lift[j])
+        if real:
+            amount = 1 - (1 - amount) * depth
+            log["focus_depth"].append(round(depth, 4))
+            log["focus_blur"].append(round(UNIT_RADIUS * abs(focus.found[j] - depth), 3))
         if step is not None and step.current is not None:
             log["depth_steps"]["active_zero_based"].append(j)
         replacement = None if surface_video is None else surface_video.scene
@@ -594,7 +608,8 @@ if __name__ == "__main__":
     p.add_argument("dest", type=Path, nargs="?")
     p.add_argument("--engine", choices=["motion", "adaptive", "given", "atb"], default="motion")
     add_paths(p)
-    p.add_argument("--prior", choices=["dp", "dpS", "dpB", "dpL", "vda"], default="dp")
+    p.add_argument("--prior", choices=["dp", "dpS", "dpB", "dpL", "vda"], default="dpL",
+                   help="Depth network: Depth Pro 2 L (default), H (dp), B or S, or Video Depth Anything. Weights of H and B are separate downloads")
     p.add_argument(
         "--point",
         type=float,
@@ -667,7 +682,9 @@ if __name__ == "__main__":
     )
     p.add_argument("--scales", nargs="+", type=float, default=[1.0])
     p.add_argument("--lens", choices=["real", "sharp"], default="real",
-                   help="real: the subject has depth of its own, with the focus on its near part or on --point. sharp: all of it stays in focus, as before 2026-12-26")
+                   help="real: the subject has depth of its own, with the focus on its near part or on --point, which is followed through the clip. sharp: all of it stays in focus, as before 2026-12-26")
+    p.add_argument("--focus", type=float, nargs=2, metavar=("X", "Y"),
+                   help="Part of the subject to focus on, normalized position on the first frame. Default: --point, else the near part. The subject stays the same, but what is clicked right beside it joins it, a rider for example")
     p.add_argument("--relief-weights", type=Path, default=ROOT / "models/ours/relief/soft17-20261224/relief.pt")
     p.add_argument("--hold", choices=["near", "far"])
     p.add_argument("--sweep", type=int, nargs=2, metavar=("FIRST", "LAST"))
@@ -737,6 +754,8 @@ if __name__ == "__main__":
         p.error("--update-weights works on the scene of --refine with clean borders")
     if args.engine != "motion" or args.surface_mode or args.cross_step:
         args.lens = "sharp"  # these were built for a flat subject
+    if args.focus and args.lens == "sharp":
+        p.error("--focus needs --lens real, all of a flat subject is in focus")
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:

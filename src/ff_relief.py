@@ -142,6 +142,7 @@ class Steady:
 
     def __init__(self, raft, keep=0.7):
         self.raft, self.keep, self.last = raft, keep, None
+        self.flow = None  # to the frame before, and from there to this one
 
     def __call__(self, rgb, height, distance):
         """rgb is h x w x 3 in bytes, height and distance are 1 x 1 x h x w."""
@@ -152,7 +153,7 @@ class Steady:
             before, old, where = self.last
             cuda = lambda v: torch.as_tensor(v.copy(), device=height.device).permute(2, 0, 1).float() / 255
             uv = pixels(*rgb.shape[:2], height.device)
-            forward, backward = raw_flow(*self.raft, rgb, before[None], pairs=1)[0].double()
+            self.flow = forward, backward = raw_flow(*self.raft, rgb, before[None], pairs=1)[0].double()
             trust = agreement(cuda(rgb), cuda(before), forward, backward, uv).float()
             came = sample(torch.cat([old[0], (where[0] > 0).float()]), uv + forward)
             # A limb blurred by motion is hard to follow. Its surroundings on the subject move alike.
@@ -161,37 +162,6 @@ class Steady:
             height = torch.lerp(height, came[:1][None], self.keep * share.clamp(0, 1).sqrt() * (came[1:2][None] > 0.5))
         self.last = rgb.copy(), height, distance
         return height
-
-
-def focus_depths(signed, distance, radius, *, point=None, share=0.85, spread=3.0):
-    """Depth above the subject's mean to focus on in every frame, for a subject with MODEST relief.
-
-    A flat subject is sharp wherever the focus lies in it. With relief the mean depth is the
-    flank of a dog that walks towards the camera, and its face is blurred. Cameras take what
-    is closest, so without a point the near part of the subject is used: the depth above
-    share of it. A point, x and y in pixels of the first frame, gives the share instead, and
-    the focus keeps this rank between front and rear while the subject moves. signed and
-    distance hold 1 x 1 x h x w per frame.
-    """
-    found = []
-    for s, d in zip(signed, distance):
-        relief = measured(s, d, radius)[2][:, :1]
-        inside = d > 4 if (d > 4).sum() > 200 else d > 0
-        value = relief[inside]
-        if not len(value):
-            found.append(found[-1] if found else 0.0)
-            continue
-        if point is not None:
-            x, y = (int(v) for v in point)
-            here = (..., slice(max(0, y - 8), y + 9), slice(max(0, x - 8), x + 9))
-            if inside[here].any():
-                share = float((value < relief[here][inside[here]].median()).float().mean())
-            point = None
-        order = value.sort().values
-        found.append(float(order[min(len(order) - 1, int(share * len(order)))]))
-    t = torch.arange(len(found), dtype=torch.float32)
-    weight = torch.exp(-((t[:, None] - t[None]) ** 2) / (2 * spread**2))
-    return (MODEST * weight @ torch.tensor(found) / weight.sum(1)).tolist()
 
 
 def lens_scene(relief, plane, focus, radius, *, keep=1.0, fade=4.0):

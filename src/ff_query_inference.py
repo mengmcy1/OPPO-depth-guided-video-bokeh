@@ -99,7 +99,7 @@ def motion_scenes(
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
     steady_near=None, repair_borders=True, refine=False, contour_weights=None, amounts=None,
-    keep_background=False, update_weights=None, relief_weights=None,
+    keep_background=False, update_weights=None, relief_weights=None, focus=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -123,7 +123,7 @@ def motion_scenes(
     update_weights corrects opacity and the scenery behind the rim of each finished
     scene from up to twelve frames around it (ff_update, ff_layer_motion). It needs refine.
     relief_weights gives the subject its own depth in the end (ff_relief). The lens then has
-    to focus on a part of it, see ff_relief.focus_depths.
+    to focus on a part of it. focus (ff_focus.Focus) reads that depth from each finished scene.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -264,4 +264,6 @@ def motion_scenes(
             signed = 0.8 * CONTROL_STRENGTH * (torch.as_tensor(guide, device="cuda")[None, None].float() - float(anchors[j]))
             shown = torch.as_tensor(x.copy(), device="cuda").permute(2, 0, 1)[None].float() / 255
             current = raise_front(current, steady(x, predict_relief(relief, current, shown, signed, field, RADIUS, RADIUS)[0], field), MODEST)
+            if focus is not None:
+                focus.observe(current, field, steady.flow)
         yield j, current
