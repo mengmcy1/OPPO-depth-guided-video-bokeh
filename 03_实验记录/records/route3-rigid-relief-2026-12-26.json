@@ -1,0 +1,574 @@
+{
+ "date": "2026-12-26",
+ "question": "does the motion of a rigid subject add relief that a single frame does not have, as the third-party review asked",
+ "answer": "yes for things that keep their shape. Shape and scale come from the motion, the single frame only says how far the scenery is. No for walking animals and people in these clips. The earlier claim about the walking cow was wrong: its relief from motion explains new frames no better than a plane",
+ "code": "src/ff_rigid.py, scripts/route3_ff_query/rigid_scenes.py (Blender), rigid_eval.py. Not connected to the official command yet",
+ "synthetic": {
+  "data": "14 scanned objects with texture (Google Scanned Objects, CC BY 4.0) before outdoor panoramas (Poly Haven, CC0), 5 motions each, 25 frames 1024 x 576, true depth and true aperture from Blender Cycles. True masks. Five frames per clip",
+  "unit": "root mean square error of the relief in pixels of blur, 6.4 px between subject and scenery",
+  "groups": {
+   "across": {
+    "clips": 14,
+    "blur_error_px": {
+     "flat": 0.598,
+     "now_70_percent": 0.347,
+     "depth_prior": 0.315,
+     "motion": 0.09,
+     "motion_true_scale": 0.068,
+     "with_the_check": 0.09
+    },
+    "worst_clip_px": {
+     "now": 0.505,
+     "motion": 0.154
+    },
+    "likeness_to_truth": {
+     "depth_prior": 0.885,
+     "motion": 0.989
+    },
+    "left_unexplained_px": {
+     "plane": 2.291,
+     "single_frame": 1.638,
+     "motion": 0.29
+    },
+    "frames_adopted": 1.0
+   },
+   "along": {
+    "clips": 14,
+    "blur_error_px": {
+     "flat": 0.691,
+     "now_70_percent": 0.412,
+     "depth_prior": 0.314,
+     "motion": 0.218,
+     "motion_true_scale": 0.158,
+     "with_the_check": 0.395
+    },
+    "worst_clip_px": {
+     "now": 1.479,
+     "motion": 0.386
+    },
+    "likeness_to_truth": {
+     "depth_prior": 0.908,
+     "motion": 0.95
+    },
+    "left_unexplained_px": {
+     "plane": 0.226,
+     "single_frame": 0.175,
+     "motion": 0.106
+    },
+    "frames_adopted": 0.043
+   },
+   "rest": {
+    "clips": 14,
+    "blur_error_px": {
+     "flat": 0.829,
+     "now_70_percent": 0.401,
+     "depth_prior": 0.289,
+     "motion": 0.11,
+     "motion_true_scale": 0.067,
+     "with_the_check": 0.11
+    },
+    "worst_clip_px": {
+     "now": 0.624,
+     "motion": 0.163
+    },
+    "likeness_to_truth": {
+     "depth_prior": 0.956,
+     "motion": 0.995
+    },
+    "left_unexplained_px": {
+     "plane": 1.875,
+     "single_frame": 1.01,
+     "motion": 0.205
+    },
+    "frames_adopted": 1.0
+   },
+   "towards": {
+    "clips": 14,
+    "blur_error_px": {
+     "flat": 0.892,
+     "now_70_percent": 0.499,
+     "depth_prior": 0.359,
+     "motion": 0.146,
+     "motion_true_scale": 0.116,
+     "with_the_check": 0.146
+    },
+    "worst_clip_px": {
+     "now": 0.84,
+     "motion": 0.307
+    },
+    "likeness_to_truth": {
+     "depth_prior": 0.929,
+     "motion": 0.989
+    },
+    "left_unexplained_px": {
+     "plane": 1.187,
+     "single_frame": 0.673,
+     "motion": 0.217
+    },
+    "frames_adopted": 0.957
+   },
+   "turn": {
+    "clips": 14,
+    "blur_error_px": {
+     "flat": 0.732,
+     "now_70_percent": 0.432,
+     "depth_prior": 0.286,
+     "motion": 0.111,
+     "motion_true_scale": 0.084,
+     "with_the_check": 0.111
+    },
+    "worst_clip_px": {
+     "now": 1.108,
+     "motion": 0.226
+    },
+    "likeness_to_truth": {
+     "depth_prior": 0.924,
+     "motion": 0.988
+    },
+    "left_unexplained_px": {
+     "plane": 2.577,
+     "single_frame": 1.658,
+     "motion": 0.343
+    },
+    "frames_adopted": 1.0
+   }
+  },
+  "note": "in all 56 clips with parallax the relief used is closer to truth than each single-frame relief. along: the camera travels beside the subject, nothing to learn, 3 of 70 frames adopted"
+ },
+ "pictures_inside_subject_db_against_now": {
+  "note": "frame 12 against the photograph through the true aperture. true: with the true relief",
+  "across": {
+   "front": {
+    "flat": -2.43,
+    "prior": 0.07,
+    "motion": 1.46,
+    "true": 1.54,
+    "motion_worst": -0.16
+   },
+   "mean": {
+    "flat": -0.96,
+    "prior": -0.14,
+    "motion": 0.43,
+    "true": 0.46,
+    "motion_worst": -0.58
+   },
+   "far": {
+    "flat": -1.18,
+    "prior": 0.3,
+    "motion": 0.86,
+    "true": 0.89,
+    "motion_worst": 0.01
+   }
+  },
+  "rest": {
+   "front": {
+    "flat": -4.11,
+    "prior": 1.07,
+    "motion": 2.34,
+    "true": 2.51,
+    "motion_worst": -0.15
+   },
+   "mean": {
+    "flat": -2.68,
+    "prior": 0.61,
+    "motion": 1.07,
+    "true": 1.21,
+    "motion_worst": -0.46
+   },
+   "far": {
+    "flat": -2.38,
+    "prior": 0.82,
+    "motion": 1.41,
+    "true": 1.48,
+    "motion_worst": 0.09
+   }
+  },
+  "towards": {
+   "front": {
+    "flat": -3.06,
+    "prior": 0.89,
+    "motion": 1.93,
+    "true": 1.88,
+    "motion_worst": -0.14
+   },
+   "mean": {
+    "flat": -2.35,
+    "prior": 0.39,
+    "motion": 1.15,
+    "true": 1.0,
+    "motion_worst": -0.21
+   },
+   "far": {
+    "flat": -1.99,
+    "prior": 0.74,
+    "motion": 1.36,
+    "true": 1.46,
+    "motion_worst": 0.0
+   }
+  },
+  "turn": {
+   "front": {
+    "flat": -2.64,
+    "prior": 1.09,
+    "motion": 2.07,
+    "true": 2.3,
+    "motion_worst": 0.05
+   },
+   "mean": {
+    "flat": -1.55,
+    "prior": 0.7,
+    "motion": 1.24,
+    "true": 1.46,
+    "motion_worst": -0.98
+   },
+   "far": {
+    "flat": -1.53,
+    "prior": 0.9,
+    "motion": 1.41,
+    "true": 1.51,
+    "motion_worst": 0.09
+   }
+  }
+ },
+ "distance_ratio": "inverse depth of scenery over subject from Depth Pro 2 L, mean 0.455, truth 0.454 over the clips with parallax",
+ "real": {
+  "note": "no truth. Mean flow in pixels left unexplained on frames that took no part: plane that moves freely (B), single-frame relief moved as one piece (C), relief from the other frames (D). A clip is used if more than half of five frames pass. The rule was set on the 17 clips seen before and checked on 12 fresh ones",
+  "used": [
+   "car-shadow",
+   "car-turn",
+   "drift-chicane",
+   "drift-straight",
+   "scooter-black",
+   "drift-turn",
+   "scooter-gray",
+   "train"
+  ],
+  "clips": {
+   "blackswan": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 0.409,
+    "single": 0.499,
+    "motion": 0.495,
+    "doubt": 0.056,
+    "match": 0.193,
+    "used": false,
+    "fresh": false
+   },
+   "bmx-trees": {
+    "adopted": 0,
+    "frames": 4,
+    "plane": 2.856,
+    "single": 2.281,
+    "motion": 2.485,
+    "doubt": 0.045,
+    "match": 0.469,
+    "used": false,
+    "fresh": false
+   },
+   "camel": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 3.486,
+    "single": 3.348,
+    "motion": 3.212,
+    "doubt": 0.087,
+    "match": 0.533,
+    "used": false,
+    "fresh": false
+   },
+   "car-roundabout": {
+    "adopted": 2,
+    "frames": 5,
+    "plane": 1.198,
+    "single": 1.317,
+    "motion": 1.135,
+    "doubt": 0.058,
+    "match": 0.433,
+    "used": false,
+    "fresh": false
+   },
+   "car-shadow": {
+    "adopted": 5,
+    "frames": 5,
+    "plane": 1.15,
+    "single": 0.855,
+    "motion": 0.473,
+    "doubt": 0.037,
+    "match": 0.647,
+    "used": true,
+    "fresh": false
+   },
+   "car-turn": {
+    "adopted": 5,
+    "frames": 5,
+    "plane": 1.847,
+    "single": 1.191,
+    "motion": 0.444,
+    "doubt": 0.052,
+    "match": 0.87,
+    "used": true,
+    "fresh": false
+   },
+   "cows": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 2.218,
+    "single": 2.343,
+    "motion": 1.785,
+    "doubt": 0.086,
+    "match": 0.567,
+    "used": false,
+    "fresh": false
+   },
+   "dance-twirl": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 3.791,
+    "single": 4.237,
+    "motion": 4.469,
+    "doubt": 0.035,
+    "match": 0.293,
+    "used": false,
+    "fresh": false
+   },
+   "dog": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 5.114,
+    "single": 4.487,
+    "motion": 3.322,
+    "doubt": 0.018,
+    "match": 0.768,
+    "used": false,
+    "fresh": false
+   },
+   "drift-chicane": {
+    "adopted": 4,
+    "frames": 5,
+    "plane": 1.347,
+    "single": 1.381,
+    "motion": 0.52,
+    "doubt": 0.068,
+    "match": 0.822,
+    "used": true,
+    "fresh": false
+   },
+   "drift-straight": {
+    "adopted": 3,
+    "frames": 5,
+    "plane": 2.606,
+    "single": 2.144,
+    "motion": 0.999,
+    "doubt": 0.027,
+    "match": 0.853,
+    "used": true,
+    "fresh": false
+   },
+   "goat": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 3.082,
+    "single": 3.247,
+    "motion": 3.22,
+    "doubt": 0.063,
+    "match": 0.574,
+    "used": false,
+    "fresh": false
+   },
+   "horsejump-high": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 4.319,
+    "single": 4.633,
+    "motion": 4.006,
+    "doubt": 0.03,
+    "match": 0.612,
+    "used": false,
+    "fresh": false
+   },
+   "motocross-jump": {
+    "adopted": 2,
+    "frames": 5,
+    "plane": 3.688,
+    "single": 4.847,
+    "motion": 3.286,
+    "doubt": 0.019,
+    "match": 0.749,
+    "used": false,
+    "fresh": false
+   },
+   "parkour": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 3.085,
+    "single": 3.265,
+    "motion": 3.229,
+    "doubt": 0.042,
+    "match": 0.37,
+    "used": false,
+    "fresh": false
+   },
+   "scooter-black": {
+    "adopted": 4,
+    "frames": 5,
+    "plane": 1.915,
+    "single": 2.151,
+    "motion": 0.853,
+    "doubt": 0.049,
+    "match": 0.795,
+    "used": true,
+    "fresh": false
+   },
+   "soapbox": {
+    "adopted": 1,
+    "frames": 5,
+    "plane": 3.502,
+    "single": 2.395,
+    "motion": 1.953,
+    "doubt": 0.017,
+    "match": 0.877,
+    "used": false,
+    "fresh": false
+   },
+   "bear": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 3.291,
+    "single": 3.478,
+    "motion": 3.294,
+    "doubt": 0.156,
+    "match": 0.545,
+    "used": false,
+    "fresh": true
+   },
+   "boat": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 0.11,
+    "single": 0.167,
+    "motion": 0.238,
+    "doubt": 0.117,
+    "match": 0.094,
+    "used": false,
+    "fresh": true
+   },
+   "bus": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 0.304,
+    "single": 0.288,
+    "motion": 0.228,
+    "doubt": 0.029,
+    "match": 0.94,
+    "used": false,
+    "fresh": true
+   },
+   "drift-turn": {
+    "adopted": 4,
+    "frames": 5,
+    "plane": 3.098,
+    "single": 1.656,
+    "motion": 1.031,
+    "doubt": 0.034,
+    "match": 0.92,
+    "used": true,
+    "fresh": true
+   },
+   "elephant": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 2.589,
+    "single": 2.562,
+    "motion": 2.401,
+    "doubt": 0.057,
+    "match": 0.517,
+    "used": false,
+    "fresh": true
+   },
+   "flamingo": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 1.625,
+    "single": 1.461,
+    "motion": 1.574,
+    "doubt": 0.062,
+    "match": 0.058,
+    "used": false,
+    "fresh": true
+   },
+   "hike": {
+    "adopted": 2,
+    "frames": 5,
+    "plane": 2.664,
+    "single": 2.689,
+    "motion": 1.764,
+    "doubt": 0.061,
+    "match": 0.077,
+    "used": false,
+    "fresh": true
+   },
+   "lucia": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 3.919,
+    "single": 3.196,
+    "motion": 2.68,
+    "doubt": 0.041,
+    "match": 0.626,
+    "used": false,
+    "fresh": true
+   },
+   "motorbike": {
+    "adopted": 2,
+    "frames": 5,
+    "plane": 0.741,
+    "single": 0.792,
+    "motion": 0.594,
+    "doubt": 0.072,
+    "match": 0.414,
+    "used": false,
+    "fresh": true
+   },
+   "rhino": {
+    "adopted": 0,
+    "frames": 5,
+    "plane": 2.566,
+    "single": 2.682,
+    "motion": 2.509,
+    "doubt": 0.138,
+    "match": 0.319,
+    "used": false,
+    "fresh": true
+   },
+   "scooter-gray": {
+    "adopted": 4,
+    "frames": 5,
+    "plane": 1.312,
+    "single": 1.148,
+    "motion": 0.683,
+    "doubt": 0.048,
+    "match": 0.683,
+    "used": true,
+    "fresh": true
+   },
+   "train": {
+    "adopted": 5,
+    "frames": 5,
+    "plane": 2.484,
+    "single": 1.329,
+    "motion": 0.564,
+    "doubt": 0.022,
+    "match": 0.901,
+    "used": true,
+    "fresh": true
+   }
+  }
+ },
+ "rule": "plane >= .5, motion <= .7 min(plane, single), motion <= 2, doubt <= .12, likeness to the single frame >= .3 (a hollow shape turning the other way is a near solution too)",
+ "limits": [
+  "synthetic objects are perfectly rigid, true masks were used",
+  "about 6 s per frame, flow 3 s and solver 3 s",
+  "one verdict for the whole subject: the trunk of a cow is not separated from its legs"
+ ]
+}
