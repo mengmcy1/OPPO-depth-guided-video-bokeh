@@ -70,6 +70,8 @@ def run(args):
             "1",
             "--no-refine",
             "--no-open-gaps",
+            "--lens",
+            "sharp",
         ]
         mem = []
         shared = False

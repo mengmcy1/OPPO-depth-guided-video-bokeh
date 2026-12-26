@@ -38,7 +38,9 @@ moving with its car does not leave a bright line at the wheel. --raw-borders tur
 it off as well, unless it is asked for.
 
 The defaults of 2026-12-24 are --weights models/ours/query/misalign-20261224
---no-refine --no-open-gaps --subject motion.
+--no-refine --no-open-gaps --subject motion --lens sharp. Those of 2026-12-25 are
+--lens sharp alone: since 2026-12-26 the subject is not a flat plate any more, and the
+focus lies on its near part or at --point.
 
 Optional --step-weights points to the depth-step training output containing
 oriented/head.pt and verify/head.pt. The motion engine then reserves hidden
@@ -90,7 +92,7 @@ from src.ff_video_models import dp2_disparity, load_dp2, require_file
 from src.ff_video_priors import choose_prior, dp_lens_candidate, focus_pull, lens_profile, quantize
 from src.ff_video_subjects import track_subject
 
-from .assets import DEFAULT, PORTABLE, add_paths
+from .assets import DEFAULT, PORTABLE, ROOT, add_paths
 
 
 class VideoControls(NamedTuple):
@@ -199,6 +201,24 @@ def controls(args, rgb, roi):
     return VideoControls(q, masks, profile, near, end, focus, amount, metadata)
 
 
+def near_part(ctrl, args):
+    """Where a real lens focuses in every frame, as depth above the subject's mean."""
+    from src.ff_alpha import distance
+    from src.ff_disparity import RADIUS as strength
+    from src.ff_query_inference import RADIUS, SIZE
+    from src.ff_relief import focus_depths
+
+    cuda = lambda v: torch.as_tensor(v.copy(), device="cuda")[None, None].float()
+    signed = (0.8 * strength * (cuda(resize(p.astype("f") / 255.0)) - float(a)) for p, a in zip(ctrl.profile, ctrl.near))
+    masks = (cv2.resize(m.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for m in ctrl.masks)
+    point = None
+    if args.point is not None:
+        h, w = ctrl.masks.shape[1:]
+        clicks = np.asarray(ctrl.metadata["click"], dtype="f").reshape(-1, 2)
+        point = clicks[0] * (SIZE[0] / w, SIZE[1] / h)
+    return focus_depths(signed, (cuda(distance(m).clip(-120, 120)) for m in masks), RADIUS, point=point)
+
+
 def snapshot(path, scene, amount):
     """Export the predicted layers before rendering any aperture."""
     from src.ff_gs_scene import LocalGS
@@ -266,6 +286,11 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         from src.ff_edge_repair import SELECTED
 
         log["edge_repair"] = SELECTED
+    real = getattr(args, "lens", "sharp") == "real"
+    lift = near_part(ctrl, args) if real else np.zeros(len(rgb))
+    log["lens"] = "real" if real else "sharp"
+    if real:
+        log["focus_above_mean"] = [round(float(v), 4) for v in lift]
     scenes = motion_scenes(
         rgb, ctrl.disparity, ctrl.masks, ctrl.profile, ctrl.near,
         motion_weights=file(args, "motion"),
@@ -286,6 +311,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         refine=getattr(args, "refine", False),
         contour_weights=getattr(args, "contour_weights", None),
         update_weights=getattr(args, "update_weights", None),
+        relief_weights=args.relief_weights if real else None,
         amounts=ctrl.amount,
         keep_background=getattr(args, "keep_background", False),
     )
@@ -300,6 +326,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         if scene.blocker_axes is not None:
             log["motion_cover"]["active_zero_based"].append(j)
         amount = float(ctrl.amount[j])
+        amount -= (1 - amount) * float(lift[j])
         if step is not None and step.current is not None:
             log["depth_steps"]["active_zero_based"].append(j)
         replacement = None if surface_video is None else surface_video.scene
@@ -639,6 +666,9 @@ if __name__ == "__main__":
         help="Reuse reciprocal fields and assemble only the two requested slots per source",
     )
     p.add_argument("--scales", nargs="+", type=float, default=[1.0])
+    p.add_argument("--lens", choices=["real", "sharp"], default="real",
+                   help="real: the subject has depth of its own, with the focus on its near part or on --point. sharp: all of it stays in focus, as before 2026-12-26")
+    p.add_argument("--relief-weights", type=Path, default=ROOT / "models/ours/relief/soft17-20261224/relief.pt")
     p.add_argument("--hold", choices=["near", "far"])
     p.add_argument("--sweep", type=int, nargs=2, metavar=("FIRST", "LAST"))
     p.add_argument("--limit", type=int)
@@ -705,6 +735,8 @@ if __name__ == "__main__":
         p.error("--contour-weights works on the scene of --refine with clean borders")
     if args.update_weights is not None and (not args.refine or args.raw_borders):
         p.error("--update-weights works on the scene of --refine with clean borders")
+    if args.engine != "motion" or args.surface_mode or args.cross_step:
+        args.lens = "sharp"  # these were built for a flat subject
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:

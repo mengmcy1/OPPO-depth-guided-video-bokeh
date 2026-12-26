@@ -48,6 +48,8 @@ def measure(code, prior, model):
         "multiple",
         "--no-refine",
         "--no-open-gaps",
+        "--lens",
+        "sharp",
     ]
     if model == "motion":
         command.extend(["--weights", str(DEST / "portable"), "--compact-flow"])

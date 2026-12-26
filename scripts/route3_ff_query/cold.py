@@ -53,6 +53,8 @@ def check(name):
         prior,
         "--no-refine",
         "--no-open-gaps",
+        "--lens",
+        "sharp",
     ]
     manual = command.startswith("--")
     if manual:

@@ -99,7 +99,7 @@ def motion_scenes(
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
     steady_near=None, repair_borders=True, refine=False, contour_weights=None, amounts=None,
-    keep_background=False, update_weights=None,
+    keep_background=False, update_weights=None, relief_weights=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -122,6 +122,8 @@ def motion_scenes(
     Gaussians kept over the whole clip (ff_background_store).
     update_weights corrects opacity and the scenery behind the rim of each finished
     scene from up to twelve frames around it (ff_update, ff_layer_motion). It needs refine.
+    relief_weights gives the subject its own depth in the end (ff_relief). The lens then has
+    to focus on a part of it, see ff_relief.focus_depths.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -154,6 +156,11 @@ def motion_scenes(
         from .ff_update import load_update
 
         update = load_update(update_weights)
+    relief = None
+    if relief_weights is not None:
+        from .ff_relief import MODEST, ReliefNet, Steady, apply as raise_front, predict as predict_relief
+
+        relief = restore(ReliefNet(), relief_weights)
     cover = None
     if cover_weights is not None:
         from .ff_motion_cover import MotionCover, proposal, sensor_inputs
@@ -162,6 +169,7 @@ def motion_scenes(
 
         cover = restore(MotionCover(), cover_weights)
     raft, transform = load_raft(raft_checkpoint)
+    steady = Steady((raft, transform)) if relief is not None else None
 
     z = np.stack([resize(v) for v in disparity])
     mask = np.stack(
@@ -249,4 +257,11 @@ def motion_scenes(
                                       bank, RADIUS, 1.0 - float(amounts[j]))
             if update is not None:
                 current = update_moving(update, current, rgb, mask, j, signed, field, (raft, transform), RADIUS)[0]
+        if relief is not None:
+            from .ff_alpha import distance
+
+            field = torch.as_tensor(distance(mask[j]).clip(-120, 120), device="cuda")[None, None].float()
+            signed = 0.8 * CONTROL_STRENGTH * (torch.as_tensor(guide, device="cuda")[None, None].float() - float(anchors[j]))
+            shown = torch.as_tensor(x.copy(), device="cuda").permute(2, 0, 1)[None].float() / 255
+            current = raise_front(current, steady(x, predict_relief(relief, current, shown, signed, field, RADIUS, RADIUS)[0], field), MODEST)
         yield j, current

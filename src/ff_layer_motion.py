@@ -1,4 +1,7 @@
-"""Neighbouring frames for a subject that moves by itself: one motion field for each layer, from optical flow.
+"""Neighbouring frames for the update network, for a subject at rest and for one that moves by itself.
+
+update_still takes one camera path for the whole picture (ff_joint_motion) and corrects depth
+too. update_moving has one motion field for each layer, from optical flow.
 
 A plane motion of the camera brings the scenery into register first. What flow still sees
 moving is kept as a field per layer. At the outline flow is a mixture of both motions, so
@@ -14,10 +17,12 @@ from torch.nn import functional as F
 
 from .ff_alpha import distance as signed_distance
 from .ff_background_store import agreement, pixels
+from .ff_joint_motion import lens_frames
+from .ff_parallax import fit, left_out, verdict
 from .ff_query_flow import raw_flow
 from .ff_relief import _box, scale_cues
 from .ff_shutter import feasible
-from .ff_update import Views, aligned, feedback, readable, slopes
+from .ff_update import Views, aligned, feedback, listed, readable, slopes
 
 SIZES = (3, 9, 27, 81)
 
@@ -124,15 +129,62 @@ def rim_mismatch(scene, rgb, views, distance, reach=12.0):
     return float(((f[:, 3:4] + f[:, 17:18]) * near).sum() / near.sum().clamp_min(1) / 8)
 
 
+STEPS = (1, 2, 3, 4, 6, 8, 10, 12)
+
+
+def around(frame, count, steps=STEPS):
+    return [k for s in steps for k in (frame - s, frame + s) if 0 <= k < count]
+
+
+def update_still(net, scene, rgb, frame, signed, distance, raft, radius, *, polish=20, least=4, margin=24):
+    """Depth, opacity and hidden scenery of one frame, for a subject at rest under a moving camera.
+
+    Returns the scene and what a clip needs to decide whether that is the case (at_rest):
+    how far four solutions of the camera path disagree, and the mismatch of the frames left
+    out before and after. polish steps of the optimisation follow the network.
+    """
+    names = around(frame, len(rgb))
+    cuda = lambda v: torch.as_tensor(v.copy(), device="cuda").permute(2, 0, 1).float() / 255
+    with torch.no_grad():
+        pictures = {k: cuda(rgb[k]) for k in (frame, *names)}
+        uv, flows, weights = pixels(*rgb.shape[1:3], "cuda"), {}, {}
+        for k, (forward, backward) in zip(names, raw_flow(*raft, rgb[frame], rgb[names]).double()):
+            flows[k], weights[k] = forward, agreement(pictures[frame], pictures[k], forward, backward, uv)
+        signed, distance = signed.float(), distance.float()
+        plain = replace(scene, far=None, blocker=None, hidden=None)
+        used, doubt = lens_frames(plain, distance[0, 0], frame, pictures, flows, weights, radius)
+        row = dict(neighbours=len(used), doubt=doubt if doubt is not None and np.isfinite(doubt) else None)
+        if len(used) < least:
+            return scene, row
+        place = torch.as_tensor(np.stack([v[2] for v in used]), device="cuda", dtype=torch.float32)[:, :, None, None]
+        views = Views(*aligned(torch.stack([pictures[k] for k, _, _ in used]), np.stack([v[1] for v in used]), margin), place, margin)
+        seen = listed(views)
+        before = left_out(plain, seen, distance, True)
+        new = net(plain, pictures[frame][None], signed, distance, scale_cues(signed, distance, radius), readable(views), radius)[-1]
+    if polish:
+        new = fit(replace(new, **{k: getattr(new, k).detach().clone() for k in ("fg", "bg", "alpha", "d", "gs")}), seen, distance, ("front", "back"), whole=True, steps=polish)[0]
+    row["held_out"] = verdict(before, left_out(new, seen, distance, True))
+    return replace(scene, fg=new.fg.detach(), bg=new.bg.detach(), alpha=new.alpha.detach(), d=new.d.detach()), row
+
+
+def at_rest(rows, *, trust=0.2, gate=0.05, share=0.5):
+    """Whether the subject of a clip stands still, from the rows of update_still."""
+    solved = [r for r in rows if "held_out" in r]
+    if len(solved) < max(1, share * len(rows)):
+        return False
+    better = [r["held_out"][1] <= (1 - gate) * r["held_out"][0] for r in solved]
+    doubts = [np.inf if r["doubt"] is None else r["doubt"] for r in solved]
+    return float(np.median(doubts)) <= trust and float(np.mean(better)) >= share
+
+
 @torch.inference_mode()
-def update_moving(net, scene, rgb, masks, frame, signed, distance, raft, radius, *, steps=(1, 2, 3, 4, 6, 8, 10, 12)):
+def update_moving(net, scene, rgb, masks, frame, signed, distance, raft, radius, *, steps=STEPS):
     """Opacity and the scenery behind one frame of a clip whose subject moves. Returns the scene and what decided.
 
     signed and distance are 1 x 1 x h x w, rgb is the whole clip. Motion says nothing about
     the depth of such a subject, so both depths stay as they were predicted.
     """
-    around = [k for s in steps for k in (frame - s, frame + s) if 0 <= k < len(rgb)]
-    found = layer_views(rgb, masks, distance[0, 0].float(), frame, around, raft, radius)
+    found = layer_views(rgb, masks, distance[0, 0].float(), frame, around(frame, len(rgb), steps), raft, radius)
     if found is None:
         return scene, dict(neighbours=0)
     views, names = found

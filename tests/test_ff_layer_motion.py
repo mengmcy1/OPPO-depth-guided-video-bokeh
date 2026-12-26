@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from src.ff_background_store import pixels
-from src.ff_layer_motion import continued, plane_motion, residual
+from src.ff_layer_motion import at_rest, continued, plane_motion, residual
 
 H, W = 120, 160
 
@@ -50,6 +50,18 @@ class LayerMotion(unittest.TestCase):
         self.assertTrue(torch.allclose(out[0, :, 60, 75], torch.tensor([2.0, -1.0]), atol=1e-3))
         self.assertTrue(float(trust[0, 0, 60, 30]) == 1 and 0.2 < float(trust[0, 0, 60, 75]) < 1)
         self.assertEqual(float(trust[0, 0, 60, 150]), 0.0)
+
+
+class AtRest(unittest.TestCase):
+    good, poor = dict(doubt=0.05, held_out=[1.0, 0.6]), dict(doubt=0.05, held_out=[1.0, 1.0])
+
+    def test_firm_and_better_clips_pass(self):
+        self.assertTrue(at_rest([self.good, self.good, dict(doubt=None)]))
+
+    def test_doubt_or_no_gain_fails(self):
+        self.assertFalse(at_rest([self.poor] * 3))
+        self.assertFalse(at_rest([dict(self.good, doubt=None)] * 3))
+        self.assertFalse(at_rest([self.good, dict(doubt=0.05), dict(doubt=0.05)]))
 
 
 if __name__ == "__main__":

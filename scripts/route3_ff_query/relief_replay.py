@@ -22,7 +22,7 @@ from src.ff_occluder_query import recover
 from src.ff_ownership import OwnershipNet, refine
 from src.ff_query_flow import bidirectional_pairs
 from src.ff_query_inference import restore
-from src.ff_relief import ReliefNet, apply, lens_scene, predict, scale_cues
+from src.ff_relief import MODEST, ReliefNet, Steady, apply, focus_depths, lens_scene, predict, scale_cues
 from src.ff_layer_motion import update_moving
 from src.ff_motion_ownership import give_back, neighbours
 from src.ff_step_inference import StepRenderer
@@ -120,9 +120,11 @@ def run(args):
                 correct(args, k, rgb, cams, owner)
                 if args.masks_only:
                     continue
-            arms = ["flat", *relief] + (["clean"] + (["also"] if args.also else []) + (["contour"] if args.contour else []) + list(updates) if args.clean else [])
+            arms = ["flat", *relief] + (["clean"] + (["also"] if args.also else []) + (["contour"] if args.contour else []) + list(updates) + [r + "-lens" for r in relief if args.real_lens] if args.clean else [])
             steps = {(p, m): StepRenderer(args.steps, disk, 0.8 * CONTROL, c.radius, 1.5 * c.radius) for p, c in cams.items() for m in arms}
             log = {p: [] for p in cams}
+            steady = {(p, r): Steady(raft) for p in cams for r in relief}
+            near = {p: focus_depths(*zip(*(signals(rgb, c, j)[1:] for j in range(len(rgb)))), c.radius) for p, c in cams.items()} if args.real_lens else {}
             jobs = []
             for j, ids, flow in bidirectional_pairs(rgb, *raft):
                 jobs.append(io.submit(store, args.out / k / "input" / f"{j:05}.png", rgb[j]))
@@ -147,6 +149,8 @@ def run(args):
                     for r, net in relief.items():
                         h, gate = predict(net, scene, x, signed, dist, c.scale, c.radius)
                         scenes[r] = apply(scene, h)
+                        if args.real_lens:  # the relief on top of the best scene so far, seen by a lens without protection for the subject
+                            scenes[r + "-lens"] = apply(scenes[next(iter(updates), "also")], steady[p, r](rgb[j], h, dist), MODEST)
                         inside = dist > 0
                         px = h * c.radius
                         row[r] = [float(gate[inside].mean()) if inside.any() else 0.0, float(px[inside].abs().mean()) if inside.any() else 0.0]
@@ -157,10 +161,12 @@ def run(args):
                     for m, s in scenes.items():
                         if args.only and m not in args.only:
                             continue
+                        pulled = schedule(args.lens, c, j, len(rgb))
+                        c.amount[j] = pulled - (1 - pulled) * near[p][j] if m.endswith("-lens") else pulled
                         frozen_step(steps[p, m], j, rgb, c, s, flow)
                         # The repairs change depth of the backing, so blend relief against their own plane.
                         plane = s if m in ("clean", "also", "contour", *updates) else scene
-                        seen = lens_scene(s, plane, 1 - c.amount[j], c.radius, keep=0.0 if args.physical else 1.0)
+                        seen = lens_scene(s, plane, 1 - c.amount[j], c.radius, keep=0.0 if args.physical or m.endswith("-lens") else 1.0)
                         im = render(seen, c, j, disk, steps[p, m], post, ("native",))["native"]
                         if cv2.absdiff(byte(integrate(s, 0.0, 0.0, disk[:1])), rgb[j]).max():
                             raise ValueError(("Closed aperture changed", k, p, m, j))
@@ -198,5 +204,6 @@ if __name__ == "__main__":
     c.add_argument("--lens", choices=("hold", "pull"), default="pull")
     c.add_argument("--clean", action="store_true", help="Also render the flat scene with the edge repairs")
     c.add_argument("--also", type=Path, help="Second query weights, rendered with the repairs")
+    c.add_argument("--real-lens", action="store_true", help="Also render the relief of --runs on the finished scene, with the subject blurred in front of and behind the focus")
     c.add_argument("--physical", action="store_true", help="No sharpness protection for the tracked subject")
     run(c.parse_args())
