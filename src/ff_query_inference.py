@@ -99,7 +99,7 @@ def motion_scenes(
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
     steady_near=None, repair_borders=True, refine=False, contour_weights=None, amounts=None,
-    keep_background=False,
+    keep_background=False, update_weights=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -120,6 +120,8 @@ def motion_scenes(
     subject stays on one plane while the focus is on it.
     keep_background hands the Query two more candidates per pixel, from background
     Gaussians kept over the whole clip (ff_background_store).
+    update_weights corrects opacity and the scenery behind the rim of each finished
+    scene from up to twelve frames around it (ff_update, ff_layer_motion). It needs refine.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -132,6 +134,8 @@ def motion_scenes(
         raise ValueError("Occluder color separation needs motion cover weights")
     if contour_weights is not None and (amounts is None or not (refine and repair_borders)):
         raise ValueError("The contour network was trained behind the refined and repaired scene, and needs the focus pull")
+    if update_weights is not None and not (refine and repair_borders):
+        raise ValueError("The update network was trained behind the refined and repaired scene")
     query = restore(ExposureQuery(), motion_weights)
     query.match_exposure = refine
     plate = restore(ShutterPlate(), plate_weights)
@@ -144,6 +148,12 @@ def motion_scenes(
         from .ff_relief import scale_cues
 
         contour = load_contour(contour_weights).net
+    update = None
+    if update_weights is not None:
+        from .ff_layer_motion import update_moving
+        from .ff_update import load_update
+
+        update = load_update(update_weights)
     cover = None
     if cover_weights is not None:
         from .ff_motion_cover import MotionCover, proposal, sensor_inputs
@@ -237,4 +247,6 @@ def motion_scenes(
                 shown = torch.as_tensor(x.copy(), device="cuda").permute(2, 0, 1)[None].float() / 255
                 current = video_scene(contour, current, shown, signed, field.float(), scale_cues(signed, field.float(), RADIUS),
                                       bank, RADIUS, 1.0 - float(amounts[j]))
+            if update is not None:
+                current = update_moving(update, current, rgb, mask, j, signed, field, (raft, transform), RADIUS)[0]
         yield j, current

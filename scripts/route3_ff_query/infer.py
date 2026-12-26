@@ -285,11 +285,14 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         repair_borders=not getattr(args, "raw_borders", False),
         refine=getattr(args, "refine", False),
         contour_weights=getattr(args, "contour_weights", None),
+        update_weights=getattr(args, "update_weights", None),
         amounts=ctrl.amount,
         keep_background=getattr(args, "keep_background", False),
     )
     if getattr(args, "contour_weights", None) is not None:
         log["contour"] = args.contour_weights.parent.name
+    if getattr(args, "update_weights", None) is not None:
+        log["update"] = args.update_weights.parent.name
     log["border_repair"] = not getattr(args, "raw_borders", False)
     log["refine"] = bool(getattr(args, "refine", False))
     log["keep_background"] = bool(getattr(args, "keep_background", False))
@@ -601,6 +604,8 @@ if __name__ == "__main__":
                    help="Keep openings in the tracked subject, such as a wheel, consistent over the clip")
     p.add_argument("--refine", action=argparse.BooleanOptionalAction,
                    help="Keep the subject's rim out of the occluder layer, and return background swallowed by the mask")
+    p.add_argument("--update-weights", type=Path,
+                   help="Research: correct opacity and the scenery behind the rim from neighbouring frames, for example models/ours/update/neighbours-20261226/update.pt. Needs --refine")
     p.add_argument("--contour-weights", type=Path,
                    help="Research: revise both surfaces at the silhouette together, for example models/ours/contour/*/contour.pt. Needs --refine")
     p.add_argument("--keep-background", action="store_true",
@@ -698,6 +703,8 @@ if __name__ == "__main__":
         p.error("Use one focus trajectory")
     if args.contour_weights is not None and (not args.refine or args.raw_borders):
         p.error("--contour-weights works on the scene of --refine with clean borders")
+    if args.update_weights is not None and (not args.refine or args.raw_borders):
+        p.error("--update-weights works on the scene of --refine with clean borders")
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:

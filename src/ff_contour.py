@@ -117,6 +117,18 @@ def attached(old, new, reach=30):
     return torch.where(new > old, torch.maximum(grown, old), new)
 
 
+def context(scene, rgb, signed, distance, scale, radius):
+    """What one frame knows about its own layers, 24 channels and three for each of SCALES."""
+    v, _, cues = measured(signed, distance, radius)
+    a, back = scene.alpha, display(scene.bg)
+    return torch.cat([
+        2 * rgb - 1, (distance / 16).clamp(-1, 1), (distance / 64).clamp(-1, 1), 2 * a - 1, 4 * a * (1 - a),
+        scene.d.clamp(-2, 3), 2 * back - 1, 3 * (rgb - back), 4 * (rgb - F.avg_pool2d(rgb, 5, 1, 2, count_include_pad=False)),
+        4 * (scene.d - F.avg_pool2d(scene.d, 9, 1, 4, count_include_pad=False)).clamp(-1, 1), v, cues,
+        scale.clamp(0, 1.5).expand(-1, -1, *rgb.shape[-2:]),
+    ], 1)
+
+
 class ContourNet(nn.Module):
     """parts selects which of the four are revised, for ablations of the same size.
 
@@ -159,14 +171,8 @@ class ContourNet(nn.Module):
             nn.init.zeros_(m.bias)
 
     def forward(self, scene, rgb, signed, distance, scale, bank, radius):
-        v, _, cues = measured(signed, distance, radius)
         a, back = scene.alpha, display(scene.bg)
-        x = torch.cat([
-            2 * rgb - 1, (distance / 16).clamp(-1, 1), (distance / 64).clamp(-1, 1), 2 * a - 1, 4 * a * (1 - a),
-            scene.d.clamp(-2, 3), 2 * back - 1, 3 * (rgb - back), 4 * (rgb - F.avg_pool2d(rgb, 5, 1, 2, count_include_pad=False)),
-            4 * (scene.d - F.avg_pool2d(scene.d, 9, 1, 4, count_include_pad=False)).clamp(-1, 1), v, cues,
-            scale.clamp(0, 1.5).expand(-1, -1, *rgb.shape[-2:]),
-        ], 1)
+        x = context(scene, rgb, signed, distance, scale, radius)
         b, k, _, h, w = bank.shape
         c = bank.float() / 255
         seen = (c[:, :, 5:6] > 0).float()

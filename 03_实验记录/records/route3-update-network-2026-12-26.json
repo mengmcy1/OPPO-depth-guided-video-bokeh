@@ -1,0 +1,2124 @@
+{
+ "date": "2026-12-26",
+ "question": "can a network that reads the aligned neighbouring frames replace the optimisation of every frame, and does its gain come from new observations",
+ "code": {
+  "network": "src/ff_update.py",
+  "moving_subject": "src/ff_layer_motion.py",
+  "training": "scripts/route3_ff_query/update_fit.py, update_data.py, update_motion.py, update_views.py",
+  "scores": "update_eval.py, update_real.py, update_paste.py, update_moving_eval.py",
+  "weights": "models/ours/update/neighbours-20261226/update.pt",
+  "official_option": "infer --update-weights, off by default"
+ },
+ "training": {
+  "static_scenes": 208,
+  "held_out": 60,
+  "moving": "composites of real mattes with bent subjects, failed flow, water and crowds",
+  "steps": 6000,
+  "rounds": 1,
+  "params": 700506,
+  "minutes_per_run": 42,
+  "seeds": [
+   1226,
+   17
+  ],
+  "control": "same network, evidence blank"
+ },
+ "static_3d": {
+  "note": "own camera path. all = without the self-check, gated = with it. + = twenty optimisation steps from the network's result. The unseen thirty were used for the third time, and both sets served to choose the design",
+  "unseen_30": {
+   "all": {
+    "a1226": {
+     "near_full": {
+      "change": 2.064,
+      "ci95": [
+       0.645,
+       4.268
+      ],
+      "scene_mean": 2.05,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.871
+     },
+     "near_edge": {
+      "change": 1.294,
+      "ci95": [
+       0.407,
+       3.205
+      ],
+      "scene_mean": 1.99,
+      "better": 15,
+      "worse": 1,
+      "worst": -1.044
+     },
+     "far_edge": {
+      "change": 2.08,
+      "ci95": [
+       0.634,
+       4.283
+      ],
+      "scene_mean": 1.744,
+      "better": 15,
+      "worse": 1,
+      "worst": -0.597
+     },
+     "far_recoverable": {
+      "change": 0.553,
+      "ci95": [
+       -0.14,
+       2.244
+      ],
+      "scene_mean": 1.361,
+      "better": 12,
+      "worse": 4,
+      "worst": -3.881
+     }
+    },
+    "a1226+": {
+     "near_full": {
+      "change": 2.042,
+      "ci95": [
+       0.6,
+       4.295
+      ],
+      "scene_mean": 2.089,
+      "better": 13,
+      "worse": 2,
+      "worst": -0.697
+     },
+     "near_edge": {
+      "change": 1.297,
+      "ci95": [
+       0.376,
+       3.317
+      ],
+      "scene_mean": 2.158,
+      "better": 13,
+      "worse": 3,
+      "worst": -0.699
+     },
+     "far_edge": {
+      "change": 2.285,
+      "ci95": [
+       0.729,
+       4.827
+      ],
+      "scene_mean": 2.144,
+      "better": 14,
+      "worse": 1,
+      "worst": -0.621
+     },
+     "far_recoverable": {
+      "change": 0.702,
+      "ci95": [
+       0.049,
+       2.683
+      ],
+      "scene_mean": 1.789,
+      "better": 12,
+      "worse": 3,
+      "worst": -3.057
+     }
+    },
+    "a17": {
+     "near_full": {
+      "change": 2.014,
+      "ci95": [
+       0.62,
+       4.166
+      ],
+      "scene_mean": 1.906,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.629
+     },
+     "near_edge": {
+      "change": 1.229,
+      "ci95": [
+       0.382,
+       3.025
+      ],
+      "scene_mean": 1.821,
+      "better": 15,
+      "worse": 1,
+      "worst": -0.798
+     },
+     "far_edge": {
+      "change": 2.004,
+      "ci95": [
+       0.59,
+       4.109
+      ],
+      "scene_mean": 1.58,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.932
+     },
+     "far_recoverable": {
+      "change": 0.576,
+      "ci95": [
+       -0.099,
+       2.293
+      ],
+      "scene_mean": 1.418,
+      "better": 13,
+      "worse": 3,
+      "worst": -3.761
+     }
+    },
+    "no": {
+     "near_full": {
+      "change": 1.128,
+      "ci95": [
+       0.363,
+       2.101
+      ],
+      "scene_mean": 0.78,
+      "better": 13,
+      "worse": 3,
+      "worst": -2.259
+     },
+     "near_edge": {
+      "change": 0.364,
+      "ci95": [
+       -0.008,
+       1.054
+      ],
+      "scene_mean": 0.34,
+      "better": 11,
+      "worse": 5,
+      "worst": -3.928
+     },
+     "far_edge": {
+      "change": 0.555,
+      "ci95": [
+       0.012,
+       1.177
+      ],
+      "scene_mean": 0.138,
+      "better": 12,
+      "worse": 4,
+      "worst": -3.44
+     },
+     "far_recoverable": {
+      "change": -0.165,
+      "ci95": [
+       -0.945,
+       0.244
+      ],
+      "scene_mean": 0.017,
+      "better": 9,
+      "worse": 5,
+      "worst": -5.721
+     }
+    },
+    "two": {
+     "near_full": {
+      "change": 2.183,
+      "ci95": [
+       0.703,
+       4.538
+      ],
+      "scene_mean": 2.257,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.353
+     },
+     "near_edge": {
+      "change": 1.39,
+      "ci95": [
+       0.455,
+       3.405
+      ],
+      "scene_mean": 2.249,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.632
+     },
+     "far_edge": {
+      "change": 2.294,
+      "ci95": [
+       0.728,
+       4.707
+      ],
+      "scene_mean": 2.103,
+      "better": 15,
+      "worse": 0,
+      "worst": -0.003
+     },
+     "far_recoverable": {
+      "change": 0.755,
+      "ci95": [
+       0.152,
+       2.709
+      ],
+      "scene_mean": 1.777,
+      "better": 13,
+      "worse": 3,
+      "worst": -1.491
+     }
+    }
+   },
+   "gated": {
+    "a1226": {
+     "near_full": {
+      "change": 1.779,
+      "ci95": [
+       0.398,
+       3.851
+      ],
+      "scene_mean": 1.56,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "near_edge": {
+      "change": 0.934,
+      "ci95": [
+       0.193,
+       2.489
+      ],
+      "scene_mean": 1.401,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_edge": {
+      "change": 1.5,
+      "ci95": [
+       0.252,
+       3.589
+      ],
+      "scene_mean": 1.252,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.602,
+      "ci95": [
+       0.085,
+       2.132
+      ],
+      "scene_mean": 1.043,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     }
+    },
+    "a1226+": {
+     "near_full": {
+      "change": 1.881,
+      "ci95": [
+       0.446,
+       4.158
+      ],
+      "scene_mean": 1.93,
+      "better": 10,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "near_edge": {
+      "change": 1.109,
+      "ci95": [
+       0.287,
+       2.989
+      ],
+      "scene_mean": 1.994,
+      "better": 10,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_edge": {
+      "change": 1.806,
+      "ci95": [
+       0.441,
+       4.18
+      ],
+      "scene_mean": 1.882,
+      "better": 10,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.753,
+      "ci95": [
+       0.145,
+       2.671
+      ],
+      "scene_mean": 1.556,
+      "better": 9,
+      "worse": 1,
+      "worst": -0.651
+     }
+    },
+    "a17": {
+     "near_full": {
+      "change": 1.763,
+      "ci95": [
+       0.391,
+       3.796
+      ],
+      "scene_mean": 1.494,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "near_edge": {
+      "change": 0.913,
+      "ci95": [
+       0.189,
+       2.421
+      ],
+      "scene_mean": 1.298,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_edge": {
+      "change": 1.459,
+      "ci95": [
+       0.237,
+       3.47
+      ],
+      "scene_mean": 1.153,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.592,
+      "ci95": [
+       0.084,
+       2.082
+      ],
+      "scene_mean": 0.982,
+      "better": 7,
+      "worse": 0,
+      "worst": 0.0
+     }
+    },
+    "no": {
+     "near_full": {
+      "change": 0.431,
+      "ci95": [
+       0.0,
+       1.287
+      ],
+      "scene_mean": 0.259,
+      "better": 2,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "near_edge": {
+      "change": 0.152,
+      "ci95": [
+       0.0,
+       0.517
+      ],
+      "scene_mean": 0.181,
+      "better": 2,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_edge": {
+      "change": 0.291,
+      "ci95": [
+       0.0,
+       0.857
+      ],
+      "scene_mean": 0.17,
+      "better": 2,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.039,
+      "ci95": [
+       0.0,
+       0.161
+      ],
+      "scene_mean": 0.147,
+      "better": 2,
+      "worse": 0,
+      "worst": 0.0
+     }
+    },
+    "two": {
+     "near_full": {
+      "change": 1.856,
+      "ci95": [
+       0.422,
+       4.017
+      ],
+      "scene_mean": 1.736,
+      "better": 8,
+      "worse": 1,
+      "worst": -0.353
+     },
+     "near_edge": {
+      "change": 0.972,
+      "ci95": [
+       0.22,
+       2.581
+      ],
+      "scene_mean": 1.593,
+      "better": 8,
+      "worse": 1,
+      "worst": -0.32
+     },
+     "far_edge": {
+      "change": 1.591,
+      "ci95": [
+       0.307,
+       3.789
+      ],
+      "scene_mean": 1.497,
+      "better": 9,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.624,
+      "ci95": [
+       0.097,
+       2.17
+      ],
+      "scene_mean": 1.181,
+      "better": 8,
+      "worse": 1,
+      "worst": -0.49
+     }
+    }
+   },
+   "pairs": {
+    "a1226:no": {
+     "near_full": {
+      "change": 0.936,
+      "ci95": [
+       0.225,
+       2.24
+      ],
+      "scene_mean": 1.27,
+      "better": 14,
+      "worse": 2,
+      "worst": -1.508
+     },
+     "near_edge": {
+      "change": 0.931,
+      "ci95": [
+       0.225,
+       2.564
+      ],
+      "scene_mean": 1.65,
+      "better": 13,
+      "worse": 2,
+      "worst": -2.108
+     },
+     "far_edge": {
+      "change": 1.525,
+      "ci95": [
+       0.514,
+       3.231
+      ],
+      "scene_mean": 1.607,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.819
+     },
+     "far_recoverable": {
+      "change": 0.719,
+      "ci95": [
+       0.187,
+       2.41
+      ],
+      "scene_mean": 1.344,
+      "better": 14,
+      "worse": 2,
+      "worst": -2.583
+     }
+    },
+    "a17:no": {
+     "near_full": {
+      "change": 0.887,
+      "ci95": [
+       0.18,
+       2.127
+      ],
+      "scene_mean": 1.125,
+      "better": 12,
+      "worse": 3,
+      "worst": -1.776
+     },
+     "near_edge": {
+      "change": 0.865,
+      "ci95": [
+       0.189,
+       2.431
+      ],
+      "scene_mean": 1.481,
+      "better": 12,
+      "worse": 4,
+      "worst": -2.441
+     },
+     "far_edge": {
+      "change": 1.449,
+      "ci95": [
+       0.458,
+       3.046
+      ],
+      "scene_mean": 1.442,
+      "better": 14,
+      "worse": 2,
+      "worst": -1.787
+     },
+     "far_recoverable": {
+      "change": 0.741,
+      "ci95": [
+       0.198,
+       2.461
+      ],
+      "scene_mean": 1.401,
+      "better": 15,
+      "worse": 1,
+      "worst": -3.286
+     }
+    }
+   }
+  },
+  "development_30": {
+   "all": {
+    "a1226": {
+     "near_full": {
+      "change": 1.737,
+      "ci95": [
+       0.522,
+       3.675
+      ],
+      "scene_mean": 1.654,
+      "better": 15,
+      "worse": 2,
+      "worst": -0.542
+     },
+     "near_edge": {
+      "change": 1.637,
+      "ci95": [
+       0.57,
+       3.436
+      ],
+      "scene_mean": 1.811,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.881
+     },
+     "far_edge": {
+      "change": 2.098,
+      "ci95": [
+       0.997,
+       3.773
+      ],
+      "scene_mean": 2.199,
+      "better": 16,
+      "worse": 1,
+      "worst": -0.846
+     },
+     "far_recoverable": {
+      "change": 0.929,
+      "ci95": [
+       0.338,
+       2.334
+      ],
+      "scene_mean": 1.644,
+      "better": 15,
+      "worse": 2,
+      "worst": -3.426
+     }
+    },
+    "a1226+": {
+     "near_full": {
+      "change": 1.653,
+      "ci95": [
+       0.453,
+       3.56
+      ],
+      "scene_mean": 1.612,
+      "better": 14,
+      "worse": 3,
+      "worst": -0.499
+     },
+     "near_edge": {
+      "change": 1.65,
+      "ci95": [
+       0.535,
+       3.54
+      ],
+      "scene_mean": 1.966,
+      "better": 15,
+      "worse": 2,
+      "worst": -1.235
+     },
+     "far_edge": {
+      "change": 2.381,
+      "ci95": [
+       1.092,
+       4.393
+      ],
+      "scene_mean": 2.706,
+      "better": 16,
+      "worse": 1,
+      "worst": -0.832
+     },
+     "far_recoverable": {
+      "change": 1.104,
+      "ci95": [
+       0.392,
+       2.853
+      ],
+      "scene_mean": 2.085,
+      "better": 15,
+      "worse": 2,
+      "worst": -4.515
+     }
+    },
+    "a17": {
+     "near_full": {
+      "change": 1.67,
+      "ci95": [
+       0.438,
+       3.62
+      ],
+      "scene_mean": 1.674,
+      "better": 15,
+      "worse": 2,
+      "worst": -1.496
+     },
+     "near_edge": {
+      "change": 1.547,
+      "ci95": [
+       0.421,
+       3.385
+      ],
+      "scene_mean": 1.861,
+      "better": 14,
+      "worse": 3,
+      "worst": -2.235
+     },
+     "far_edge": {
+      "change": 2.07,
+      "ci95": [
+       0.975,
+       3.744
+      ],
+      "scene_mean": 2.2,
+      "better": 16,
+      "worse": 1,
+      "worst": -0.422
+     },
+     "far_recoverable": {
+      "change": 1.006,
+      "ci95": [
+       0.373,
+       2.526
+      ],
+      "scene_mean": 1.781,
+      "better": 15,
+      "worse": 2,
+      "worst": -3.966
+     }
+    },
+    "no": {
+     "near_full": {
+      "change": 0.49,
+      "ci95": [
+       -0.092,
+       1.264
+      ],
+      "scene_mean": 0.285,
+      "better": 12,
+      "worse": 5,
+      "worst": -1.614
+     },
+     "near_edge": {
+      "change": 0.214,
+      "ci95": [
+       -0.322,
+       0.922
+      ],
+      "scene_mean": 0.378,
+      "better": 11,
+      "worse": 5,
+      "worst": -2.001
+     },
+     "far_edge": {
+      "change": 0.432,
+      "ci95": [
+       0.066,
+       0.972
+      ],
+      "scene_mean": 0.499,
+      "better": 12,
+      "worse": 5,
+      "worst": -1.183
+     },
+     "far_recoverable": {
+      "change": 0.005,
+      "ci95": [
+       -0.279,
+       0.288
+      ],
+      "scene_mean": 0.139,
+      "better": 10,
+      "worse": 6,
+      "worst": -4.929
+     }
+    },
+    "two": {
+     "near_full": {
+      "change": 1.842,
+      "ci95": [
+       0.497,
+       3.863
+      ],
+      "scene_mean": 1.918,
+      "better": 15,
+      "worse": 2,
+      "worst": -2.104
+     },
+     "near_edge": {
+      "change": 1.729,
+      "ci95": [
+       0.452,
+       3.733
+      ],
+      "scene_mean": 2.16,
+      "better": 16,
+      "worse": 1,
+      "worst": -2.88
+     },
+     "far_edge": {
+      "change": 2.173,
+      "ci95": [
+       1.011,
+       3.983
+      ],
+      "scene_mean": 2.477,
+      "better": 16,
+      "worse": 1,
+      "worst": -0.123
+     },
+     "far_recoverable": {
+      "change": 1.085,
+      "ci95": [
+       0.385,
+       2.757
+      ],
+      "scene_mean": 1.958,
+      "better": 16,
+      "worse": 1,
+      "worst": -6.158
+     }
+    }
+   },
+   "gated": {
+    "a1226": {
+     "near_full": {
+      "change": 1.599,
+      "ci95": [
+       0.407,
+       3.507
+      ],
+      "scene_mean": 1.458,
+      "better": 12,
+      "worse": 1,
+      "worst": -0.193
+     },
+     "near_edge": {
+      "change": 1.467,
+      "ci95": [
+       0.407,
+       3.186
+      ],
+      "scene_mean": 1.534,
+      "better": 11,
+      "worse": 1,
+      "worst": -0.881
+     },
+     "far_edge": {
+      "change": 1.967,
+      "ci95": [
+       0.888,
+       3.59
+      ],
+      "scene_mean": 1.976,
+      "better": 13,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.844,
+      "ci95": [
+       0.3,
+       2.165
+      ],
+      "scene_mean": 1.428,
+      "better": 12,
+      "worse": 1,
+      "worst": -3.426
+     }
+    },
+    "a1226+": {
+     "near_full": {
+      "change": 1.638,
+      "ci95": [
+       0.44,
+       3.58
+      ],
+      "scene_mean": 1.5,
+      "better": 12,
+      "worse": 2,
+      "worst": -0.499
+     },
+     "near_edge": {
+      "change": 1.627,
+      "ci95": [
+       0.508,
+       3.458
+      ],
+      "scene_mean": 1.768,
+      "better": 13,
+      "worse": 1,
+      "worst": -1.235
+     },
+     "far_edge": {
+      "change": 2.347,
+      "ci95": [
+       1.071,
+       4.339
+      ],
+      "scene_mean": 2.532,
+      "better": 14,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 1.102,
+      "ci95": [
+       0.397,
+       2.821
+      ],
+      "scene_mean": 1.874,
+      "better": 13,
+      "worse": 1,
+      "worst": -4.515
+     }
+    },
+    "a17": {
+     "near_full": {
+      "change": 1.499,
+      "ci95": [
+       0.296,
+       3.399
+      ],
+      "scene_mean": 1.303,
+      "better": 11,
+      "worse": 1,
+      "worst": -1.496
+     },
+     "near_edge": {
+      "change": 1.323,
+      "ci95": [
+       0.19,
+       3.006
+      ],
+      "scene_mean": 1.33,
+      "better": 10,
+      "worse": 2,
+      "worst": -2.235
+     },
+     "far_edge": {
+      "change": 1.888,
+      "ci95": [
+       0.808,
+       3.46
+      ],
+      "scene_mean": 1.797,
+      "better": 12,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.886,
+      "ci95": [
+       0.308,
+       2.289
+      ],
+      "scene_mean": 1.419,
+      "better": 11,
+      "worse": 1,
+      "worst": -3.966
+     }
+    },
+    "no": {
+     "near_full": {
+      "change": 0.371,
+      "ci95": [
+       -0.156,
+       1.147
+      ],
+      "scene_mean": 0.068,
+      "better": 2,
+      "worse": 1,
+      "worst": -1.189
+     },
+     "near_edge": {
+      "change": 0.196,
+      "ci95": [
+       -0.312,
+       0.877
+      ],
+      "scene_mean": 0.139,
+      "better": 2,
+      "worse": 1,
+      "worst": -1.89
+     },
+     "far_edge": {
+      "change": 0.323,
+      "ci95": [
+       0.0,
+       0.805
+      ],
+      "scene_mean": 0.22,
+      "better": 3,
+      "worse": 0,
+      "worst": 0.0
+     },
+     "far_recoverable": {
+      "change": 0.015,
+      "ci95": [
+       -0.118,
+       0.157
+      ],
+      "scene_mean": -0.037,
+      "better": 2,
+      "worse": 1,
+      "worst": -4.929
+     }
+    },
+    "two": {
+     "near_full": {
+      "change": 1.666,
+      "ci95": [
+       0.356,
+       3.622
+      ],
+      "scene_mean": 1.668,
+      "better": 12,
+      "worse": 2,
+      "worst": -2.104
+     },
+     "near_edge": {
+      "change": 1.507,
+      "ci95": [
+       0.238,
+       3.427
+      ],
+      "scene_mean": 1.826,
+      "better": 13,
+      "worse": 1,
+      "worst": -2.88
+     },
+     "far_edge": {
+      "change": 2.008,
+      "ci95": [
+       0.852,
+       3.76
+      ],
+      "scene_mean": 2.193,
+      "better": 13,
+      "worse": 1,
+      "worst": -0.123
+     },
+     "far_recoverable": {
+      "change": 0.963,
+      "ci95": [
+       0.314,
+       2.533
+      ],
+      "scene_mean": 1.661,
+      "better": 13,
+      "worse": 1,
+      "worst": -6.158
+     }
+    }
+   },
+   "pairs": {
+    "a1226:no": {
+     "near_full": {
+      "change": 1.247,
+      "ci95": [
+       0.487,
+       2.479
+      ],
+      "scene_mean": 1.369,
+      "better": 14,
+      "worse": 2,
+      "worst": -0.956
+     },
+     "near_edge": {
+      "change": 1.423,
+      "ci95": [
+       0.66,
+       2.638
+      ],
+      "scene_mean": 1.433,
+      "better": 15,
+      "worse": 2,
+      "worst": -2.79
+     },
+     "far_edge": {
+      "change": 1.666,
+      "ci95": [
+       0.729,
+       3.102
+      ],
+      "scene_mean": 1.7,
+      "better": 15,
+      "worse": 2,
+      "worst": -1.684
+     },
+     "far_recoverable": {
+      "change": 0.924,
+      "ci95": [
+       0.347,
+       2.254
+      ],
+      "scene_mean": 1.505,
+      "better": 15,
+      "worse": 2,
+      "worst": -1.005
+     }
+    },
+    "a17:no": {
+     "near_full": {
+      "change": 1.18,
+      "ci95": [
+       0.442,
+       2.412
+      ],
+      "scene_mean": 1.389,
+      "better": 14,
+      "worse": 3,
+      "worst": -0.394
+     },
+     "near_edge": {
+      "change": 1.333,
+      "ci95": [
+       0.577,
+       2.586
+      ],
+      "scene_mean": 1.483,
+      "better": 14,
+      "worse": 3,
+      "worst": -0.886
+     },
+     "far_edge": {
+      "change": 1.638,
+      "ci95": [
+       0.672,
+       3.101
+      ],
+      "scene_mean": 1.701,
+      "better": 14,
+      "worse": 3,
+      "worst": -0.491
+     },
+     "far_recoverable": {
+      "change": 1.001,
+      "ci95": [
+       0.386,
+       2.468
+      ],
+      "scene_mean": 1.642,
+      "better": 16,
+      "worse": 0,
+      "worst": -0.013
+     }
+    }
+   }
+  },
+  "optimisation_90_steps": {
+   "unseen_30": {
+    "all": {
+     "fit": {
+      "near_full": {
+       "change": 1.65,
+       "ci95": [
+        0.427,
+        3.397
+       ],
+       "scene_mean": 1.544,
+       "better": 14,
+       "worse": 2,
+       "worst": -1.496
+      },
+      "near_edge": {
+       "change": 1.0,
+       "ci95": [
+        0.225,
+        2.639
+       ],
+       "scene_mean": 1.671,
+       "better": 14,
+       "worse": 2,
+       "worst": -1.702
+      },
+      "far_edge": {
+       "change": 1.755,
+       "ci95": [
+        0.476,
+        3.878
+       ],
+       "scene_mean": 1.695,
+       "better": 14,
+       "worse": 2,
+       "worst": -0.68
+      },
+      "far_recoverable": {
+       "change": 0.773,
+       "ci95": [
+        0.188,
+        2.726
+       ],
+       "scene_mean": 1.629,
+       "better": 16,
+       "worse": 0,
+       "worst": 0.0
+      }
+     }
+    },
+    "gated": {
+     "fit": {
+      "near_full": {
+       "change": 1.623,
+       "ci95": [
+        0.393,
+        3.365
+       ],
+       "scene_mean": 1.493,
+       "better": 9,
+       "worse": 0,
+       "worst": 0.0
+      },
+      "near_edge": {
+       "change": 0.979,
+       "ci95": [
+        0.218,
+        2.621
+       ],
+       "scene_mean": 1.584,
+       "better": 9,
+       "worse": 0,
+       "worst": 0.0
+      },
+      "far_edge": {
+       "change": 1.588,
+       "ci95": [
+        0.324,
+        3.67
+       ],
+       "scene_mean": 1.511,
+       "better": 9,
+       "worse": 0,
+       "worst": 0.0
+      },
+      "far_recoverable": {
+       "change": 0.633,
+       "ci95": [
+        0.099,
+        2.234
+       ],
+       "scene_mean": 1.236,
+       "better": 9,
+       "worse": 0,
+       "worst": 0.0
+      }
+     }
+    }
+   },
+   "development_30": {
+    "all": {
+     "fit": {
+      "near_full": {
+       "change": 1.482,
+       "ci95": [
+        0.322,
+        3.306
+       ],
+       "scene_mean": 1.394,
+       "better": 14,
+       "worse": 2,
+       "worst": -0.982
+      },
+      "near_edge": {
+       "change": 1.457,
+       "ci95": [
+        0.352,
+        3.274
+       ],
+       "scene_mean": 1.555,
+       "better": 14,
+       "worse": 2,
+       "worst": -1.585
+      },
+      "far_edge": {
+       "change": 1.882,
+       "ci95": [
+        0.641,
+        3.865
+       ],
+       "scene_mean": 2.183,
+       "better": 15,
+       "worse": 2,
+       "worst": -1.111
+      },
+      "far_recoverable": {
+       "change": 0.888,
+       "ci95": [
+        0.329,
+        2.144
+       ],
+       "scene_mean": 1.462,
+       "better": 16,
+       "worse": 1,
+       "worst": -3.868
+      }
+     }
+    },
+    "gated": {
+     "fit": {
+      "near_full": {
+       "change": 1.397,
+       "ci95": [
+        0.246,
+        3.246
+       ],
+       "scene_mean": 1.256,
+       "better": 12,
+       "worse": 1,
+       "worst": -0.982
+      },
+      "near_edge": {
+       "change": 1.364,
+       "ci95": [
+        0.248,
+        3.14
+       ],
+       "scene_mean": 1.376,
+       "better": 12,
+       "worse": 1,
+       "worst": -1.585
+      },
+      "far_edge": {
+       "change": 1.781,
+       "ci95": [
+        0.55,
+        3.686
+       ],
+       "scene_mean": 2.011,
+       "better": 12,
+       "worse": 2,
+       "worst": -1.111
+      },
+      "far_recoverable": {
+       "change": 0.786,
+       "ci95": [
+        0.275,
+        1.961
+       ],
+       "scene_mean": 1.249,
+       "better": 13,
+       "worse": 1,
+       "worst": -3.868
+      }
+     }
+    }
+   }
+  }
+ },
+ "criteria": {
+  "set_before": "gain at least 70 % of the optimisation, .3 dB above the network without neighbours with an interval above zero in the recoverable part, no more scenes worse by .5 dB than the optimisation",
+  "met": [
+   "share of the gain: 125 % near full and 72 % recoverable on the unseen thirty, 117 % and 105 % on the development thirty",
+   "against no neighbours: +.72 [.19,2.41] and +.92 [.35,2.25]"
+  ],
+  "not_met": "without the self-check 4 and 2 scenes lose more than .5 dB in the recoverable part, the optimisation 0 and 1. With the self-check 0 and 1 against 0 and 1"
+ },
+ "real_aperture": {
+  "note": "Stanford light fields, every frame with four neighbours, change in dB, optimisation on the same scenes in brackets. These scenes showed that flat training scenery was the fault, so they are not unseen any more",
+  "network": "9 scenes used: near full 4.59 (5.63), near edge 5.37 (6.29), far full 3.99 (5.03), far edge 5.25 (6.39)",
+  "network_and_20_steps": "10 scenes used: near full 5.66 (5.21), near edge 5.88 (5.73), far full 4.98 (4.64), far edge 6.21 (6.02)",
+  "still_worse": "crystal ball near edge -1.1 dB",
+  "wrongly_refused": "bracelet"
+ },
+ "pasted_real_clips": {
+  "note": "the subject of a real clip pasted again, shifted. Its opacity comes from the present network, which favours the present version in 'cover'. near and far are the rim within 20 px, dB. cover is less mean opacity error",
+  "final_11_clips": {
+   "first_frozen_run": {
+    "a1226": {
+     "near": {
+      "before": 38.416,
+      "change": 1.029,
+      "ci95": [
+       0.62,
+       1.405
+      ],
+      "better": 11,
+      "clips": {
+       "cat-girl": 0.038,
+       "drone": 1.352,
+       "gold-fish": 0.229,
+       "judo": 1.974,
+       "loading": 0.924,
+       "longboard": 1.454,
+       "schoolgirls": 2.041,
+       "scooter-board": 0.128,
+       "shooting": 0.621,
+       "stunt": 1.594,
+       "upside-down": 0.964
+      }
+     },
+     "far": {
+      "before": 39.822,
+      "change": 1.342,
+      "ci95": [
+       0.696,
+       1.998
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.154,
+       "drone": 0.914,
+       "gold-fish": 0.091,
+       "judo": 2.045,
+       "loading": 1.429,
+       "longboard": 2.472,
+       "schoolgirls": 2.696,
+       "scooter-board": -0.028,
+       "shooting": 0.763,
+       "stunt": 3.182,
+       "upside-down": 1.049
+      }
+     },
+     "hidden": {
+      "before": 18.739,
+      "change": 0.922,
+      "ci95": [
+       0.478,
+       1.469
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.356,
+       "drone": 0.461,
+       "gold-fish": 0.318,
+       "judo": 0.8,
+       "loading": 0.801,
+       "longboard": 2.218,
+       "schoolgirls": 0.971,
+       "scooter-board": -0.236,
+       "shooting": 1.205,
+       "stunt": 2.813,
+       "upside-down": 0.434
+      }
+     },
+     "cover": {
+      "before": -0.122,
+      "change": 0.004,
+      "ci95": [
+       0.003,
+       0.006
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.004,
+       "drone": 0.003,
+       "gold-fish": 0.005,
+       "judo": 0.003,
+       "loading": 0.01,
+       "longboard": 0.006,
+       "schoolgirls": 0.004,
+       "scooter-board": -0.001,
+       "shooting": 0.005,
+       "stunt": 0.003,
+       "upside-down": 0.006
+      }
+     }
+    },
+    "a17": {
+     "near": {
+      "before": 38.416,
+      "change": 1.092,
+      "ci95": [
+       0.698,
+       1.479
+      ],
+      "better": 11,
+      "clips": {
+       "cat-girl": 0.066,
+       "drone": 1.84,
+       "gold-fish": 0.416,
+       "judo": 2.012,
+       "loading": 0.955,
+       "longboard": 1.443,
+       "schoolgirls": 2.002,
+       "scooter-board": 0.141,
+       "shooting": 0.623,
+       "stunt": 1.52,
+       "upside-down": 0.992
+      }
+     },
+     "far": {
+      "before": 39.822,
+      "change": 1.391,
+      "ci95": [
+       0.809,
+       1.985
+      ],
+      "better": 11,
+      "clips": {
+       "cat-girl": 0.18,
+       "drone": 1.039,
+       "gold-fish": 0.287,
+       "judo": 2.09,
+       "loading": 1.383,
+       "longboard": 2.509,
+       "schoolgirls": 2.753,
+       "scooter-board": 0.018,
+       "shooting": 0.767,
+       "stunt": 3.219,
+       "upside-down": 1.061
+      }
+     },
+     "hidden": {
+      "before": 18.739,
+      "change": 0.932,
+      "ci95": [
+       0.482,
+       1.466
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.287,
+       "drone": 0.61,
+       "gold-fish": 0.393,
+       "judo": 0.735,
+       "loading": 0.716,
+       "longboard": 2.241,
+       "schoolgirls": 0.978,
+       "scooter-board": -0.201,
+       "shooting": 1.193,
+       "stunt": 2.928,
+       "upside-down": 0.371
+      }
+     },
+     "cover": {
+      "before": -0.122,
+      "change": 0.003,
+      "ci95": [
+       0.001,
+       0.005
+      ],
+      "better": 8,
+      "clips": {
+       "cat-girl": 0.005,
+       "drone": -0.002,
+       "gold-fish": 0.004,
+       "judo": 0.003,
+       "loading": 0.01,
+       "longboard": 0.005,
+       "schoolgirls": 0.002,
+       "scooter-board": -0.001,
+       "shooting": 0.005,
+       "stunt": -0.001,
+       "upside-down": 0.005
+      }
+     }
+    },
+    "no": {
+     "near": {
+      "before": 38.416,
+      "change": -0.16,
+      "ci95": [
+       -0.453,
+       0.076
+      ],
+      "better": 5,
+      "clips": {
+       "cat-girl": -0.496,
+       "drone": 0.323,
+       "gold-fish": 0.079,
+       "judo": -0.153,
+       "loading": -0.358,
+       "longboard": 0.03,
+       "schoolgirls": 0.317,
+       "scooter-board": -1.324,
+       "shooting": -0.287,
+       "stunt": -0.237,
+       "upside-down": 0.35
+      }
+     },
+     "far": {
+      "before": 39.822,
+      "change": -0.047,
+      "ci95": [
+       -0.298,
+       0.198
+      ],
+      "better": 6,
+      "clips": {
+       "cat-girl": -0.696,
+       "drone": 0.096,
+       "gold-fish": -0.052,
+       "judo": 0.167,
+       "loading": -0.655,
+       "longboard": 0.504,
+       "schoolgirls": 0.617,
+       "scooter-board": -0.606,
+       "shooting": -0.293,
+       "stunt": 0.263,
+       "upside-down": 0.14
+      }
+     },
+     "hidden": {
+      "before": 18.739,
+      "change": -0.369,
+      "ci95": [
+       -0.679,
+       -0.022
+      ],
+      "better": 3,
+      "clips": {
+       "cat-girl": -0.54,
+       "drone": -0.03,
+       "gold-fish": 0.032,
+       "judo": -0.727,
+       "loading": -0.89,
+       "longboard": 0.728,
+       "schoolgirls": -0.59,
+       "scooter-board": -0.839,
+       "shooting": 0.105,
+       "stunt": -1.282,
+       "upside-down": -0.023
+      }
+     },
+     "cover": {
+      "before": -0.122,
+      "change": -0.02,
+      "ci95": [
+       -0.023,
+       -0.016
+      ],
+      "better": 0,
+      "clips": {
+       "cat-girl": -0.026,
+       "drone": -0.026,
+       "gold-fish": -0.025,
+       "judo": -0.027,
+       "loading": -0.014,
+       "longboard": -0.021,
+       "schoolgirls": -0.021,
+       "scooter-board": -0.016,
+       "shooting": -0.013,
+       "stunt": -0.015,
+       "upside-down": -0.011
+      }
+     }
+    }
+   },
+   "with_final_support_setting": {
+    "update": {
+     "near": {
+      "before": 38.416,
+      "change": 0.945,
+      "ci95": [
+       0.611,
+       1.254
+      ],
+      "better": 11,
+      "clips": {
+       "cat-girl": 0.185,
+       "drone": 1.135,
+       "gold-fish": 0.494,
+       "judo": 1.764,
+       "loading": 0.817,
+       "longboard": 1.372,
+       "schoolgirls": 1.765,
+       "scooter-board": 0.168,
+       "shooting": 0.529,
+       "stunt": 1.379,
+       "upside-down": 0.79
+      }
+     },
+     "far": {
+      "before": 39.822,
+      "change": 1.113,
+      "ci95": [
+       0.62,
+       1.635
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.228,
+       "drone": 0.682,
+       "gold-fish": 0.36,
+       "judo": 1.698,
+       "loading": 1.112,
+       "longboard": 2.023,
+       "schoolgirls": 2.214,
+       "scooter-board": -0.082,
+       "shooting": 0.625,
+       "stunt": 2.55,
+       "upside-down": 0.829
+      }
+     },
+     "hidden": {
+      "before": 18.739,
+      "change": 0.646,
+      "ci95": [
+       0.32,
+       1.025
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.261,
+       "drone": 0.306,
+       "gold-fish": 0.391,
+       "judo": 0.548,
+       "loading": 0.502,
+       "longboard": 1.727,
+       "schoolgirls": 0.646,
+       "scooter-board": -0.294,
+       "shooting": 0.848,
+       "stunt": 1.816,
+       "upside-down": 0.352
+      }
+     },
+     "cover": {
+      "before": -0.122,
+      "change": 0.004,
+      "ci95": [
+       0.003,
+       0.006
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.004,
+       "drone": 0.004,
+       "gold-fish": 0.005,
+       "judo": 0.003,
+       "loading": 0.008,
+       "longboard": 0.007,
+       "schoolgirls": 0.004,
+       "scooter-board": -0.0,
+       "shooting": 0.005,
+       "stunt": 0.003,
+       "upside-down": 0.006
+      }
+     }
+    },
+    "seed17": {
+     "near": {
+      "before": 38.416,
+      "change": 0.998,
+      "ci95": [
+       0.673,
+       1.341
+      ],
+      "better": 11,
+      "clips": {
+       "cat-girl": 0.206,
+       "drone": 1.544,
+       "gold-fish": 0.579,
+       "judo": 1.797,
+       "loading": 0.835,
+       "longboard": 1.399,
+       "schoolgirls": 1.725,
+       "scooter-board": 0.193,
+       "shooting": 0.543,
+       "stunt": 1.323,
+       "upside-down": 0.838
+      }
+     },
+     "far": {
+      "before": 39.822,
+      "change": 1.148,
+      "ci95": [
+       0.662,
+       1.649
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.24,
+       "drone": 0.762,
+       "gold-fish": 0.426,
+       "judo": 1.721,
+       "loading": 1.05,
+       "longboard": 2.091,
+       "schoolgirls": 2.269,
+       "scooter-board": -0.03,
+       "shooting": 0.641,
+       "stunt": 2.606,
+       "upside-down": 0.852
+      }
+     },
+     "hidden": {
+      "before": 18.739,
+      "change": 0.649,
+      "ci95": [
+       0.301,
+       1.011
+      ],
+      "better": 10,
+      "clips": {
+       "cat-girl": 0.195,
+       "drone": 0.443,
+       "gold-fish": 0.401,
+       "judo": 0.484,
+       "loading": 0.395,
+       "longboard": 1.753,
+       "schoolgirls": 0.673,
+       "scooter-board": -0.257,
+       "shooting": 0.834,
+       "stunt": 1.925,
+       "upside-down": 0.292
+      }
+     },
+     "cover": {
+      "before": -0.122,
+      "change": 0.004,
+      "ci95": [
+       0.002,
+       0.005
+      ],
+      "better": 9,
+      "clips": {
+       "cat-girl": 0.004,
+       "drone": -0.0,
+       "gold-fish": 0.004,
+       "judo": 0.004,
+       "loading": 0.008,
+       "longboard": 0.007,
+       "schoolgirls": 0.003,
+       "scooter-board": -0.0,
+       "shooting": 0.004,
+       "stunt": 0.001,
+       "upside-down": 0.005
+      }
+     }
+    }
+   },
+   "left_out": "koala, walking, miami-surf, classic-car, dog-gooses: no room beside the subject. dogs-scale, varanus-cage: no depth profile for the pasted subject"
+  },
+  "ten_clips_before_the_credibility_rule": {
+   "three": {
+    "near": {
+     "before": 44.809,
+     "change": 0.183,
+     "ci95": [
+      -0.406,
+      0.74
+     ],
+     "better": 7,
+     "clips": {
+      "bike-packing": 0.094,
+      "boxing-fisheye": 0.634,
+      "color-run": 0.27,
+      "dancing": -0.717,
+      "kid-football": -0.469,
+      "lady-running": -1.873,
+      "pigs": 0.695,
+      "planes-water": 0.272,
+      "skate-park": 1.218,
+      "tractor-sand": 1.702
+     }
+    },
+    "far": {
+     "before": 46.507,
+     "change": 0.526,
+     "ci95": [
+      -0.068,
+      1.185
+     ],
+     "better": 6,
+     "clips": {
+      "bike-packing": 0.344,
+      "boxing-fisheye": 0.705,
+      "color-run": 0.757,
+      "dancing": -0.152,
+      "kid-football": -0.38,
+      "lady-running": -0.55,
+      "pigs": 0.875,
+      "planes-water": -0.621,
+      "skate-park": 1.627,
+      "tractor-sand": 2.655
+     }
+    },
+    "hidden": {
+     "before": 22.094,
+     "change": 0.792,
+     "ci95": [
+      0.198,
+      1.556
+     ],
+     "better": 9,
+     "clips": {
+      "bike-packing": 0.06,
+      "boxing-fisheye": 0.559,
+      "color-run": 0.385,
+      "dancing": 0.419,
+      "kid-football": 0.314,
+      "lady-running": 0.271,
+      "pigs": 0.814,
+      "planes-water": -0.456,
+      "skate-park": 3.713,
+      "tractor-sand": 1.843
+     }
+    },
+    "cover": {
+     "before": -0.109,
+     "change": 0.001,
+     "ci95": [
+      -0.002,
+      0.004
+     ],
+     "better": 7,
+     "clips": {
+      "bike-packing": 0.006,
+      "boxing-fisheye": 0.01,
+      "color-run": 0.002,
+      "dancing": -0.001,
+      "kid-football": -0.006,
+      "lady-running": 0.002,
+      "pigs": 0.001,
+      "planes-water": 0.001,
+      "skate-park": -0.007,
+      "tractor-sand": 0.004
+     }
+    }
+   }
+  },
+  "ten_clips_after": {
+   "a": {
+    "near": {
+     "before": 44.809,
+     "change": 0.802,
+     "ci95": [
+      0.523,
+      1.079
+     ],
+     "better": 10,
+     "clips": {
+      "bike-packing": 0.36,
+      "boxing-fisheye": 1.137,
+      "color-run": 0.732,
+      "dancing": 0.383,
+      "kid-football": 0.13,
+      "lady-running": 0.363,
+      "pigs": 0.933,
+      "planes-water": 1.138,
+      "skate-park": 1.273,
+      "tractor-sand": 1.572
+     }
+    },
+    "far": {
+     "before": 46.507,
+     "change": 0.981,
+     "ci95": [
+      0.634,
+      1.364
+     ],
+     "better": 10,
+     "clips": {
+      "bike-packing": 0.67,
+      "boxing-fisheye": 1.088,
+      "color-run": 1.075,
+      "dancing": 0.4,
+      "kid-football": 0.292,
+      "lady-running": 0.523,
+      "pigs": 1.047,
+      "planes-water": 0.756,
+      "skate-park": 1.613,
+      "tractor-sand": 2.342
+     }
+    },
+    "hidden": {
+     "before": 22.094,
+     "change": 0.775,
+     "ci95": [
+      0.385,
+      1.335
+     ],
+     "better": 9,
+     "clips": {
+      "bike-packing": 0.172,
+      "boxing-fisheye": 0.661,
+      "color-run": 0.471,
+      "dancing": 0.519,
+      "kid-football": 0.517,
+      "lady-running": 0.77,
+      "pigs": 0.769,
+      "planes-water": -0.071,
+      "skate-park": 3.012,
+      "tractor-sand": 0.927
+     }
+    },
+    "cover": {
+     "before": -0.109,
+     "change": 0.002,
+     "ci95": [
+      0.0,
+      0.004
+     ],
+     "better": 8,
+     "clips": {
+      "bike-packing": 0.007,
+      "boxing-fisheye": 0.008,
+      "color-run": 0.003,
+      "dancing": 0.001,
+      "kid-football": -0.002,
+      "lady-running": 0.002,
+      "pigs": 0.002,
+      "planes-water": 0.002,
+      "skate-park": -0.004,
+      "tractor-sand": 0.005
+     }
+    }
+   }
+  },
+  "nine_development_clips": {
+   "a": {
+    "near": {
+     "before": 41.103,
+     "change": 0.747,
+     "ci95": [
+      0.464,
+      1.028
+     ],
+     "better": 9,
+     "clips": {
+      "blackswan": 0.218,
+      "breakdance": 0.888,
+      "camel": 1.258,
+      "cows": 1.473,
+      "dance-twirl": 1.035,
+      "dog": 0.367,
+      "goat": 0.831,
+      "libby": 0.486,
+      "motocross-jump": 0.167
+     }
+    },
+    "far": {
+     "before": 42.784,
+     "change": 1.066,
+     "ci95": [
+      0.656,
+      1.48
+     ],
+     "better": 9,
+     "clips": {
+      "blackswan": 0.473,
+      "breakdance": 1.122,
+      "camel": 2.049,
+      "cows": 2.091,
+      "dance-twirl": 1.282,
+      "dog": 0.567,
+      "goat": 1.159,
+      "libby": 0.664,
+      "motocross-jump": 0.191
+     }
+    },
+    "hidden": {
+     "before": 21.264,
+     "change": 0.426,
+     "ci95": [
+      0.058,
+      0.799
+     ],
+     "better": 6,
+     "clips": {
+      "blackswan": 0.756,
+      "breakdance": -0.215,
+      "camel": 0.964,
+      "cows": 1.424,
+      "dance-twirl": -0.151,
+      "dog": -0.289,
+      "goat": 0.77,
+      "libby": 0.468,
+      "motocross-jump": 0.105
+     }
+    },
+    "cover": {
+     "before": -0.101,
+     "change": 0.002,
+     "ci95": [
+      0.001,
+      0.003
+     ],
+     "better": 7,
+     "clips": {
+      "blackswan": 0.001,
+      "breakdance": 0.0,
+      "camel": 0.005,
+      "cows": 0.004,
+      "dance-twirl": -0.0,
+      "dog": 0.004,
+      "goat": 0.004,
+      "libby": -0.001,
+      "motocross-jump": 0.001
+     }
+    }
+   }
+  }
+ },
+ "moving_composites_36": {
+  "note": "motion from flow, zone weighted",
+  "network": "+.36 [.24,.58] dB pooled, +.78 clip mean, 32 better 0 worse (support .3)",
+  "without_neighbours": "-.82 (second design)",
+  "optimisation_before": "+.13"
+ },
+ "davis_12_clips_fixed_focus": {
+  "double_outline_percent": [
+   0.586,
+   0.607
+  ],
+  "flicker": [
+   0.833,
+   0.795
+  ],
+  "hardened_percent": [
+   0.321,
+   0.313
+  ],
+  "by_eye": "differences are small at the nominal aperture, mostly one grey level. A faint pink dot in dance-twirl 19 of the focus pull is new"
+ },
+ "seconds_idle_4090d_1024x576": {
+  "network": 0.08,
+  "optimisation_20": 0.85,
+  "optimisation_90": 3.57,
+  "motion_of_both_layers_16_neighbours": 1.7,
+  "note": "6.3 s for the optimisation in earlier notes was measured with several processes on the card",
+  "official_command_25_frames": [
+   39.9,
+   56.7
+  ]
+ },
+ "found_and_fixed": [
+  "behind overexposed subjects .2 % transparency turned the scenery white: raise the opacity instead (solid)",
+  "training scenery is flat, so real scenery was pushed to depth 0: add relief to depth and neighbours alike",
+  "a subject that bends or is not followed: opacity from the colour between subject and seen scenery, and each neighbour's own mask",
+  "without a new observation the network replaces one guess by another and gets worse on real clips: no observation, no change",
+  "another person beside the subject: a neighbour that misses the visible scenery has no say behind the rim",
+  "flow drags plain scenery along with the subject: such places are not trusted, 90 % error 5.4 to .5 px"
+ ],
+ "withdrawn": "the first depth-only network and the second design, both kept in outputs",
+ "decision": "research option, off by default. Static clips: network plus twenty steps. Moving clips: opacity and scenery only"
+}

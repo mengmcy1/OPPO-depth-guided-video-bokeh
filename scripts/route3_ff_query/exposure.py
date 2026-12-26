@@ -91,6 +91,7 @@ class Samples(Training):
             pans = np.r_[reach, np.repeat(reach * rng.uniform(0.2, 1.6, 4), 2)]
             path = gpu([math.cos(turn), math.sin(turn)])
             base = warp(still[None].expand(16, -1, -1, -1), taps * path * pans[0], pad="border").mean(0)
+        self.canvas = motion, base  # both exposed layers beyond the crop, for further frames of the same scene
         pm = motion[:3]
         a = motion[3:]
         image = pm + base * (1 - a)

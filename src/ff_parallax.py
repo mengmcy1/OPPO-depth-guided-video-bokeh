@@ -150,6 +150,23 @@ def verdict(before, after):
     return before[i], after[i]
 
 
+def mismatch(layers, view, region, noise=None):
+    """Mean difference between a rendered and a photographed neighbour. noise makes it robust, for fitting."""
+    picture, ok, p = view
+    m = region * ok
+    e = (soften(display(render(layers, _unit(picture), p[None], fill=True)[0]), 2) - soften(picture, 2)).square().mean(0)
+    e = 2 * ((1 + e / noise**2).sqrt() - 1) if noise else (e + 1e-4).sqrt()
+    return (e * m).sum() / m.sum()
+
+
+def left_out(scene, views, distance, whole=False):
+    """Mismatch of the views that no correction may read, every fourth, near the rim and with whole also everywhere."""
+    region = (distance.abs() <= 24).float()[0, 0]
+    zones = [region, torch.ones_like(region)] if whole else [region]
+    with torch.no_grad():
+        return [float(np.mean([float(mismatch(scene, u, z)) for u in views[1::4]])) for z in zones]
+
+
 def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, steps=90, prior=0.01, noise=0.012, seed=0, whole=False):
     """Correct the layers near the silhouette, or with whole everywhere. Returns them with the errors of the views left out, before and after.
 
@@ -164,10 +181,9 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
     near, region = ((22 - distance.abs()) / 10).clamp(0, 1), (distance.abs() <= 24).float()[0, 0]
     raw = (scene.fg + (1 - scene.alpha) * scene.bg).detach()
     hidden = ((scene.alpha - 0.05) / 0.5).clamp(0, 1)
-    deep, zones = hidden, [region]
+    deep = hidden
     if whole:
         near, region, deep = torch.ones_like(near), torch.ones_like(region), torch.ones_like(hidden)
-        zones.append(region)
     area, start = (near > 0).float().mean(), torch.logit(scene.alpha.clamp(0.003, 0.997))
     v = {k: torch.zeros(1, 3 if k == "colour" else 1, h // STEEP[k][1], w // STEEP[k][1], device=raw.device, requires_grad=True) for k in parts}
     opt = torch.optim.Adam([dict(params=[v[k]], lr=RATE[k]) for k in parts], betas=(0.9, 0.99))
@@ -180,13 +196,6 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
         back = torch.minimum(scene.d[:, 1:] + near * deep * get("back"), torch.maximum(front - 0.02, scene.d[:, 1:]))
         return replace(scene, fg=fg, bg=bg, alpha=alpha, d=torch.cat([front, back], 1))
 
-    def error(layers, view, robust, region=region):
-        picture, ok, p = view
-        m = region * ok
-        e = (soften(display(render(layers, _unit(raw), p[None], fill=True)[0]), 2) - soften(picture, 2)).square().mean(0)
-        e = 2 * ((1 + e / noise**2).sqrt() - 1) if robust else (e + 1e-4).sqrt()
-        return (e * m).sum() / m.sum()
-
     def cost():
         total = 0.0
         for k in parts:
@@ -194,13 +203,11 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
             total = total + v[k].square().mean() / SPREAD[k] ** 2 + (v[k].diff(dim=-1).square().mean() + v[k].diff(dim=-2).square().mean()) / (q * n) ** 2
         return total / area
 
-    test, train = views[1::4], [u for i, u in enumerate(views) if i % 4 != 1]
-    with torch.no_grad():
-        before = [float(np.mean([float(error(scene, u, False, z)) for u in test])) for z in zones]
+    train, before = [u for i, u in enumerate(views) if i % 4 != 1], left_out(scene, views, distance, whole)
     for _ in range(steps):
         layers = build()
         chosen = torch.randperm(len(train))[:3]
-        loss = sum(error(layers, train[i], True) for i in chosen) / len(chosen) + prior * cost()
+        loss = sum(mismatch(layers, train[i], region, noise) for i in chosen) / len(chosen) + prior * cost()
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -208,5 +215,4 @@ def fit(scene, views, distance, parts=("front", "back", "alpha", "colour"), *, s
             g["lr"] *= 0.985
     with torch.no_grad():
         layers = build()
-        after = [float(np.mean([float(error(layers, u, False, z)) for u in test])) for z in zones]
-    return layers, *verdict(before, after)
+    return layers, *verdict(before, left_out(layers, views, distance, whole))
