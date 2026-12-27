@@ -24,12 +24,18 @@ def semantic_prompt(rgb, q, net, *, multiple=False):
     return result, cue
 
 
+def placed(point, roi):
+    """Pixel of the padded 1280 x 720 picture for a normalized position in the video itself, which fills roi."""
+    if not all(0 <= c <= 1 for c in point):
+        raise ValueError("Expected normalized coordinates between 0 and 1")
+    x, y, w, h = roi
+    return [x + round((w - 1) * point[0]), y + round((h - 1) * point[1])]
+
+
 def select_point(rgb, q, roi, point=None, subject="motion", *, dino_repo=None, dino_checkpoint=None):
     x, y, w, h = roi
     if point is not None:
-        if not all(0 <= c <= 1 for c in point):
-            raise ValueError("Expected normalized --point coordinates")
-        return [x + round((w - 1) * point[0]), y + round((h - 1) * point[1])]
+        return placed(point, roi)
     if subject in ("semantic", "multiple", "conservative", "linked"):
         result, _ = semantic_prompt(
             rgb[:7, y : y + h, x : x + w],

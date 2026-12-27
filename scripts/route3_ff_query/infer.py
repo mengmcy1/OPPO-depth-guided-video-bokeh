@@ -91,7 +91,7 @@ from src.ff_rack_near import use_blocker
 from src.ff_video_io import dump, frames, read_clip, read_controls, write_frame, writer
 from src.ff_video_models import dp2_disparity, load_dp2, require_file
 from src.ff_video_priors import choose_prior, dp_lens_candidate, focus_pull, lens_profile, quantize
-from src.ff_video_subjects import track_subject
+from src.ff_video_subjects import placed, track_subject
 
 from .assets import DEFAULT, PORTABLE, ROOT, add_paths
 
@@ -154,6 +154,7 @@ def disparity(args, rgb):
 def controls(args, rgb, roi):
     """Prepare one track and one focus pull, shared by every rendered aperture."""
     diagnostic = {}
+    part = None if getattr(args, "focus", None) is None else placed(args.focus, roi)
     if args.prepared is not None:
         q, masks = read_controls(args.prepared, rgb.shape[:3])
         point, lost = None, []
@@ -170,7 +171,7 @@ def controls(args, rgb, roi):
             sam_bundle=args.sam2_root or args.third_party / "ext-sam2-20261216",
             sam_checkpoint=args.sam2_checkpoint,
             open_gaps=args.open_gaps,
-            focus=None if getattr(args, "focus", None) is None else (args.focus[0] * q.shape[2], args.focus[1] * q.shape[1]),
+            focus=part,
         )
         if gate is not None:
             diagnostic["track_gate"] = gate
@@ -192,6 +193,7 @@ def controls(args, rgb, roi):
     focus, amount = focus_pull(near, end, sweep=args.sweep, hold=args.hold)
     metadata = {
         "click": point,
+        "focus_click": part,
         "prompt_source": "cached" if args.prepared else "automatic" if args.point is None else "user",
         "misses": lost,
         "auto_strategy": args.subject if args.prepared is None and args.point is None else None,
@@ -208,13 +210,13 @@ def chosen_part(ctrl, args):
     from src.ff_focus import Focus, Follow
     from src.ff_query_inference import SIZE
 
-    if getattr(args, "focus", None) is not None:
-        point = np.asarray(args.focus, dtype="f") * SIZE
-    elif args.point is not None:
-        h, w = ctrl.masks.shape[1:]
-        point = np.asarray(ctrl.metadata["click"], dtype="f").reshape(-1, 2)[0] * (SIZE[0] / w, SIZE[1] / h)
-    else:
-        return Focus()
+    point = ctrl.metadata["focus_click"]
+    if point is None:
+        if args.point is None:
+            return Focus()
+        point = np.asarray(ctrl.metadata["click"]).reshape(-1, 2)[0]
+    h, w = ctrl.masks.shape[1:]
+    point = np.asarray(point, dtype="f") * (SIZE[0] / w, SIZE[1] / h)
     y, x = np.nonzero(cv2.resize(ctrl.masks[0].astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT))
     if not len(x) or np.hypot(x - point[0], y - point[1]).min() > Follow.search:
         raise ValueError("The focus point is not on the subject in the first frame")

@@ -7,7 +7,7 @@ import numpy as np
 import torch
 
 from src.ff_focus import Focus, Follow, in_focus
-from src.ff_video_subjects import grown
+from src.ff_video_subjects import grown, placed
 
 H, W = 80, 160
 
@@ -75,6 +75,18 @@ class Chosen(unittest.TestCase):
         self.assertTrue(20 <= float(focus.follow.centre[0]) <= 32)
         self.assertAlmostEqual(focus.found[-1], focus.found[0], delta=0.03)
 
+    def test_uncertain_frames_after_the_click_leave_the_clicked_frame_alone(self):
+        focus = Focus((24, 40))
+        for j in range(8):
+            s, distance = scene()
+            if j:
+                s.d[:, 0] += 0.4  # the place where a lost part comes down is much nearer
+            focus.observe(s, distance, flow(-15 if j < 6 else 0) if j else None)
+        self.assertEqual([round(w, 1) for w in focus.weight[:6]], [4.0] + [0.3] * 5)
+        self.assertEqual(focus.weight[-1], 1.0)
+        self.assertLess(abs(focus.at(0) - focus.found[0]), 0.07)
+        self.assertLess(abs(focus.at(7) - focus.found[7]), 0.02)
+
     def test_click_beside_the_subject_takes_its_nearest_part(self):
         focus = Focus((12, 40))
         s, distance = scene()
@@ -100,6 +112,7 @@ class Waiting(unittest.TestCase):
                 for j in range(count):
                     seen.append(j)
                     focus.found.append(1 + 0.01 * j)
+                    focus.weight.append(1.0)
                     yield j, f"scene {j}"
 
             out = []
@@ -113,6 +126,19 @@ class Waiting(unittest.TestCase):
     def test_follow_starts_inside_the_picture(self):
         cloud = Follow((W + 50, -20)).step(torch.ones(1, H, W))
         self.assertTrue(bool(((cloud >= 0) & (cloud <= torch.tensor([W - 1, H - 1]))).all()) and len(cloud) > 0)
+
+
+class Placed(unittest.TestCase):
+    def test_same_part_of_the_video_whatever_its_shape(self):
+        for w, h in ((1280, 720), (960, 720), (405, 720), (1280, 540)):
+            roi = ((1280 - w) // 2, (720 - h) // 2, w, h)
+            for u, v in ((0, 0), (0.2, 0.5), (1, 1)):
+                x, y = placed((u, v), roi)
+                self.assertAlmostEqual((x - roi[0]) / (w - 1), u, delta=0.5 / (w - 1) + 1e-9)
+                self.assertAlmostEqual((y - roi[1]) / (h - 1), v, delta=0.5 / (h - 1) + 1e-9)
+        for bad in ((-0.1, 0.5), (0.5, 1.2), (float("nan"), 0.5)):
+            with self.assertRaises(ValueError):
+                placed(bad, (0, 0, 1280, 720))
 
 
 class Joined(unittest.TestCase):

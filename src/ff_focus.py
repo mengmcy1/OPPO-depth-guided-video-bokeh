@@ -93,23 +93,31 @@ class Focus:
     flank of a dog that walks towards the camera, and the face is blurred. Without a point the
     near part is used, the depth above share of the subject. point is x and y in pixels of the
     first frame. While the part is hidden the focus stays. spread smooths over time, in frames.
+    A reading after the part was lost may belong to another part, so it counts doubtful times a
+    sure one, and the frame that was clicked counts click times. Otherwise five uncertain frames
+    after the click on a wagging tail take the focus off the tail in the clicked frame itself.
     """
 
-    def __init__(self, point=None, share=0.85, spread=2.0):
+    def __init__(self, point=None, share=0.85, spread=2.0, click=4.0, doubtful=0.3):
         self.follow = None if point is None else Follow(point)
         self.share, self.spread, self.ahead = share, spread, round(3 * spread)
-        self.found = []
+        self.click, self.doubtful = click, doubtful
+        self.found, self.weight = [], []
 
     @torch.no_grad()
     def observe(self, scene, distance, flow=None):
         """Take the frames in order. distance to the silhouette is 1 x 1 x h x w, flow as in Follow.step."""
         depth, alpha = scene.d[0, :1].float(), scene.alpha[0].float()
-        value = None
+        value, weight = None, 1.0
         if self.follow is not None:
             cloud = self.follow.step(alpha, flow)
             on = _at(alpha, cloud)[:, 0] > 0.5
             if on.any() and self.follow.seen:
                 value = _at(depth, cloud[on])[:, 0].median()
+            if value is None or not self.follow.sure:
+                weight = self.doubtful
+            elif not self.found:
+                weight = self.click
         else:
             solid = depth[(alpha > 0.9) & (distance[0] > 4)]
             if len(solid) < 200:
@@ -118,13 +126,14 @@ class Focus:
                 order = solid.sort().values
                 value = order[min(len(order) - 1, int(self.share * len(order)))]
         self.found.append(float(value) if value is not None else self.found[-1] if self.found else 1.0)
+        self.weight.append(weight)
 
     def at(self, j):
         """Smoothed focus of frame j. Needs the ahead frames after it, or the end of the clip."""
         first = max(0, j - self.ahead)
-        near = torch.tensor(self.found[first : j + self.ahead + 1], dtype=torch.float64)
+        near, sure = (torch.tensor(v[first : j + self.ahead + 1], dtype=torch.float64) for v in (self.found, self.weight))
         t = torch.arange(first, first + len(near), dtype=torch.float64) - j
-        weight = torch.exp(-t.square() / (2 * self.spread**2))
+        weight = sure * torch.exp(-t.square() / (2 * self.spread**2))
         return float((weight * near).sum() / weight.sum())
 
 
