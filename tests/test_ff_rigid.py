@@ -5,7 +5,7 @@ import unittest
 import torch
 
 from src.ff_joint_motion import turn
-from src.ff_rigid import adopted, depth, explained, scaled, solve
+from src.ff_rigid import adopted, depth, explained, left_over, scaled, solve
 
 H, W, F, AWAY = 96, 160, 190.0, 0.8
 
@@ -68,6 +68,18 @@ class Relief(unittest.TestCase):
         self.assertLess(left["true"], 0.3 * left["wrong"])
         # The reversed shape is a near solution of its own, so its sign has to come from elsewhere.
         self.assertLess(left["hollow"], left["flat"])
+
+    def test_limbs_show_up_as_what_is_left_over(self):
+        distance, true = shape()
+        flows, trust = clip(true, noise=0.05)
+        limb = (torch.arange(H)[:, None] > 62).expand(H, W)
+        for j in flows:
+            flows[j] = flows[j] + limb[..., None] * torch.tensor([3.0 * (-1) ** j, 1.0], dtype=torch.float64)
+        left = left_over(true, flows, trust, distance, 8)
+        inside = distance > 3
+        self.assertLess(float(left[inside & ~limb].mean()), 0.4)
+        self.assertGreater(float(left[inside & limb].mean()), 2.0)
+        self.assertEqual(float(left[distance <= 0].abs().max()), 0.0)
 
     def test_no_parallax_is_reported_as_doubt(self):
         distance, true = shape()

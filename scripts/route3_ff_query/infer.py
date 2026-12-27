@@ -20,6 +20,9 @@ The two options work independently. Precomputed q + masks can replace the RGB
 front end. The separate 'given' path expects a stack of discrete disparities
 and a focus command, matching the controlled benchmark.
 
+Wide videos are built at 1024 x 576 and videos held upright at 576 x 1024, as the same
+camera turned: the blur is set against the longer side.
+
 Each finished scene has its borders cleaned: subject colour leaves the backing,
 in-between depths join a surface, and gaps at depth steps show the far side. The closed-aperture picture is unchanged. Use --raw-borders
 for the earlier output.
@@ -229,7 +232,7 @@ def controls(args, rgb, roi):
 def chosen_part(ctrl, args):
     """The part of the subject a real lens focuses on: --focus, else the click on the subject, else the near part."""
     from src.ff_focus import Focus, Follow
-    from src.ff_query_inference import SIZE
+    from src.ff_query_inference import working_size
 
     point = ctrl.metadata["focus_click"]
     if point is None:
@@ -237,11 +240,18 @@ def chosen_part(ctrl, args):
             return Focus()
         point = np.asarray(ctrl.metadata["click"]).reshape(-1, 2)[0]
     h, w = ctrl.masks.shape[1:]
-    point = np.asarray(point, dtype="f") * (SIZE[0] / w, SIZE[1] / h)
-    y, x = np.nonzero(cv2.resize(ctrl.masks[0].astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT))
+    size = working_size((h, w))
+    point = np.asarray(point, dtype="f") * (size[0] / w, size[1] / h)
+    y, x = np.nonzero(cv2.resize(ctrl.masks[0].astype("uint8"), size, interpolation=cv2.INTER_NEAREST_EXACT))
     if not len(x) or np.hypot(x - point[0], y - point[1]).min() > Follow.search:
         raise ValueError("The focus point is not on the subject in the first frame")
     return Focus(point)
+
+
+def rays(samples, scale):
+    """Points on the pupil for one aperture. Unless a number is asked for, they grow with its area, from 32 at the
+    nominal strength to 128 at twice that. With too few, a wide aperture leaves grain in the blur."""
+    return samples or int(np.clip(2 * round(16 * scale**2), 32, 128))
 
 
 def snapshot(path, scene, amount):
@@ -316,7 +326,7 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
     log["lens"] = "real" if real else "sharp"
     own = None
     if getattr(args, "own_motion", False) and ctrl.metadata.get("scenery_ratio"):
-        own = {"ratio": ctrl.metadata["scenery_ratio"]}
+        own = {"ratio": ctrl.metadata["scenery_ratio"], "options": {"parts": getattr(args, "rigid_parts", False)}}
     scenes = motion_scenes(
         rgb, ctrl.disparity, ctrl.masks, ctrl.profile, ctrl.near,
         motion_weights=file(args, "motion"),
@@ -360,6 +370,9 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         scenes = in_focus(scenes, focus, lambda: None if step is None else step.current)
     else:
         scenes = ((j, scene, None if step is None else step.current, 1.0) for j, scene in scenes)
+    # Optional repairs were built for one set of rays shared by all apertures.
+    lenses = [disk if step is not None else pupil(rays(args.samples, v), 1.0, device="cuda", dtype=torch.float32, scheme="split") for v in args.scales]
+    log["samples"] = [len(v) for v in lenses]
     for j, scene, patch, depth in scenes:
         if own is not None and "own_motion" not in log:
             log["own_motion"] = own["log"]
@@ -391,8 +404,8 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
             frames_out = surface_shots(args, disk, j, replacement, amount, log, step)
         else:
             frames_out = [
-                decode(scene, amount, disk, "adaptive", True, radius=UNIT_RADIUS * scale)
-                for scale in args.scales
+                decode(scene, amount, lens, "adaptive", True, radius=UNIT_RADIUS * scale)
+                for scale, lens in zip(args.scales, lenses, strict=True)
             ]
         if getattr(args,"cross_step",None) and step.other is not None and j in args.snapshot:
             extra=args.dest/f"cross-{j:05}.npz"
@@ -548,7 +561,8 @@ def run(args):
         image = np.stack(raw)
         roi = (0, 0, 1280, 720)
     else:
-        image, fps, original, roi = read_clip(args.source, args.limit)
+        # The other engines were built for wide pictures only.
+        image, fps, original, roi = read_clip(args.source, args.limit, upright=args.engine == "motion" and surfaces is None)
     if args.snapshot and (
         args.engine != "motion" or min(args.snapshot) < 0 or max(args.snapshot) >= len(image)
     ):
@@ -570,7 +584,7 @@ def run(args):
     args.dest.mkdir(parents=True)
     log = {
         "engine": args.engine,
-        "samples": None if args.engine == "atb" else args.samples,
+        "samples": None if args.engine == "atb" else args.samples or 32,
         "original_hwc": original,
         "frames": len(image),
         "fps": args.fps or fps,
@@ -601,7 +615,7 @@ def run(args):
     disk = (
         None
         if args.engine == "atb"
-        else pupil(args.samples, 1.0, device="cuda", dtype=torch.float32, scheme="split")
+        else pupil(args.samples or 32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
     )
     source = {"motion": motion, "atb": compare_atb, "given": ordered, "adaptive": ordered}[args.engine]
     x, y, w, h = [round(z * 0.8) for z in roi]
@@ -723,6 +737,8 @@ if __name__ == "__main__":
     p.add_argument("--relief-weights", type=Path, default=ROOT / "models/ours/relief/soft17-20261224/relief.pt")
     p.add_argument("--own-motion", action="store_true",
                    help="Research: a subject that moves as one piece, such as a car, takes its relief from that motion. Checked on frames kept aside, otherwise nothing changes. Adds about 6 seconds for every fourth frame")
+    p.add_argument("--rigid-parts", action="store_true",
+                   help="Research: with --own-motion, try the largest part that moves as one piece where the subject as a whole does not, the body of a walking animal")
     p.add_argument("--hold", choices=["near", "far"])
     p.add_argument("--sweep", type=int, nargs=2, metavar=("FIRST", "LAST"))
     p.add_argument("--limit", type=int)
@@ -735,7 +751,7 @@ if __name__ == "__main__":
         default=[],
         help="Export local Gaussian scenes at zero-based frame indices before refocusing",
     )
-    p.add_argument("--samples", type=int, default=32)
+    p.add_argument("--samples", type=int, help="Rays through the aperture. Default: 32 at the nominal strength, more for wider apertures")
     args = p.parse_args()
     if args.brief_near:
         args.steady_near = True
@@ -747,7 +763,7 @@ if __name__ == "__main__":
     torch.set_num_threads(2)
     if not args.source or not args.dest:
         p.error("Select source and destination")
-    if args.engine == "atb" and (args.scales != [1.0] or args.samples != 32 or args.preserve):
+    if args.engine == "atb" and (args.scales != [1.0] or args.samples not in (None, 32) or args.preserve):
         p.error("The matched ATB comparison uses only the original strength, without per-ray options")
     if args.engine == "given" and (args.sweep or args.hold or args.point):
         p.error("Given input provides its own controls")
@@ -795,13 +811,15 @@ if __name__ == "__main__":
         p.error("--focus needs --lens real, all of a flat subject is in focus")
     if args.relief_amount is not None and not 0 <= args.relief_amount <= 2:
         p.error("Provide a share of the relief between 0 and 2")
+    if args.rigid_parts and not args.own_motion:
+        p.error("--rigid-parts belongs to --own-motion")
     if args.own_motion and args.lens == "sharp":
         p.error("--own-motion needs --lens real, a flat subject has no relief")
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:
         p.error("At least five frames are required")
-    if not 1 <= args.samples <= 256 or (args.samples > 1 and args.samples % 2):
+    if args.samples is not None and (not 1 <= args.samples <= 256 or (args.samples > 1 and args.samples % 2)):
         p.error("Use one sample or an even number of samples up to 256")
     if args.fps is not None and not 0 < args.fps <= 240:
         p.error("Provide a positive output frame rate, up to 240")

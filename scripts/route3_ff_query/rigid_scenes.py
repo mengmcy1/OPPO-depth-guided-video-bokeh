@@ -9,6 +9,8 @@ A clip is object:motion. The motions differ in what they can tell about the reli
   towards  it comes closer, seen from the front
   along    the camera moves beside it. The view of it stays, only the scenery changes: nothing to learn
   rest     it stands still and the camera moves
+
+With +legs behind it, as in across+legs, a four-legged subject also swings its legs and nods. Its body stays rigid.
 """
 
 import argparse
@@ -63,6 +65,28 @@ def load_object(folder):
         o.matrix_world = base @ o.matrix_world
         o.parent = holder
     return holder, (high[2] - low[2]) / size
+
+
+class Gait:
+    """Legs that swing in diagonal pairs and a head that nods, on a mesh whose length lies along x. The subject is 1 long."""
+
+    def __init__(self, holder, height, name):
+        self.low, self.start, self.phase = 0.45 * height, 0.27, 2 * math.pi * number(name, "gait")
+        self.parts = []
+        for o in holder.children:
+            co = np.empty(3 * len(o.data.vertices), dtype="f")
+            o.data.vertices.foreach_get("co", co)
+            to = np.array(o.matrix_local)
+            self.parts.append((o.data, co.reshape(-1, 3) @ to[:3, :3].T + to[:3, 3], np.linalg.inv(to)))
+
+    def pose(self, j, *, swing=0.13, nod=0.10, period=16):
+        for mesh, at, back in self.parts:
+            p, t = at.copy(), 2 * math.pi * j / period + self.phase
+            pair = np.where((at[:, 0] > 0) == (at[:, 1] > 0), 0.0, math.pi)
+            p[:, 0] += swing * np.sin(t + pair) * (np.clip(self.low - at[:, 2], 0, None) / self.low) ** 1.3
+            p[:, 2] += nod * math.sin(t / 2) * np.clip(at[:, 0] - self.start, 0, None) / (0.5 - self.start)
+            mesh.vertices.foreach_set("co", (p @ back[:3, :3].T + back[:3, 3]).astype("f").ravel())
+            mesh.update()
 
 
 def scenery(folder, name):
@@ -181,6 +205,7 @@ def exr(path):
 def clip(args, name):
     label, motion = name.split(":")
     out = args.out / f"{label}-{motion}"
+    motion, _, limbs = motion.partition("+")
     if (out / "camera.json").exists():
         return
     (out / "input").mkdir(parents=True, exist_ok=True)
@@ -197,9 +222,12 @@ def clip(args, name):
     focal = camera.data.lens / 36.0 * SIZE[0]
     todo, log = range(FRAMES) if args.frames is None else args.frames, []
     places = poses(name, motion, height)
+    gait = Gait(subject, height, name) if limbs else None
 
     def stand(j):
         at, yaw, eye, look = places[j]
+        if gait:
+            gait.pose(j)
         subject.matrix_world = Matrix.Translation(at) @ Euler((0, 0, yaw)).to_matrix().to_4x4()
         camera.matrix_world = Matrix.Translation(eye) @ (look - eye).to_track_quat("-Z", "Y").to_matrix().to_4x4()
         bpy.context.view_layer.update()

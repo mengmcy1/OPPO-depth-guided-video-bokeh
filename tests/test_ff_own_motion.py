@@ -79,7 +79,7 @@ class Clip(unittest.TestCase):
         made = own.OwnMotion.__new__(own.OwnMotion)
         height = torch.where(torch.arange(W, device="cuda") < W // 2, 0.2, -0.2).expand(H, W) * self.zone
         made.rgb, made.raft, made.radius, made.every, made.reach, made.local = self.rgb, (None, None), 6.4, 4, 8, True
-        made.uv, made.used = own.pixels(H, W, "cuda"), True
+        made.uv, made.used, made.partial = own.pixels(H, W, "cuda"), True, False
         made.maps = {j: torch.stack([height, self.zone.float(), weight * self.zone.float()]) for j in passed}
         for k, v in more.items():
             setattr(made, k, v)
@@ -97,15 +97,39 @@ class Clip(unittest.TestCase):
             self.assertAlmostEqual(float(out[2, 2]), 0.05, places=5)
 
     def test_mask_that_holds_more_than_the_moving_thing_is_refused(self):
-        def attempt(rgb, raft, j, single, distance):
+        def attempt(rgb, raft, j, single, distance, evidence):
             left = torch.where(torch.arange(W, device="cuda") < smoke, 6.0, 0.3).expand(H, W)
             found = torch.stack([single, torch.full_like(single, 0.005), left])
-            return SimpleNamespace(shared=torch.zeros(2)), found, dict(frame=j, adopted=True)
+            return SimpleNamespace(shared=torch.zeros(2), gain=1.0), found, dict(frame=j, adopted=True)
 
         for smoke, used in ((0, True), (30, True), (70, False)):
-            with mock.patch.object(own, "attempt", attempt):
+            with mock.patch.object(own, "attempt", attempt), mock.patch.object(own, "Evidence", lambda *a: "flow"):
                 made = own.OwnMotion(self.rgb, lambda j: (0 * self.distance[0, 0], self.distance[0, 0]), [0.4] * 13, None, 6.4)
             self.assertEqual(made.used, used, (smoke, made.rows[0]))
+
+    def test_part_changes_nothing_outside_and_keeps_its_mean_depth(self):
+        body = torch.zeros(H, W, device="cuda")
+        body[12:-12, 20:60] = 1
+        slope = 0.3 * torch.linspace(-1, 1, W, device="cuda").expand(H, W)
+        made = self.clip([2, 6], partial=True)
+        made.maps = {j: torch.stack([(slope + 0.5) * body, self.zone.float(), body]) for j in made.maps}
+        out = made(4, self.relief, self.distance)[0, 0]
+        self.assertAlmostEqual(float(out[body > 0].mean()), 0.05, places=3)
+        self.assertGreater(float(out[32, 55] - out[32, 25]), 0.17)
+        limbs = self.zone & (body == 0)
+        self.assertTrue(torch.allclose(out[limbs], self.relief[0, 0][limbs], atol=1e-3))
+
+    def test_steady_part_is_the_body_and_not_the_legs(self):
+        zone, body = torch.zeros(2, 120, 200, dtype=torch.bool, device="cuda")
+        body[20:70, 40:160] = True
+        zone |= body
+        for x in (45, 70, 120, 145):
+            zone[70:110, x : x + 12] = True
+        left = torch.where(body, 0.4, 5.0)
+        part = own.steady_part(left, torch.ones_like(zone), zone)
+        self.assertGreater(part[24:62, 44:156].mean(), 0.98)
+        self.assertLess(part[82:].mean(), 0.01)
+        self.assertIsNone(own.steady_part(0 * left + 9.0, torch.ones_like(zone), zone))
 
     def test_far_from_any_key_frame_the_old_relief_returns(self):
         made = self.clip([2])

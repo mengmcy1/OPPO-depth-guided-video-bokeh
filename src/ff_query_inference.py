@@ -17,8 +17,13 @@ SIZE = (1024, 576)
 RADIUS = 8.0 * SIZE[0] / 1280
 
 
+def working_size(shape):
+    """Width and height the scenes are built at, for a picture of this height and width. Upright pictures stay upright."""
+    return SIZE if shape[1] >= shape[0] else SIZE[::-1]
+
+
 def resize(x):
-    return cv2.resize(x, SIZE, interpolation=cv2.INTER_AREA)
+    return cv2.resize(x, working_size(x.shape), interpolation=cv2.INTER_AREA)
 
 
 def colors(x):
@@ -184,7 +189,7 @@ def motion_scenes(
 
     z = np.stack([resize(v) for v in disparity])
     mask = np.stack(
-        [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
+        [cv2.resize(v.astype("uint8"), working_size(v.shape), interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
     )
     solved = None
     if own_motion is not None:

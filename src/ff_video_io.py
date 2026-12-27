@@ -32,7 +32,12 @@ def frames(path):
             stream.release()
 
 
-def read_clip(source, limit):
+def read_clip(source, limit, upright=False):
+    """Frames on a canvas of 1280 x 720, the frame rate, the original shape, and the part of the canvas they fill.
+
+    With upright, a video taller than wide gets a canvas of 720 x 1280, the same camera held upright.
+    Otherwise it stands in the middle of the wide one, at 400 x 720 for 9:16.
+    """
     batch = []
     shape = None
     for im, rate in frames(source):
@@ -42,13 +47,14 @@ def read_clip(source, limit):
         if im.shape != shape:
             raise ValueError("The video changed resolution")
         h, w = im.shape[:2]
-        scale = min(1280 / w, 720 / h)
+        width, height = (720, 1280) if upright and h > w else (1280, 720)
+        scale = min(width / w, height / h)
         a, b = round(w * scale / 10) * 10, round(h * scale / 10) * 10
         if not a or not b:
             raise ValueError("Invalid aspect ratio")
-        l, t = (1280 - a) // 2, (720 - b) // 2
+        l, t = (width - a) // 2, (height - b) // 2
         small = cv2.resize(im, (a, b), interpolation=cv2.INTER_AREA if scale <= 1 else cv2.INTER_LINEAR)
-        sample = cv2.copyMakeBorder(small, t, 720 - b - t, l, 1280 - a - l, cv2.BORDER_REPLICATE)
+        sample = cv2.copyMakeBorder(small, t, height - b - t, l, width - a - l, cv2.BORDER_REPLICATE)
         batch.append(cv2.cvtColor(sample, cv2.COLOR_BGR2RGB))
         if limit and len(batch) >= limit:
             break

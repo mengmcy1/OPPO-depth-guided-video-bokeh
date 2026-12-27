@@ -67,7 +67,7 @@ def explained(relief, flows, weights, distance, centre, shared=None, *, noise=0.
     row, col = _points(distance)
     p = torch.stack([col, row], 1).double() - torch.tensor([(w - 1) / 2, (h - 1) / 2], device=relief.device, dtype=torch.float64)
     q, out = relief[row, col].double(), {}
-    model = _Model(p, q, 1.2 * w, 1.2 * w, 1.0)
+    model = _Model(p, q, 1.2 * max(h, w), 1.2 * max(h, w), 1.0)
     shared, last = model.first if shared is None else shared, {}
     for j in sorted(flows, key=lambda j: (abs(j - centre), j)):
         trust, aim = weights[j][row, col].double(), p + flows[j][row, col].double()
@@ -77,6 +77,33 @@ def explained(relief, flows, weights, distance, centre, shared=None, *, noise=0.
         last[side], _ = _camera(model, shared, q, aim, trust, last.get(side, torch.zeros(6, device=relief.device, dtype=torch.float64)), noise)
         e = (aim - model.project(last[side][None], shared, q)[0][0]).norm(dim=1).clamp(max=10)
         out[j] = float((trust * e).sum() / trust.sum())
+    return out
+
+
+def left_over(relief, flows, weights, distance, centre, *, noise=0.3, least=150):
+    """Flow per pixel, h x w, that the subject leaves unexplained when it moves as one piece with this very depth.
+
+    The fit is robust, so it follows the largest part that does so, and shows the others.
+    """
+    h, w = relief.shape
+    middle = torch.tensor([(w - 1) / 2, (h - 1) / 2], device=relief.device, dtype=torch.float64)
+    row, col = _points(distance)
+    p, q = torch.stack([col, row], 1).double() - middle, relief[row, col].double()
+    ys, xs = (distance > 0).nonzero(as_tuple=True)
+    everywhere = torch.stack([xs, ys], 1).double() - middle
+    few, model = (_Model(a, b, 1.2 * max(h, w), 1.2 * max(h, w), 1.0) for a, b in ((p, q), (everywhere, relief[ys, xs].double())))
+    last, total, amount = {}, 0.0, 0.0
+    for j in sorted(flows, key=lambda j: (abs(j - centre), j)):
+        trust = weights[j][row, col].double()
+        if (trust > 0.05).sum() < least:
+            continue
+        start = last.get(j > centre, torch.zeros(6, device=relief.device, dtype=torch.float64))
+        last[j > centre], _ = _camera(few, few.first, q, p + flows[j][row, col].double(), trust, start, noise)
+        e = (everywhere + flows[j][ys, xs].double() - model.project(last[j > centre][None], model.first, model.q)[0][0]).norm(dim=1)
+        total, amount = total + weights[j][ys, xs] * e, amount + weights[j][ys, xs]
+    out = torch.zeros(h, w, device=relief.device)
+    if last:
+        out[ys, xs] = (total / amount.clamp_min(1e-3)).float()
     return out
 
 
@@ -90,7 +117,7 @@ def solve(relief, flows, weights, distance, centre, *, focal=None, spread=0.15, 
     like = dict(device=relief.device, dtype=torch.float64)
     p = torch.stack([col, row], 1).double() - torch.tensor([(w - 1) / 2, (h - 1) / 2], **like)
     q = relief[row, col].double()
-    model, alone = _Model(p, q, focal, float(focal or 1.2 * w), spread), {}
+    model, alone = _Model(p, q, focal, float(focal or 1.2 * max(h, w)), spread), {}
     for j in sorted(flows, key=lambda j: (abs(j - centre), j)):
         near = [i for i in alone if (i - centre) * (j - centre) > 0]
         x = alone[max(near, key=lambda i: abs(i - centre))][0] if near else torch.zeros(6, **like)

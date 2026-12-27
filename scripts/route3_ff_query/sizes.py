@@ -81,7 +81,7 @@ def apply(model, transform, version, frames):
         raw = dp2_disparity(model, transform, data)
         shape = list(raw.shape[1:])
     if raw.shape[1:] != frames.shape[1:3]:
-        raw = np.stack([cv2.resize(v, (1280, 720), interpolation=cv2.INTER_LINEAR) for v in raw])
+        raw = np.stack([cv2.resize(v, frames.shape[2:0:-1], interpolation=cv2.INTER_LINEAR) for v in raw])
     q = quantize(raw)
     if q.shape != frames.shape[:3]:
         raise ValueError(q.shape)

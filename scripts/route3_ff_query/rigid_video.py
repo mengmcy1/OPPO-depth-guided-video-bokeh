@@ -8,6 +8,8 @@ clips. Only the relief of the subject differs:
   each     own motion solved in every frame, for the clips given to --dense only
   carried  solved in every fourth frame between those, brought over by flow
   local    carried, with a weight for every place: what --own-motion does
+  full     like now, but the relief of the network is not shortened
+  part     for --parts: local, and where the subject as a whole fails, its largest rigid part
   true     relief of the 3D model
 
 The photo focuses on the true near part. Errors of relief are in pixels of blur, pictures in dB inside the subject.
@@ -30,7 +32,7 @@ from src.ff_layer_motion import continued
 from src.ff_quadrature import pupil
 from src.ff_query_flow import raw_flow
 from src.ff_query_inference import RADIUS, decode, motion_scenes, resize
-from src.ff_relief import apply
+from src.ff_relief import MODEST, apply
 from src.ff_video_io import dump
 
 from . import infer
@@ -46,23 +48,26 @@ class Arms:
 
     last = None
 
-    def __init__(self, rgb, singles, ratio, raft, radius, *, dense=False):
+    def __init__(self, rgb, singles, ratio, raft, radius, *, dense=False, parts=False):
         self.singles, self.raft, self.rgb = singles, raft, rgb
         self.carried = Solver(rgb, singles, ratio, raft, radius, keys=SOLVED)
         self.each = Solver(rgb, singles, ratio, raft, radius, local=False, every=1, reach=1) if dense else None
+        self.part = Solver(rgb, singles, ratio, raft, radius, keys=SOLVED, parts=True) if parts else None
         self.heights = []
         Arms.last = self
 
     def log(self):
-        return dict(carried=self.carried.log(), each=self.each and self.each.log())
+        return dict(carried=self.carried.log(), each=self.each and self.each.log(), part=self.part and self.part.log())
 
     def __call__(self, j, relief, distance):
-        out = dict(now=relief, prior=self.singles(j)[0][None, None])
+        out = dict(now=relief, full=relief / MODEST, prior=self.singles(j)[0][None, None])
         for name in ("local", "carried"):
             self.carried.local = name == "local"
             out[name] = self.carried(j, relief, distance)
         if self.each is not None:
             out["each"] = self.each(j, relief, distance)
+        if self.part is not None:
+            out["part"] = self.part(j, relief, distance)
         self.heights.append(out)
         return torch.zeros_like(relief)
 
@@ -98,7 +103,7 @@ def run(args, name):
     call = SimpleNamespace(**vars(args.paths), dest=dest, prepared=None, prior="dpL", point=[0.5, 0.5], subject="linked", focus=None,
                            open_gaps=True, own_motion=True, align_windows=False, fallback_vda=False, sweep=None, hold="near")
     ctrl = infer.controls(call, large, (0, 0, 1280, 720))
-    own.OwnMotion = lambda *a, **k: Arms(*a, dense=name in args.dense, **k)
+    own.OwnMotion = lambda *a, **k: Arms(*a, dense=name in args.dense, parts=args.parts, **k)
     asked = dict(ratio=ctrl.metadata["scenery_ratio"])
     occluded, _ = infer.use_blocker(ctrl.profile, ctrl.masks, ctrl.near)
     call.weights = args.paths.weights
@@ -165,6 +170,7 @@ if __name__ == "__main__":
     c.add_argument("--clips", type=Path, required=True)
     c.add_argument("--out", type=Path, required=True)
     c.add_argument("--pictures", type=Path)
+    c.add_argument("--parts", action="store_true", help="Also try the largest rigid part, for clips made with +legs")
     c.add_argument("--dense", nargs="*", default=[], help="Clips where the arm 'each' is solved in every frame, to see how it flickers")
     c.add_argument("--relief", type=Path, default=Path("models/ours/relief/soft17-20261224/relief.pt"))
     add_paths(c)

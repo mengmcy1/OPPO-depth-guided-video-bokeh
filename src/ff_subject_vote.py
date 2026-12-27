@@ -55,7 +55,7 @@ def confirm_movement(rgb, single, expanded, decision, *, veto=False):
     result = dict(decision, flow=[], appearance=decision["use_expanded"])
     if decision["previous"] or not decision["use_expanded"]:
         return result
-    size = (1024, 576)
+    size = (1024, 576) if rgb.shape[2] >= rgb.shape[1] else (576, 1024)
 
     def gray(j):
         return cv2.cvtColor(cv2.resize(rgb[j], size, interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
@@ -99,7 +99,7 @@ def associated_part(rgb, single, multiple, decision):
     if single.sum() > multiple.sum() or not single.any():
         return info
     n = len(rgb)
-    size = (1024, 576)
+    size = (1024, 576) if rgb.shape[2] >= rgb.shape[1] else (576, 1024)
 
     def mask(z):
         return cv2.resize(z.astype("uint8"), size, interpolation=cv2.INTER_NEAREST_EXACT) > 0
