@@ -99,7 +99,8 @@ def motion_scenes(
     motion_weights, plate_weights, near_weights, raft_checkpoint, reuse=False, compact=False, cover_weights=None,
     repair_edges=False, step_renderer=None, separate_occluder=False, surface_video=None, exterior_only=False,
     steady_near=None, repair_borders=True, refine=False, contour_weights=None, amounts=None,
-    keep_background=False, update_weights=None, relief_weights=None, focus=None,
+    keep_background=False, update_weights=None, relief_weights=None, relief_source="net", relief_amount=None,
+    focus=None, own_motion=None,
 ):
     """Yield one predicted Layers object per frame, independent of the requested lens settings.
 
@@ -124,6 +125,10 @@ def motion_scenes(
     scene from up to twelve frames around it (ff_update, ff_layer_motion). It needs refine.
     relief_weights gives the subject its own depth in the end (ff_relief). The lens then has
     to focus on a part of it. focus (ff_focus.Focus) reads that depth from each finished scene.
+    relief_source is net, the network's own version of the relief in the depth prior, or prior, that relief
+    as it is. relief_amount shortens it, by default to MODEST for the network and not at all for the prior.
+    own_motion, a dictionary with ratio (ff_own_motion.ratios), lets a subject that moves as one piece
+    take its relief from that motion. Its verdict on the clip is written back into it as log.
     """
     from .ff_exposure_query import ExposureQuery
     from .ff_near import NearLayer
@@ -158,9 +163,13 @@ def motion_scenes(
         update = load_update(update_weights)
     relief = None
     if relief_weights is not None:
-        from .ff_relief import MODEST, ReliefNet, Steady, apply as raise_front, predict as predict_relief
+        from .ff_relief import MODEST, ReliefNet, Steady, apply as raise_front, measured, predict as predict_relief
 
         relief = restore(ReliefNet(), relief_weights)
+        if relief_source not in ("net", "prior"):
+            raise ValueError(relief_source)
+        if relief_amount is None:
+            relief_amount = MODEST if relief_source == "net" else 1.0
     cover = None
     if cover_weights is not None:
         from .ff_motion_cover import MotionCover, proposal, sensor_inputs
@@ -170,11 +179,25 @@ def motion_scenes(
         cover = restore(MotionCover(), cover_weights)
     raft, transform = load_raft(raft_checkpoint)
     steady = Steady((raft, transform)) if relief is not None else None
+    if own_motion is not None and relief is None:
+        raise ValueError("Relief from the subject's motion needs the lens with relief")
 
     z = np.stack([resize(v) for v in disparity])
     mask = np.stack(
         [cv2.resize(v.astype("uint8"), SIZE, interpolation=cv2.INTER_NEAREST_EXACT) > 0 for v in masks]
     )
+    solved = None
+    if own_motion is not None:
+        from .ff_alpha import distance
+        from .ff_own_motion import OwnMotion
+
+        def singles(j):
+            field = torch.as_tensor(distance(mask[j]).clip(-120, 120), device="cuda").float()
+            signed = 0.8 * CONTROL_STRENGTH * (torch.as_tensor(resize(profile[j].astype("f") / 255.0), device="cuda")[None, None].float() - float(anchors[j]))
+            return measured(signed, field[None, None], RADIUS)[2][0, 0], field
+
+        solved = OwnMotion(rgb, singles, own_motion["ratio"], (raft, transform), RADIUS, **own_motion.get("options", {}))
+        own_motion["log"] = solved.log()
     store = None
     if keep_background:
         from .ff_background_store import BackgroundStore
@@ -263,7 +286,12 @@ def motion_scenes(
             field = torch.as_tensor(distance(mask[j]).clip(-120, 120), device="cuda")[None, None].float()
             signed = 0.8 * CONTROL_STRENGTH * (torch.as_tensor(guide, device="cuda")[None, None].float() - float(anchors[j]))
             shown = torch.as_tensor(x.copy(), device="cuda").permute(2, 0, 1)[None].float() / 255
-            current = raise_front(current, steady(x, predict_relief(relief, current, shown, signed, field, RADIUS, RADIUS)[0], field), MODEST)
+            if relief_source == "net":
+                height = predict_relief(relief, current, shown, signed, field, RADIUS, RADIUS)[0]
+            else:
+                height = measured(signed, field, RADIUS)[2][:, :1]
+            height = relief_amount * steady(x, height, field)
+            current = raise_front(current, height if solved is None else solved(j, height, field))
             if focus is not None:
                 focus.observe(current, field, steady.flow)
         yield j, current

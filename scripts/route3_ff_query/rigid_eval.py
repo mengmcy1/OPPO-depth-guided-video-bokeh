@@ -21,14 +21,12 @@ import numpy as np
 import torch
 
 from src.ff_alpha import distance as signed_distance
-from src.ff_background_store import agreement, pixels
 from src.ff_disparity import RADIUS as STRENGTH
-from src.ff_layer_motion import around, plane_motion, residual
 from src.ff_optical_gs import Layers
-from src.ff_query_flow import raw_flow
+from src.ff_own_motion import attempt
 from src.ff_query_inference import RADIUS, resize, restore
 from src.ff_relief import MODEST, ReliefNet, measured, predict
-from src.ff_rigid import adopted, depth, explained, scaled, solve
+from src.ff_rigid import adopted, scaled
 from src.ff_video_io import dump, read_clip
 from src.ff_video_models import dp2_disparity, load_dp2, load_raft
 from src.ff_video_priors import lens_profile
@@ -52,7 +50,8 @@ def truths(folder):
 
 
 def ratio_of(inverse, subject):
-    """Inverse depth of the scenery over that of the subject."""
+    """Inverse depth of the scenery, all of it, over that of the subject. The clips' aperture is set by the same
+    median. The official path counts only what lies behind the subject (ff_own_motion.ratios, rigid_video)."""
     return float(np.median(inverse[~subject]) / inverse[subject].mean())
 
 
@@ -78,41 +77,6 @@ def prepare(args, name, net):
     inverse = [resize(v) for v in dp2_disparity(*net[:2], large)]
     dump(out / "ratio.json", dict(found=[ratio_of(v, m) for v, m in zip(inverse, masks)], true=[ratio_of(t["disparity"], t["subject"]) for t in truth]))
     print("prepared", name, flush=True)
-
-
-def look(rgb, raft, j):
-    """Flow and trust from frame j to the frames around it."""
-    names, uv = around(j, len(rgb)), pixels(*rgb.shape[1:3], "cuda")
-    show = lambda i: cuda(rgb[i]).permute(2, 0, 1).float() / 255
-    flows, trust = {}, {}
-    for i, (f, b) in zip(names, raw_flow(*raft, rgb[j], rgb[names]).double()):
-        flows[i], trust[i] = f, agreement(show(j), show(i), f, b, uv)
-    return names, uv, flows, trust
-
-
-def attempt(rgb, raft, j, single, distance):
-    """Relief from three quarters of the frames, and what all candidates leave unexplained on the rest."""
-    names, uv, flows, trust = look(rgb, raft, j)
-    test = set(names[2::8] + names[3::8])  # both directions, near and far
-    part = lambda d, left: {i: v for i, v in d.items() if (i in test) == left}
-    rigid = solve(single, part(flows, False), part(trust, False), distance, j)
-    if rigid is None or abs(rigid.gain) < 1e-3:
-        return None
-    found = depth(rigid, part(flows, False), part(trust, False), (single - rigid.low) / rigid.gain, distance)
-    inside, plane = (distance > 3).float(), {}
-    for i in test:
-        m = plane_motion(uv, flows[i], (trust[i] * inside).float())
-        if m is not None:
-            w = trust[i] * inside
-            plane[i] = float((w * residual(uv, flows[i], m)[0].norm(dim=0).clamp(max=10)).sum() / w.sum())
-    rest = lambda d, shared=None: explained(d, part(flows, True), part(trust, True), distance, j, shared)
-    single_left, single_same, motion_left = rest(single), rest(single, rigid.shared), rest(found[0], rigid.shared)
-    both = [i for i in plane if i in single_left and i in single_same and i in motion_left]
-    if not both:
-        return None
-    mean = lambda d: float(np.mean([d[i] for i in both]))
-    row = dict(frame=j, plane=mean(plane), single=min(mean(single_left), mean(single_same)), motion=mean(motion_left), doubt=float(rigid.doubt.median()), match=rigid.match)
-    return rigid, found, row | dict(adopted=adopted(**{k: row[k] for k in ("plane", "single", "motion", "doubt", "match")}))
 
 
 def cues(profile, near, masks, j):

@@ -134,6 +134,14 @@ def run_vda(args, rgb):
         return np.load(path / "depth.npy")
 
 
+def inverse_depth(args, rgb, prior):
+    """Depth Pro 2 before quantization: zero is infinitely far, so shares of a distance can be read from it."""
+    torch.cuda.empty_cache()
+    return dp2_disparity(*load_dp2(
+        prior, dp_root=args.dp2_root or args.third_party / "ext-depthpro2", dp_weights=args.dp2_weights,
+    )[:2], rgb)
+
+
 def disparity(args, rgb):
     if args.prior == "vda":
         return run_vda(args, rgb)
@@ -161,7 +169,12 @@ def controls(args, rgb, roi):
         selected = "prepared"
     else:
         selected = args.prior
-        q = disparity(args, rgb)
+        inverse = None
+        if getattr(args, "own_motion", False) and args.prior != "vda" and not args.align_windows:
+            inverse = inverse_depth(args, rgb, args.prior)
+            q = quantize(inverse)
+        else:
+            q = disparity(args, rgb)
         point, masks, lost, gate = track_subject(
             rgb, q, roi, args.dest,
             point=args.point,
@@ -187,6 +200,14 @@ def controls(args, rgb, roi):
     else:
         lens = lens_profile(q, masks)
     profile, near, end = lens
+    if getattr(args, "own_motion", False):
+        from src.ff_own_motion import ratios
+
+        if args.prepared is not None or inverse is None:
+            inverse = inverse_depth(args, rgb, "dpL")
+        diagnostic["scenery_ratio"] = ratios(inverse, masks)
+        del inverse
+        torch.cuda.empty_cache()
     if args.prepared is None:
         np.savez_compressed(args.dest / "controls.npz", q=q, masks=masks)
 
@@ -293,6 +314,9 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
     real = getattr(args, "lens", "sharp") == "real"
     focus = chosen_part(ctrl, args) if real else None
     log["lens"] = "real" if real else "sharp"
+    own = None
+    if getattr(args, "own_motion", False) and ctrl.metadata.get("scenery_ratio"):
+        own = {"ratio": ctrl.metadata["scenery_ratio"]}
     scenes = motion_scenes(
         rgb, ctrl.disparity, ctrl.masks, ctrl.profile, ctrl.near,
         motion_weights=file(args, "motion"),
@@ -314,9 +338,12 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         contour_weights=getattr(args, "contour_weights", None),
         update_weights=getattr(args, "update_weights", None),
         relief_weights=args.relief_weights if real else None,
+        relief_source=getattr(args, "relief", "net"),
+        relief_amount=getattr(args, "relief_amount", None),
         focus=focus,
         amounts=ctrl.amount,
         keep_background=getattr(args, "keep_background", False),
+        own_motion=own,
     )
     if getattr(args, "contour_weights", None) is not None:
         log["contour"] = args.contour_weights.parent.name
@@ -334,6 +361,9 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
     else:
         scenes = ((j, scene, None if step is None else step.current, 1.0) for j, scene in scenes)
     for j, scene, patch, depth in scenes:
+        if own is not None and "own_motion" not in log:
+            log["own_motion"] = own["log"]
+            print("relief from own motion:", "used" if own["log"]["used"] else "not used", flush=True)
         if step is not None:
             step.current = patch  # a scene may have waited for the frames after it
         if scene.blocker_axes is not None:
@@ -687,7 +717,12 @@ if __name__ == "__main__":
                    help="real: the subject has depth of its own, with the focus on its near part or on --point, which is followed through the clip. sharp: all of it stays in focus, as before 2026-12-26")
     p.add_argument("--focus", type=float, nargs=2, metavar=("X", "Y"),
                    help="Part of the subject to focus on, normalized position on the first frame. Default: --point, else the near part. The subject stays the same, but what is clicked right beside it joins it, a rider for example")
+    p.add_argument("--relief", choices=["net", "prior"], default="net",
+                   help="Depth of the subject itself. net: a network's version of what the depth prior shows. prior: the prior as it is, closer to true apertures with Depth Pro 2 L")
+    p.add_argument("--relief-amount", type=float, help="Share of that relief to use, by default 0.7 for net and 1 for prior")
     p.add_argument("--relief-weights", type=Path, default=ROOT / "models/ours/relief/soft17-20261224/relief.pt")
+    p.add_argument("--own-motion", action="store_true",
+                   help="Research: a subject that moves as one piece, such as a car, takes its relief from that motion. Checked on frames kept aside, otherwise nothing changes. Adds about 6 seconds for every fourth frame")
     p.add_argument("--hold", choices=["near", "far"])
     p.add_argument("--sweep", type=int, nargs=2, metavar=("FIRST", "LAST"))
     p.add_argument("--limit", type=int)
@@ -758,6 +793,10 @@ if __name__ == "__main__":
         args.lens = "sharp"  # these were built for a flat subject
     if args.focus and args.lens == "sharp":
         p.error("--focus needs --lens real, all of a flat subject is in focus")
+    if args.relief_amount is not None and not 0 <= args.relief_amount <= 2:
+        p.error("Provide a share of the relief between 0 and 2")
+    if args.own_motion and args.lens == "sharp":
+        p.error("--own-motion needs --lens real, a flat subject has no relief")
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:
