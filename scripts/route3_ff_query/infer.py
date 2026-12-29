@@ -188,6 +188,7 @@ def controls(args, rgb, roi):
             sam_checkpoint=args.sam2_checkpoint,
             open_gaps=args.open_gaps,
             focus=part,
+            separate_focus=getattr(args, "separate_focus", False),
         )
         if gate is not None:
             diagnostic["track_gate"] = gate
@@ -731,6 +732,8 @@ if __name__ == "__main__":
                    help="real: the subject has depth of its own, with the focus on its near part or on --point, which is followed through the clip. sharp: all of it stays in focus, as before 2026-12-26")
     p.add_argument("--focus", type=float, nargs=2, metavar=("X", "Y"),
                    help="Part of the subject to focus on, normalized position on the first frame. Default: --point, else the near part. The subject stays the same, but what is clicked right beside it joins it, a rider for example")
+    p.add_argument("--separate-focus", action="store_true",
+                   help="Track an out-of-mask --focus click as a separate SAM 2 object and gate joining across frames, preventing single-object memory collapse")
     p.add_argument("--relief", choices=["net", "prior"], default="net",
                    help="Depth of the subject itself. net: a network's version of what the depth prior shows. prior: the prior as it is, closer to true apertures with Depth Pro 2 L")
     p.add_argument("--relief-amount", type=float, help="Share of that relief to use, by default 0.7 for net and 1 for prior")

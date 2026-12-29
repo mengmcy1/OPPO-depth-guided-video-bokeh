@@ -1,0 +1,1800 @@
+{
+  "date": "2026-12-29",
+  "task": "P0 portrait subject completeness & tracking stability (--separate-focus)",
+  "protocol": "formal route3_ff_query.infer, --prior dpL --lens real --hold near --scales 1 2 --limit 25",
+  "summary": {
+    "dev": {
+      "old": {
+        "ok": 10,
+        "total": 10,
+        "total_misses": 19,
+        "focus_rec": 0.8072,
+        "union_iou": 0.7588,
+        "adj_iou_min": 0.4978,
+        "bg_leak": 0.0296,
+        "sharp_1x_focus": 0.8032,
+        "sharp_2x_focus": 0.7471,
+        "sharp_2x_lower": 0.7263,
+        "elapsed_mean_s": 60.75,
+        "peak_gib_max": 6.27
+      },
+      "new": {
+        "ok": 10,
+        "total": 10,
+        "total_misses": 0,
+        "focus_rec": 0.9613,
+        "union_iou": 0.8835,
+        "adj_iou_min": 0.6019,
+        "bg_leak": 0.022,
+        "sharp_1x_focus": 0.8444,
+        "sharp_2x_focus": 0.801,
+        "sharp_2x_lower": 0.7871,
+        "elapsed_mean_s": 52.37,
+        "peak_gib_max": 6.27
+      }
+    },
+    "val": {
+      "old": {
+        "ok": 9,
+        "total": 10,
+        "total_misses": 13,
+        "focus_rec": 0.6875,
+        "union_iou": 0.6036,
+        "adj_iou_min": 0.5916,
+        "bg_leak": 0.1339,
+        "sharp_1x_focus": 0.6991,
+        "sharp_2x_focus": 0.6307,
+        "sharp_2x_lower": 0.6044,
+        "elapsed_mean_s": 50.22,
+        "peak_gib_max": 6.27
+      },
+      "new": {
+        "ok": 8,
+        "total": 10,
+        "total_misses": 0,
+        "focus_rec": 0.546,
+        "union_iou": 0.5568,
+        "adj_iou_min": 0.5865,
+        "bg_leak": 0.0204,
+        "sharp_1x_focus": 0.7474,
+        "sharp_2x_focus": 0.66,
+        "sharp_2x_lower": 0.6232,
+        "elapsed_mean_s": 50.15,
+        "peak_gib_max": 6.71
+      }
+    },
+    "reg": {
+      "old": {
+        "ok": 4,
+        "total": 4,
+        "total_misses": 0,
+        "focus_rec": 0.9688,
+        "union_iou": 0.9568,
+        "adj_iou_min": 0.769,
+        "bg_leak": 0.0127,
+        "sharp_1x_focus": 0.7622,
+        "sharp_2x_focus": 0.6898,
+        "sharp_2x_lower": 0.6731,
+        "elapsed_mean_s": 50.3,
+        "peak_gib_max": 6.71
+      },
+      "new": {
+        "ok": 4,
+        "total": 4,
+        "total_misses": 0,
+        "focus_rec": 0.9688,
+        "union_iou": 0.9568,
+        "adj_iou_min": 0.769,
+        "bg_leak": 0.0127,
+        "sharp_1x_focus": 0.7622,
+        "sharp_2x_focus": 0.6898,
+        "sharp_2x_lower": 0.6731,
+        "elapsed_mean_s": 46.48,
+        "peak_gib_max": 6.27
+      }
+    },
+    "dev_triggered_5": {
+      "old": {
+        "ok": 5,
+        "total": 5,
+        "total_misses": 19,
+        "focus_rec": 0.6625,
+        "union_iou": 0.6736,
+        "adj_iou_min": 0.4241,
+        "bg_leak": 0.0411,
+        "sharp_1x_focus": 0.764,
+        "sharp_2x_focus": 0.7044,
+        "sharp_2x_lower": 0.672,
+        "elapsed_mean_s": 61.88,
+        "peak_gib_max": 6.27
+      },
+      "new": {
+        "ok": 5,
+        "total": 5,
+        "total_misses": 0,
+        "focus_rec": 0.9707,
+        "union_iou": 0.9228,
+        "adj_iou_min": 0.6324,
+        "bg_leak": 0.0259,
+        "sharp_1x_focus": 0.8464,
+        "sharp_2x_focus": 0.8121,
+        "sharp_2x_lower": 0.7935,
+        "elapsed_mean_s": 55.61,
+        "peak_gib_max": 6.27
+      }
+    }
+  },
+  "clips": [
+    {
+      "id": "tall-cat-girl",
+      "split": "dev",
+      "orient": "tall",
+      "focus": [
+        0.62,
+        0.38
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 19,
+        "focus_iou": 0.4613,
+        "focus_rec": 0.4801,
+        "union_iou": 0.4199,
+        "union_rec": 0.4208,
+        "adj_iou_min": 0.0664,
+        "adj_iou_med": 1.0,
+        "bg_leak": 0.0048,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 69.75,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.1532,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.588,
+            "upper_sharp": 0.6762,
+            "lower_sharp": 0.5269,
+            "bg_sharp": 0.4347
+          },
+          "2x": {
+            "focus_sharp": 0.5066,
+            "upper_sharp": 0.5845,
+            "lower_sharp": 0.4558,
+            "bg_sharp": 0.3873
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.745,
+        "focus_rec": 0.9543,
+        "union_iou": 0.9553,
+        "union_rec": 0.9583,
+        "adj_iou_min": 0.8391,
+        "adj_iou_med": 0.9192,
+        "bg_leak": 0.0033,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          5,
+          5
+        ],
+        "elapsed_s": 53.64,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0636,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8506,
+            "upper_sharp": 0.8903,
+            "lower_sharp": 0.8195,
+            "bg_sharp": 0.4967
+          },
+          "2x": {
+            "focus_sharp": 0.7711,
+            "upper_sharp": 0.8344,
+            "lower_sharp": 0.7213,
+            "bg_sharp": 0.4363
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "tall-stroller",
+      "split": "dev",
+      "orient": "tall",
+      "focus": [
+        0.3669,
+        0.38
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.1437,
+        "focus_rec": 0.3153,
+        "union_iou": 0.5746,
+        "union_rec": 0.588,
+        "adj_iou_min": 0.3266,
+        "adj_iou_med": 0.5604,
+        "bg_leak": 0.0337,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 69.0,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0172,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7072,
+            "upper_sharp": 0.7175,
+            "lower_sharp": 0.6943,
+            "bg_sharp": 0.3844
+          },
+          "2x": {
+            "focus_sharp": 0.5885,
+            "upper_sharp": 0.6035,
+            "lower_sharp": 0.5698,
+            "bg_sharp": 0.3247
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.4267,
+        "focus_rec": 0.9803,
+        "union_iou": 0.84,
+        "union_rec": 0.873,
+        "adj_iou_min": 0.4278,
+        "adj_iou_med": 0.5885,
+        "bg_leak": 0.043,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          5,
+          5
+        ],
+        "elapsed_s": 55.76,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0112,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8512,
+            "upper_sharp": 0.8395,
+            "lower_sharp": 0.8672,
+            "bg_sharp": 0.3967
+          },
+          "2x": {
+            "focus_sharp": 0.8254,
+            "upper_sharp": 0.8212,
+            "lower_sharp": 0.8317,
+            "bg_sharp": 0.3381
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "tall-hike",
+      "split": "dev",
+      "orient": "tall",
+      "focus": [
+        0.7289,
+        0.393
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.5382,
+        "focus_rec": 0.5423,
+        "union_iou": 0.5382,
+        "union_rec": 0.5423,
+        "adj_iou_min": 0.5775,
+        "adj_iou_med": 0.9239,
+        "bg_leak": 0.0139,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 62.08,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0029,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8154,
+            "upper_sharp": 0.8259,
+            "lower_sharp": 0.7935,
+            "bg_sharp": 0.3536
+          },
+          "2x": {
+            "focus_sharp": 0.7723,
+            "upper_sharp": 0.8082,
+            "lower_sharp": 0.6985,
+            "bg_sharp": 0.2477
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9649,
+        "focus_rec": 0.9841,
+        "union_iou": 0.9649,
+        "union_rec": 0.9841,
+        "adj_iou_min": 0.8709,
+        "adj_iou_med": 0.9168,
+        "bg_leak": 0.0197,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          5,
+          5
+        ],
+        "elapsed_s": 49.39,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0018,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.824,
+            "upper_sharp": 0.8276,
+            "lower_sharp": 0.8173,
+            "bg_sharp": 0.3568
+          },
+          "2x": {
+            "focus_sharp": 0.8069,
+            "upper_sharp": 0.8161,
+            "lower_sharp": 0.7887,
+            "bg_sharp": 0.2508
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "tall-walking",
+      "split": "dev",
+      "orient": "tall",
+      "focus": [
+        0.65,
+        0.46
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9609,
+        "focus_rec": 0.9629,
+        "union_iou": 0.9158,
+        "union_rec": 0.9175,
+        "adj_iou_min": 0.8823,
+        "adj_iou_med": 0.9494,
+        "bg_leak": 0.002,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 65.34,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0031,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.9254,
+            "upper_sharp": 0.9366,
+            "lower_sharp": 0.9169,
+            "bg_sharp": 0.2815
+          },
+          "2x": {
+            "focus_sharp": 0.9018,
+            "upper_sharp": 0.9309,
+            "lower_sharp": 0.8789,
+            "bg_sharp": 0.237
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9609,
+        "focus_rec": 0.9629,
+        "union_iou": 0.9158,
+        "union_rec": 0.9175,
+        "adj_iou_min": 0.8823,
+        "adj_iou_med": 0.9494,
+        "bg_leak": 0.002,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 46.85,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0031,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.9254,
+            "upper_sharp": 0.9366,
+            "lower_sharp": 0.9169,
+            "bg_sharp": 0.2815
+          },
+          "2x": {
+            "focus_sharp": 0.9018,
+            "upper_sharp": 0.9309,
+            "lower_sharp": 0.8789,
+            "bg_sharp": 0.237
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "tall-dance-twirl",
+      "split": "dev",
+      "orient": "tall",
+      "focus": [
+        0.405,
+        0.165
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9429,
+        "focus_rec": 0.9681,
+        "union_iou": 0.9429,
+        "union_rec": 0.9681,
+        "adj_iou_min": 0.6007,
+        "adj_iou_med": 0.7459,
+        "bg_leak": 0.0264,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 68.93,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0154,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8472,
+            "upper_sharp": 0.8408,
+            "lower_sharp": 0.8594,
+            "bg_sharp": 0.3501
+          },
+          "2x": {
+            "focus_sharp": 0.7902,
+            "upper_sharp": 0.7943,
+            "lower_sharp": 0.7802,
+            "bg_sharp": 0.2795
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9429,
+        "focus_rec": 0.9681,
+        "union_iou": 0.9429,
+        "union_rec": 0.9681,
+        "adj_iou_min": 0.6007,
+        "adj_iou_med": 0.7459,
+        "bg_leak": 0.0264,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 51.3,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0154,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8472,
+            "upper_sharp": 0.8408,
+            "lower_sharp": 0.8594,
+            "bg_sharp": 0.3501
+          },
+          "2x": {
+            "focus_sharp": 0.7902,
+            "upper_sharp": 0.7943,
+            "lower_sharp": 0.7802,
+            "bg_sharp": 0.2795
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "tall-lucia",
+      "split": "dev",
+      "orient": "tall",
+      "focus": [
+        0.6116,
+        0.2947
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.877,
+        "focus_rec": 0.8925,
+        "union_iou": 0.877,
+        "union_rec": 0.8925,
+        "adj_iou_min": 0.7628,
+        "adj_iou_med": 0.8322,
+        "bg_leak": 0.0195,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 66.28,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.004,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8686,
+            "upper_sharp": 0.8686,
+            "lower_sharp": 0.8682,
+            "bg_sharp": 0.3094
+          },
+          "2x": {
+            "focus_sharp": 0.8335,
+            "upper_sharp": 0.8367,
+            "lower_sharp": 0.8281,
+            "bg_sharp": 0.2228
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.877,
+        "focus_rec": 0.8925,
+        "union_iou": 0.877,
+        "union_rec": 0.8925,
+        "adj_iou_min": 0.7628,
+        "adj_iou_med": 0.8322,
+        "bg_leak": 0.0195,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 50.25,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.004,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8686,
+            "upper_sharp": 0.8686,
+            "lower_sharp": 0.8682,
+            "bg_sharp": 0.3094
+          },
+          "2x": {
+            "focus_sharp": 0.8335,
+            "upper_sharp": 0.8367,
+            "lower_sharp": 0.8281,
+            "bg_sharp": 0.2228
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-horsejump-high",
+      "split": "dev",
+      "orient": "horiz",
+      "focus": [
+        0.26,
+        0.329
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.1682,
+        "focus_rec": 0.9899,
+        "union_iou": 0.9279,
+        "union_rec": 0.9688,
+        "adj_iou_min": 0.5688,
+        "adj_iou_med": 0.7766,
+        "bg_leak": 0.0434,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 54.63,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0143,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8393,
+            "upper_sharp": 0.8492,
+            "lower_sharp": 0.8189,
+            "bg_sharp": 0.2365
+          },
+          "2x": {
+            "focus_sharp": 0.8143,
+            "upper_sharp": 0.8287,
+            "lower_sharp": 0.7851,
+            "bg_sharp": 0.1724
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.1679,
+        "focus_rec": 0.9708,
+        "union_iou": 0.9221,
+        "union_rec": 0.9555,
+        "adj_iou_min": 0.5681,
+        "adj_iou_med": 0.7445,
+        "bg_leak": 0.0369,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          5,
+          5
+        ],
+        "elapsed_s": 59.49,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0134,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8354,
+            "upper_sharp": 0.8495,
+            "lower_sharp": 0.8047,
+            "bg_sharp": 0.2363
+          },
+          "2x": {
+            "focus_sharp": 0.8087,
+            "upper_sharp": 0.8298,
+            "lower_sharp": 0.764,
+            "bg_sharp": 0.1723
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-motocross-jump",
+      "split": "dev",
+      "orient": "horiz",
+      "focus": [
+        0.7306,
+        0.405
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2401,
+        "focus_rec": 0.9849,
+        "union_iou": 0.9072,
+        "union_rec": 0.9777,
+        "adj_iou_min": 0.5814,
+        "adj_iou_med": 0.7201,
+        "bg_leak": 0.1097,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 53.95,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0946,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8703,
+            "upper_sharp": 0.8667,
+            "lower_sharp": 0.8786,
+            "bg_sharp": 0.4239
+          },
+          "2x": {
+            "focus_sharp": 0.8405,
+            "upper_sharp": 0.8357,
+            "lower_sharp": 0.8508,
+            "bg_sharp": 0.3705
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2471,
+        "focus_rec": 0.964,
+        "union_iou": 0.9317,
+        "union_rec": 0.9512,
+        "adj_iou_min": 0.4563,
+        "adj_iou_med": 0.6322,
+        "bg_leak": 0.0268,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          5,
+          5
+        ],
+        "elapsed_s": 59.76,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0782,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.871,
+            "upper_sharp": 0.8685,
+            "lower_sharp": 0.8781,
+            "bg_sharp": 0.4229
+          },
+          "2x": {
+            "focus_sharp": 0.8486,
+            "upper_sharp": 0.8425,
+            "lower_sharp": 0.8618,
+            "bg_sharp": 0.373
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-bmx-trees",
+      "split": "dev",
+      "orient": "horiz",
+      "focus": [
+        0.5472,
+        0.3633
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.8895,
+        "focus_rec": 0.9596,
+        "union_iou": 0.5203,
+        "union_rec": 0.5292,
+        "adj_iou_min": 0.1129,
+        "adj_iou_med": 0.6616,
+        "bg_leak": 0.0299,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 48.23,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0547,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7919,
+            "upper_sharp": 0.7904,
+            "lower_sharp": 0.7906,
+            "bg_sharp": 0.2878
+          },
+          "2x": {
+            "focus_sharp": 0.7326,
+            "upper_sharp": 0.7268,
+            "lower_sharp": 0.7373,
+            "bg_sharp": 0.2582
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.8895,
+        "focus_rec": 0.9596,
+        "union_iou": 0.5203,
+        "union_rec": 0.5292,
+        "adj_iou_min": 0.1129,
+        "adj_iou_med": 0.6616,
+        "bg_leak": 0.0299,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 47.8,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0547,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7919,
+            "upper_sharp": 0.7904,
+            "lower_sharp": 0.7906,
+            "bg_sharp": 0.2878
+          },
+          "2x": {
+            "focus_sharp": 0.7326,
+            "upper_sharp": 0.7268,
+            "lower_sharp": 0.7373,
+            "bg_sharp": 0.2582
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-breakdance",
+      "split": "dev",
+      "orient": "horiz",
+      "focus": [
+        0.4779,
+        0.1223
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9645,
+        "focus_rec": 0.9768,
+        "union_iou": 0.9645,
+        "union_rec": 0.9768,
+        "adj_iou_min": 0.4986,
+        "adj_iou_med": 0.5992,
+        "bg_leak": 0.0127,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 49.33,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.122,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7786,
+            "upper_sharp": 0.7936,
+            "lower_sharp": 0.7743,
+            "bg_sharp": 0.1271
+          },
+          "2x": {
+            "focus_sharp": 0.6908,
+            "upper_sharp": 0.7216,
+            "lower_sharp": 0.6787,
+            "bg_sharp": 0.093
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9645,
+        "focus_rec": 0.9768,
+        "union_iou": 0.9645,
+        "union_rec": 0.9768,
+        "adj_iou_min": 0.4986,
+        "adj_iou_med": 0.5992,
+        "bg_leak": 0.0127,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 49.47,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.122,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7786,
+            "upper_sharp": 0.7936,
+            "lower_sharp": 0.7743,
+            "bg_sharp": 0.1271
+          },
+          "2x": {
+            "focus_sharp": 0.6908,
+            "upper_sharp": 0.7216,
+            "lower_sharp": 0.6787,
+            "bg_sharp": 0.093
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "tall-lady-running",
+      "split": "val",
+      "orient": "tall",
+      "focus": [
+        0.4413,
+        0.2363
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 13,
+        "focus_iou": 0.807,
+        "focus_rec": 0.8555,
+        "union_iou": 0.8048,
+        "union_rec": 0.8521,
+        "adj_iou_min": 0.1316,
+        "adj_iou_med": 1.0,
+        "bg_leak": 0.0653,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 48.68,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0393,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.9222,
+            "upper_sharp": 0.9241,
+            "lower_sharp": 0.9197,
+            "bg_sharp": 0.6238
+          },
+          "2x": {
+            "focus_sharp": 0.8897,
+            "upper_sharp": 0.8958,
+            "lower_sharp": 0.8811,
+            "bg_sharp": 0.5709
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0298,
+        "focus_rec": 0.0298,
+        "union_iou": 0.0296,
+        "union_rec": 0.0296,
+        "adj_iou_min": 0.2517,
+        "adj_iou_med": 0.5883,
+        "bg_leak": 0.0141,
+        "joined": false,
+        "focus_lost": 0,
+        "focus_consistent": [
+          0,
+          0
+        ],
+        "elapsed_s": 48.06,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0182,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8474,
+            "upper_sharp": 0.8673,
+            "lower_sharp": 0.8223,
+            "bg_sharp": 0.6106
+          },
+          "2x": {
+            "focus_sharp": 0.7472,
+            "upper_sharp": 0.7777,
+            "lower_sharp": 0.708,
+            "bg_sharp": 0.5631
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "tall-dancing",
+      "split": "val",
+      "orient": "tall",
+      "focus": [
+        0.6083,
+        0.3475
+      ],
+      "old": {
+        "status": "FAIL"
+      },
+      "new": {
+        "status": "FAIL"
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-parkour",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.655,
+        0.2067
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9425,
+        "focus_rec": 0.9963,
+        "union_iou": 0.9425,
+        "union_rec": 0.9963,
+        "adj_iou_min": 0.5711,
+        "adj_iou_med": 0.6809,
+        "bg_leak": 0.0508,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 49.33,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0312,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7663,
+            "upper_sharp": 0.7809,
+            "lower_sharp": 0.7535,
+            "bg_sharp": 0.1874
+          },
+          "2x": {
+            "focus_sharp": 0.7119,
+            "upper_sharp": 0.7425,
+            "lower_sharp": 0.6853,
+            "bg_sharp": 0.1347
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9425,
+        "focus_rec": 0.9963,
+        "union_iou": 0.9425,
+        "union_rec": 0.9963,
+        "adj_iou_min": 0.5711,
+        "adj_iou_med": 0.6809,
+        "bg_leak": 0.0508,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 48.98,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0312,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7663,
+            "upper_sharp": 0.7809,
+            "lower_sharp": 0.7535,
+            "bg_sharp": 0.1874
+          },
+          "2x": {
+            "focus_sharp": 0.7119,
+            "upper_sharp": 0.7425,
+            "lower_sharp": 0.6853,
+            "bg_sharp": 0.1347
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-rollerblade",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.173,
+        0.2715
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0157,
+        "focus_rec": 0.0926,
+        "union_iou": 0.0157,
+        "union_rec": 0.0926,
+        "adj_iou_min": 0.6136,
+        "adj_iou_med": 0.8724,
+        "bg_leak": 0.9782,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 49.73,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.46,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.2202,
+            "upper_sharp": 0.2587,
+            "lower_sharp": 0.1918,
+            "bg_sharp": 0.1725
+          },
+          "2x": {
+            "focus_sharp": 0.1706,
+            "upper_sharp": 0.2014,
+            "lower_sharp": 0.1486,
+            "bg_sharp": 0.1355
+          }
+        }
+      },
+      "new": {
+        "status": "FAIL"
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-scooter-black",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.7217,
+        0.3068
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2017,
+        "focus_rec": 0.992,
+        "union_iou": 0.9537,
+        "union_rec": 0.9777,
+        "adj_iou_min": 0.7137,
+        "adj_iou_med": 0.8556,
+        "bg_leak": 0.0266,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 47.95,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0133,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8062,
+            "upper_sharp": 0.7969,
+            "lower_sharp": 0.823,
+            "bg_sharp": 0.1628
+          },
+          "2x": {
+            "focus_sharp": 0.783,
+            "upper_sharp": 0.7714,
+            "lower_sharp": 0.8041,
+            "bg_sharp": 0.1135
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0076,
+        "focus_rec": 0.0362,
+        "union_iou": 0.7384,
+        "union_rec": 0.7494,
+        "adj_iou_min": 0.6424,
+        "adj_iou_med": 0.7728,
+        "bg_leak": 0.0217,
+        "joined": false,
+        "focus_lost": 0,
+        "focus_consistent": [
+          0,
+          0
+        ],
+        "elapsed_s": 47.71,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0166,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7934,
+            "upper_sharp": 0.8155,
+            "lower_sharp": 0.7527,
+            "bg_sharp": 0.1613
+          },
+          "2x": {
+            "focus_sharp": 0.7015,
+            "upper_sharp": 0.7138,
+            "lower_sharp": 0.6759,
+            "bg_sharp": 0.1126
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-scooter-gray",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.7592,
+        0.3735
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2467,
+        "focus_rec": 0.9929,
+        "union_iou": 0.942,
+        "union_rec": 0.9866,
+        "adj_iou_min": 0.4979,
+        "adj_iou_med": 0.8506,
+        "bg_leak": 0.0444,
+        "joined": true,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 59.11,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0144,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8096,
+            "upper_sharp": 0.8047,
+            "lower_sharp": 0.8166,
+            "bg_sharp": 0.246
+          },
+          "2x": {
+            "focus_sharp": 0.7585,
+            "upper_sharp": 0.7468,
+            "lower_sharp": 0.7749,
+            "bg_sharp": 0.1872
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2461,
+        "focus_rec": 0.9737,
+        "union_iou": 0.9361,
+        "union_rec": 0.9732,
+        "adj_iou_min": 0.4824,
+        "adj_iou_med": 0.8198,
+        "bg_leak": 0.0372,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          5,
+          5
+        ],
+        "elapsed_s": 59.86,
+        "peak_gib": 6.71,
+        "focus_blur_mean": 0.0164,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8086,
+            "upper_sharp": 0.8005,
+            "lower_sharp": 0.8201,
+            "bg_sharp": 0.2461
+          },
+          "2x": {
+            "focus_sharp": 0.7567,
+            "upper_sharp": 0.7409,
+            "lower_sharp": 0.7788,
+            "bg_sharp": 0.187
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-bike-packing",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.578,
+        0.3328
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2825,
+        "focus_rec": 0.283,
+        "union_iou": 0.1569,
+        "union_rec": 0.157,
+        "adj_iou_min": 0.5673,
+        "adj_iou_med": 0.8467,
+        "bg_leak": 0.0047,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 53.14,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0811,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.4282,
+            "upper_sharp": 0.4962,
+            "lower_sharp": 0.3196,
+            "bg_sharp": 0.164
+          },
+          "2x": {
+            "focus_sharp": 0.3018,
+            "upper_sharp": 0.3766,
+            "lower_sharp": 0.1837,
+            "bg_sharp": 0.1188
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2825,
+        "focus_rec": 0.283,
+        "union_iou": 0.1569,
+        "union_rec": 0.157,
+        "adj_iou_min": 0.5673,
+        "adj_iou_med": 0.8467,
+        "bg_leak": 0.0047,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 52.14,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0811,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.4282,
+            "upper_sharp": 0.4962,
+            "lower_sharp": 0.3196,
+            "bg_sharp": 0.164
+          },
+          "2x": {
+            "focus_sharp": 0.3018,
+            "upper_sharp": 0.3766,
+            "lower_sharp": 0.1837,
+            "bg_sharp": 0.1188
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-judo",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.4691,
+        0.138
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0095,
+        "focus_rec": 0.0212,
+        "union_iou": 0.5233,
+        "union_rec": 0.5278,
+        "adj_iou_min": 0.7907,
+        "adj_iou_med": 0.8779,
+        "bg_leak": 0.0156,
+        "joined": false,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 52.57,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0342,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7469,
+            "upper_sharp": 0.8329,
+            "lower_sharp": 0.7034,
+            "bg_sharp": 0.2767
+          },
+          "2x": {
+            "focus_sharp": 0.6089,
+            "upper_sharp": 0.7326,
+            "lower_sharp": 0.5459,
+            "bg_sharp": 0.2218
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0429,
+        "focus_rec": 0.0957,
+        "union_iou": 0.5576,
+        "union_rec": 0.5627,
+        "adj_iou_min": 0.7381,
+        "adj_iou_med": 0.8492,
+        "bg_leak": 0.0156,
+        "joined": true,
+        "focus_lost": 0,
+        "focus_consistent": [
+          4,
+          5
+        ],
+        "elapsed_s": 53.0,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0462,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7428,
+            "upper_sharp": 0.8407,
+            "lower_sharp": 0.6925,
+            "bg_sharp": 0.2778
+          },
+          "2x": {
+            "focus_sharp": 0.6089,
+            "upper_sharp": 0.745,
+            "lower_sharp": 0.5379,
+            "bg_sharp": 0.2222
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": null
+    },
+    {
+      "id": "horiz-kid-football",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.5212,
+        0.1352
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9872,
+        "focus_rec": 0.9892,
+        "union_iou": 0.8861,
+        "union_rec": 0.8878,
+        "adj_iou_min": 0.8214,
+        "adj_iou_med": 0.883,
+        "bg_leak": 0.0019,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 45.59,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0155,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7842,
+            "upper_sharp": 0.7995,
+            "lower_sharp": 0.776,
+            "bg_sharp": 0.399
+          },
+          "2x": {
+            "focus_sharp": 0.6711,
+            "upper_sharp": 0.7512,
+            "lower_sharp": 0.6326,
+            "bg_sharp": 0.3413
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9872,
+        "focus_rec": 0.9892,
+        "union_iou": 0.8861,
+        "union_rec": 0.8878,
+        "adj_iou_min": 0.8214,
+        "adj_iou_med": 0.883,
+        "bg_leak": 0.0019,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 45.17,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0155,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7842,
+            "upper_sharp": 0.7995,
+            "lower_sharp": 0.776,
+            "bg_sharp": 0.399
+          },
+          "2x": {
+            "focus_sharp": 0.6711,
+            "upper_sharp": 0.7512,
+            "lower_sharp": 0.6326,
+            "bg_sharp": 0.3413
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-schoolgirls",
+      "split": "val",
+      "orient": "horiz",
+      "focus": [
+        0.2709,
+        0.3483
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9303,
+        "focus_rec": 0.9644,
+        "union_iou": 0.2072,
+        "union_rec": 0.2079,
+        "adj_iou_min": 0.6173,
+        "adj_iou_med": 0.826,
+        "bg_leak": 0.0174,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 45.9,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0088,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8081,
+            "upper_sharp": 0.8031,
+            "lower_sharp": 0.8151,
+            "bg_sharp": 0.1085
+          },
+          "2x": {
+            "focus_sharp": 0.7811,
+            "upper_sharp": 0.7793,
+            "lower_sharp": 0.7837,
+            "bg_sharp": 0.0703
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9303,
+        "focus_rec": 0.9644,
+        "union_iou": 0.2072,
+        "union_rec": 0.2079,
+        "adj_iou_min": 0.6173,
+        "adj_iou_med": 0.826,
+        "bg_leak": 0.0174,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 46.28,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0088,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8081,
+            "upper_sharp": 0.8031,
+            "lower_sharp": 0.8151,
+            "bg_sharp": 0.1085
+          },
+          "2x": {
+            "focus_sharp": 0.7811,
+            "upper_sharp": 0.7793,
+            "lower_sharp": 0.7837,
+            "bg_sharp": 0.0703
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "tall-goat",
+      "split": "reg",
+      "orient": "tall",
+      "focus": [
+        0.6413,
+        0.3985
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9334,
+        "focus_rec": 0.9476,
+        "union_iou": 0.9334,
+        "union_rec": 0.9476,
+        "adj_iou_min": 0.6851,
+        "adj_iou_med": 0.8405,
+        "bg_leak": 0.0158,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 62.47,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0081,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8293,
+            "upper_sharp": 0.8354,
+            "lower_sharp": 0.8183,
+            "bg_sharp": 0.3941
+          },
+          "2x": {
+            "focus_sharp": 0.7846,
+            "upper_sharp": 0.7883,
+            "lower_sharp": 0.7783,
+            "bg_sharp": 0.2729
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9334,
+        "focus_rec": 0.9476,
+        "union_iou": 0.9334,
+        "union_rec": 0.9476,
+        "adj_iou_min": 0.6851,
+        "adj_iou_med": 0.8405,
+        "bg_leak": 0.0158,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 46.44,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0081,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8293,
+            "upper_sharp": 0.8354,
+            "lower_sharp": 0.8183,
+            "bg_sharp": 0.3941
+          },
+          "2x": {
+            "focus_sharp": 0.7846,
+            "upper_sharp": 0.7883,
+            "lower_sharp": 0.7783,
+            "bg_sharp": 0.2729
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-dog",
+      "split": "reg",
+      "orient": "horiz",
+      "focus": [
+        0.2194,
+        0.1585
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9586,
+        "focus_rec": 0.9715,
+        "union_iou": 0.9586,
+        "union_rec": 0.9715,
+        "adj_iou_min": 0.6157,
+        "adj_iou_med": 0.7974,
+        "bg_leak": 0.0137,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 45.59,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.2898,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.5851,
+            "upper_sharp": 0.675,
+            "lower_sharp": 0.5185,
+            "bg_sharp": 0.2988
+          },
+          "2x": {
+            "focus_sharp": 0.4841,
+            "upper_sharp": 0.5774,
+            "lower_sharp": 0.4158,
+            "bg_sharp": 0.2174
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9586,
+        "focus_rec": 0.9715,
+        "union_iou": 0.9586,
+        "union_rec": 0.9715,
+        "adj_iou_min": 0.6157,
+        "adj_iou_med": 0.7974,
+        "bg_leak": 0.0137,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 46.16,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.2898,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.5851,
+            "upper_sharp": 0.675,
+            "lower_sharp": 0.5185,
+            "bg_sharp": 0.2988
+          },
+          "2x": {
+            "focus_sharp": 0.4841,
+            "upper_sharp": 0.5774,
+            "lower_sharp": 0.4158,
+            "bg_sharp": 0.2174
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-cows",
+      "split": "reg",
+      "orient": "horiz",
+      "focus": [
+        0.4794,
+        0.3976
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9562,
+        "focus_rec": 0.963,
+        "union_iou": 0.9562,
+        "union_rec": 0.963,
+        "adj_iou_min": 0.9062,
+        "adj_iou_med": 0.9494,
+        "bg_leak": 0.0073,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 48.3,
+        "peak_gib": 6.71,
+        "focus_blur_mean": 0.0037,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8542,
+            "upper_sharp": 0.8671,
+            "lower_sharp": 0.8174,
+            "bg_sharp": 0.1813
+          },
+          "2x": {
+            "focus_sharp": 0.8035,
+            "upper_sharp": 0.8185,
+            "lower_sharp": 0.76,
+            "bg_sharp": 0.1146
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9562,
+        "focus_rec": 0.963,
+        "union_iou": 0.9562,
+        "union_rec": 0.963,
+        "adj_iou_min": 0.9062,
+        "adj_iou_med": 0.9494,
+        "bg_leak": 0.0073,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 47.33,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0037,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8542,
+            "upper_sharp": 0.8671,
+            "lower_sharp": 0.8174,
+            "bg_sharp": 0.1813
+          },
+          "2x": {
+            "focus_sharp": 0.8035,
+            "upper_sharp": 0.8185,
+            "lower_sharp": 0.76,
+            "bg_sharp": 0.1146
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    },
+    {
+      "id": "horiz-camel",
+      "split": "reg",
+      "orient": "horiz",
+      "focus": [
+        0.5753,
+        0.3346
+      ],
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9792,
+        "focus_rec": 0.993,
+        "union_iou": 0.9792,
+        "union_rec": 0.993,
+        "adj_iou_min": 0.8689,
+        "adj_iou_med": 0.9052,
+        "bg_leak": 0.0141,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 44.83,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0051,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7802,
+            "upper_sharp": 0.7554,
+            "lower_sharp": 0.8102,
+            "bg_sharp": 0.159
+          },
+          "2x": {
+            "focus_sharp": 0.6871,
+            "upper_sharp": 0.6449,
+            "lower_sharp": 0.7382,
+            "bg_sharp": 0.1125
+          }
+        }
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9792,
+        "focus_rec": 0.993,
+        "union_iou": 0.9792,
+        "union_rec": 0.993,
+        "adj_iou_min": 0.8689,
+        "adj_iou_med": 0.9052,
+        "bg_leak": 0.0141,
+        "joined": null,
+        "focus_lost": null,
+        "focus_consistent": null,
+        "elapsed_s": 46.0,
+        "peak_gib": 6.27,
+        "focus_blur_mean": 0.0051,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7802,
+            "upper_sharp": 0.7554,
+            "lower_sharp": 0.8102,
+            "bg_sharp": 0.159
+          },
+          "2x": {
+            "focus_sharp": 0.6871,
+            "upper_sharp": 0.6449,
+            "lower_sharp": 0.7382,
+            "bg_sharp": 0.1125
+          }
+        }
+      },
+      "unchanged_f12_maxdiff": 0
+    }
+  ]
+}

@@ -98,6 +98,50 @@ def track(net, path, rgb, point):
     return masks, lost.tolist()
 
 
+def track_multi(net, path, rgb, prompts):
+    """Track multiple independent objects in one SAM 2 video pass so their memories do not collide."""
+    with (
+        tempfile.TemporaryDirectory(dir=path) as temp,
+        torch.autocast("cuda", dtype=torch.bfloat16),
+    ):
+        for i, frame in enumerate(rgb):
+            if not cv2.imwrite(
+                str(Path(temp) / f"{i:06}.jpg"), frame[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 98]
+            ):
+                raise OSError(temp)
+        state = net.init_state(temp, offload_video_to_cpu=True)
+        for obj_id, point in prompts.items():
+            points = np.asarray(point, dtype="f")
+            if points.shape == (2,):
+                points = points[None]
+            if points.ndim != 2 or points.shape[1] != 2 or not len(points):
+                raise ValueError("Expected one or more XY points")
+            net.add_new_points_or_box(
+                state,
+                frame_idx=0,
+                obj_id=int(obj_id),
+                points=points,
+                labels=np.ones(len(points), "i"),
+            )
+        values = {int(oid): {} for oid in prompts}
+        for j, ids, logits in net.propagate_in_video(state):
+            for idx, oid in enumerate(ids):
+                values[int(oid)][j] = (logits[idx, 0] > 0).cpu().numpy()
+        net.reset_state(state)
+    results = {}
+    for oid in prompts:
+        masks = np.stack([values[int(oid)][j] for j in range(len(rgb))])
+        if masks.shape != rgb.shape[:3]:
+            raise ValueError(masks.shape)
+        detected = np.flatnonzero(masks.any((1, 2)))
+        lost = np.flatnonzero(~masks.any((1, 2)))
+        if len(detected):
+            for j in lost:
+                masks[j] = masks[detected[np.argmin(abs(detected - j))]]
+        results[int(oid)] = (masks, lost.tolist())
+    return results
+
+
 def grown(old, new, q, *, reach=15, keep=0.8, share=0.5):
     """Whether a subject tracked with one more click is still the same thing with a part added, a rider for example.
 
@@ -112,8 +156,59 @@ def grown(old, new, q, *, reach=15, keep=0.8, share=0.5):
     return bool((near & part).any()) and abs(other - own) <= share * abs(own - far)
 
 
+def join_focus_object(net, work_dir, rgb, q, base_point, base_masks, base_lost, focus_xy):
+    """Track an out-of-mask focus click as a separate SAM 2 object and gate joining across frames."""
+    from .ff_subject_vote import spans_frame
+
+    x, y = focus_xy
+    n = len(rgb)
+    max_lost = max(2, n // 5)
+    tracked = track_multi(net, work_dir, rgb, {1: [[x, y]], 2: base_point})
+    m_focus, lost_focus = tracked[1]
+    m_auto, lost_auto = tracked[2]
+    if len(lost_auto) > max(len(base_lost) + 2, max_lost):
+        # Keep the clean base track if competition unexpectedly degraded it.
+        m_auto, lost_auto = base_masks, base_lost
+        m_focus, lost_focus = track_multi(net, work_dir, rgb, {1: [[x, y]]})[1]
+
+    hit0 = bool(m_focus[0, y, x])
+    part0, rest0 = m_focus[0] & ~m_auto[0], ~(m_focus[0] | m_auto[0])
+    far_bg = bool(part0.any() and rest0.any() and np.median(q[0][part0]) < np.median(q[0][rest0]))
+    bg_span = bool(far_bg and spans_frame(m_focus)) if m_focus.any() else False
+    focus_ok = hit0 and not bg_span and len(lost_focus) <= max_lost
+    first_ok = focus_ok and grown(m_auto[0], m_auto[0] | m_focus[0], q[0])
+
+    sample_ids = np.unique(np.linspace(0, n - 1, min(5, n)).round().astype(int))
+    lost_f_set, lost_a_set = set(lost_focus), set(lost_auto)
+    passed, checked = 0, 0
+    if first_ok:
+        for j in sample_ids:
+            if int(j) in lost_f_set or int(j) in lost_a_set:
+                continue
+            checked += 1
+            contained = m_auto[j].any() and (m_focus[j] & m_auto[j]).sum() >= 0.5 * m_auto[j].sum()
+            if contained or grown(m_auto[j], m_auto[j] | m_focus[j], q[j]):
+                passed += 1
+    temporal_ok = first_ok and checked > 0 and passed >= max(1, (checked + 1) // 2)
+    info = {
+        "focus_mode": "separate",
+        "focus_part_joined": bool(temporal_ok),
+        "focus_lost": len(lost_focus),
+        "auto_lost": len(lost_auto),
+        "focus_spans_frame": bg_span,
+        "focus_consistent": [int(passed), int(checked)],
+    }
+    if not temporal_ok:
+        return base_point, base_masks, base_lost, info
+    clicks = [*np.reshape(base_point, (-1, 2)).tolist(), [x, y]]
+    combined = m_focus | m_auto
+    combined_lost = sorted(lost_f_set & lost_a_set)
+    return clicks, combined, combined_lost, info
+
+
 def track_subject(
-    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint, open_gaps=False, focus=None
+    rgb, q, roi, work_dir, *, point, subject, dino_repo, dino_checkpoint, sam_bundle, sam_checkpoint,
+    open_gaps=False, focus=None, separate_focus=False,
 ):
     """Select a prompt once, then track with a single SAM2 predictor for this clip.
 
@@ -122,6 +217,8 @@ def track_subject(
 
     focus, in pixels of the first frame, is where the lens will focus. If it lies beside the
     subject, on a rider when the motorcycle was chosen, both are tracked as one.
+    With separate_focus, an out-of-mask focus click is tracked as a separate SAM 2 object
+    and gated across frames before joining, avoiding single-object memory collapse.
     """
     automatic = point is None
     point = select_point(
@@ -164,12 +261,18 @@ def track_subject(
     if focus is not None:
         x, y = (min(max(int(v), 0), n - 1) for v, n in zip(focus, masks.shape[:0:-1]))
         if not masks[0, y, x]:
-            clicks = [*np.reshape(point, (-1, 2)).tolist(), [x, y]]
-            larger, missed = run(instance, clicks)
-            joined = bool(larger[0, y, x]) and grown(masks[0], larger[0], q[0])
-            if joined:
-                point, masks, lost = clicks, larger, missed
-            gate = {**(gate or {}), "focus_part_joined": joined}
+            if separate_focus:
+                point, masks, lost, f_info = join_focus_object(
+                    instance, work_dir, rgb, q, point, masks, lost, (x, y)
+                )
+                gate = {**(gate or {}), **f_info}
+            else:
+                clicks = [*np.reshape(point, (-1, 2)).tolist(), [x, y]]
+                larger, missed = run(instance, clicks)
+                joined = bool(larger[0, y, x]) and grown(masks[0], larger[0], q[0])
+                if joined:
+                    point, masks, lost = clicks, larger, missed
+                gate = {**(gate or {}), "focus_part_joined": joined}
     if open_gaps:
         from .ff_track_openings import reopen
 
