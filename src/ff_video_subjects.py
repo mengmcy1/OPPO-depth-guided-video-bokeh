@@ -142,22 +142,42 @@ def track_multi(net, path, rgb, prompts):
     return results
 
 
-def grown(old, new, q, *, reach=15, keep=0.8, share=0.5):
+def grown(old, new, q, *, reach=15, keep=0.8, share=0.5, behind_only=False):
     """Whether a subject tracked with one more click is still the same thing with a part added, a rider for example.
 
     It has to cover the old one, and what came on top touches it and stands at its distance. All are
     single frames, q the disparity in bytes. share is of the step from the subject to the scenery.
+    With behind_only=True, the scenery reference uses pixels farther than the subject so nearer
+    indoor clutter (e.g. tables) does not collapse the depth step.
     """
     part, rest = new & ~old, ~(new | old)
     if not old.any() or not part.any() or not rest.any() or (new & old).sum() < keep * old.sum():
         return False
     near = cv2.dilate(old.astype("uint8"), np.ones((2 * reach + 1,) * 2, "uint8")) > 0
-    own, other, far = (float(np.median(q[v])) for v in (old, part, rest))
+    own, other = float(np.median(q[old])), float(np.median(q[part]))
+    if behind_only:
+        behind = rest & (q < min(own, other))
+        far = float(np.median(q[behind])) if behind.sum() >= 64 else float(np.median(q[rest]))
+    else:
+        far = float(np.median(q[rest]))
     return bool((near & part).any()) and abs(other - own) <= share * abs(own - far)
 
 
 def join_focus_object(net, work_dir, rgb, q, base_point, base_masks, base_lost, focus_xy):
-    """Track an out-of-mask focus click as a separate SAM 2 object and gate joining across frames."""
+    """Track an out-of-mask focus click with user-intent priority and temporal gating.
+
+    Priority order when --focus lies outside the automatic subject:
+    1. Track focus object (obj_id=1) and automatic object (obj_id=2) with separate SAM 2 memories.
+    2. If the focus object is a reliable foreground entity contacting/near the auto subject across
+       frames, return their union (avoiding single-ID memory conflict).
+    3. If the focus object is a small disconnected part (e.g. a helmet separated from a scooter by
+       the rider's torso), try a single-ID merged proposal and accept it only if temporally stable
+       and free from background swallowing.
+    4. If the focus object is a clear foreground object (not farther than the auto subject and not
+       spanning distant background), prioritize the user-clicked focus object rather than silently
+       falling back to a mistaken automatic subject.
+    5. Otherwise reject (keeping background/bystander clicks out of the subject).
+    """
     from .ff_subject_vote import spans_frame
 
     x, y = focus_xy
@@ -173,10 +193,17 @@ def join_focus_object(net, work_dir, rgb, q, base_point, base_masks, base_lost, 
 
     hit0 = bool(m_focus[0, y, x])
     part0, rest0 = m_focus[0] & ~m_auto[0], ~(m_focus[0] | m_auto[0])
-    far_bg = bool(part0.any() and rest0.any() and np.median(q[0][part0]) < np.median(q[0][rest0]))
+    q_f = float(np.median(q[0][m_focus[0]])) if m_focus[0].any() else 0.0
+    q_a = float(np.median(q[0][m_auto[0]])) if m_auto[0].any() else 0.0
+    q_rest_all = float(np.median(q[0][rest0])) if rest0.any() else 0.0
+    behind0 = rest0 & (q[0] < min(q_f, q_a))
+    q_bg = float(np.median(q[0][behind0])) if behind0.sum() >= 64 else q_rest_all
+    far_bg = bool(part0.any() and rest0.any() and float(np.median(q[0][part0])) < q_rest_all)
     bg_span = bool(far_bg and spans_frame(m_focus)) if m_focus.any() else False
-    focus_ok = hit0 and not bg_span and len(lost_focus) <= max_lost
-    first_ok = focus_ok and grown(m_auto[0], m_auto[0] | m_focus[0], q[0])
+    # Reject clicks that clearly lie behind the foreground subject (background or distant bystanders).
+    behind_auto = bool(m_auto[0].any() and m_focus[0].any() and (q_a - q_f) > 0.5 * max(abs(q_a - q_bg), 10.0))
+    focus_ok = hit0 and not bg_span and not behind_auto and len(lost_focus) <= max_lost
+    first_ok = focus_ok and grown(m_auto[0], m_auto[0] | m_focus[0], q[0], behind_only=True)
 
     sample_ids = np.unique(np.linspace(0, n - 1, min(5, n)).round().astype(int))
     lost_f_set, lost_a_set = set(lost_focus), set(lost_auto)
@@ -187,23 +214,61 @@ def join_focus_object(net, work_dir, rgb, q, base_point, base_masks, base_lost, 
                 continue
             checked += 1
             contained = m_auto[j].any() and (m_focus[j] & m_auto[j]).sum() >= 0.5 * m_auto[j].sum()
-            if contained or grown(m_auto[j], m_auto[j] | m_focus[j], q[j]):
+            if contained or grown(m_auto[j], m_auto[j] | m_focus[j], q[j], behind_only=True):
                 passed += 1
     temporal_ok = first_ok and checked > 0 and passed >= max(1, (checked + 1) // 2)
     info = {
         "focus_mode": "separate",
         "focus_part_joined": bool(temporal_ok),
+        "focus_action": "separate_union" if temporal_ok else "rejected",
         "focus_lost": len(lost_focus),
         "auto_lost": len(lost_auto),
         "focus_spans_frame": bg_span,
         "focus_consistent": [int(passed), int(checked)],
     }
-    if not temporal_ok:
-        return base_point, base_masks, base_lost, info
     clicks = [*np.reshape(base_point, (-1, 2)).tolist(), [x, y]]
-    combined = m_focus | m_auto
-    combined_lost = sorted(lost_f_set & lost_a_set)
-    return clicks, combined, combined_lost, info
+    if temporal_ok:
+        combined = m_focus | m_auto
+        combined_lost = sorted(lost_f_set & lost_a_set)
+        return clicks, combined, combined_lost, info
+
+    # Fallback 1: small disconnected part (e.g. helmet on a rider) -> try single-ID merged proposal
+    # only if temporally reliable and free from background swallowing.
+    area_f0 = float(m_focus[0].mean()) if m_focus[0].any() else 0.0
+    if focus_ok and area_f0 < 0.02:
+        merged, lost_m = track_multi(net, work_dir, rgb, {1: clicks})[1]
+        m_ok = (
+            bool(merged[0, y, x])
+            and len(lost_m) <= max(1, n // 10)
+            and float(merged.mean()) < 0.75
+            and not spans_frame(merged)
+            and grown(base_masks[0], merged[0], q[0], behind_only=True)
+        )
+        if m_ok:
+            lost_m_set = set(lost_m)
+            mp, mc = 0, 0
+            for j in sample_ids:
+                if int(j) in lost_m_set or int(j) in set(base_lost):
+                    continue
+                mc += 1
+                if (merged[j] & base_masks[j]).sum() >= 0.5 * max(1, base_masks[j].sum()):
+                    mp += 1
+            if mc > 0 and mp >= max(1, (mc + 1) // 2):
+                info.update(
+                    focus_part_joined=True,
+                    focus_action="merged_fallback",
+                    merged_lost=len(lost_m),
+                    focus_consistent=[int(mp), int(mc)],
+                )
+                return clicks, merged, lost_m, info
+
+    # Fallback 2: user explicitly clicked a clear foreground subject (nearer than or at the auto
+    # subject's depth and clearly in front of the background) when auto picked a wrong/distant object.
+    if focus_ok and area_f0 >= 0.002 and area_f0 < 0.85 and q_f >= q_a - 2.0 and q_f > q_bg + 5.0:
+        info.update(focus_part_joined=True, focus_action="focus_priority")
+        return [[x, y]], m_focus, lost_focus, info
+
+    return base_point, base_masks, base_lost, info
 
 
 def track_subject(

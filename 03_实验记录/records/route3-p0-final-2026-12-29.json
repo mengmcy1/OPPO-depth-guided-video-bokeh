@@ -1,0 +1,812 @@
+{
+  "date": "2026-12-29",
+  "stage": "Stage A: P0 portrait subject completeness final wrap-up (--separate-focus, opt-in)",
+  "changes": [
+    "grown(..., behind_only=True) uses scenery behind the subject to resist indoor foreground clutter",
+    "user-clicked reliable foreground object prioritized over mistaken automatic subject",
+    "small disconnected part (e.g. helmet) falls back to temporally gated single-ID merged proposal"
+  ],
+  "negative_background_bystander_tests": {
+    "total": 5,
+    "rejected": 5,
+    "cases": [
+      "stroller-bg-window",
+      "hike-bg-mountain",
+      "walking-bg-woman",
+      "walking-bg-building",
+      "lucia-bg-tree"
+    ]
+  },
+  "fresh_10_unseen_paired": {
+    "total": 10,
+    "old_ok": 9,
+    "new_ok": 9,
+    "paired_n": 9,
+    "old_failed": [
+      "fresh-crossing"
+    ],
+    "new_failed": [
+      "fresh-crossing"
+    ],
+    "old_paired": {
+      "total_misses": 0,
+      "focus_rec": 0.8854,
+      "union_iou": 0.7481,
+      "adj_min": 0.5122,
+      "bg_leak": 0.0895,
+      "sharp_1x_focus": 0.7907,
+      "sharp_2x_focus": 0.7422,
+      "sharp_2x_lower": 0.7161,
+      "sharp_2x_bg": 0.1684
+    },
+    "new_paired": {
+      "total_misses": 0,
+      "focus_rec": 0.8847,
+      "union_iou": 0.7474,
+      "adj_min": 0.5117,
+      "bg_leak": 0.0898,
+      "sharp_1x_focus": 0.7906,
+      "sharp_2x_focus": 0.742,
+      "sharp_2x_lower": 0.716,
+      "sharp_2x_bg": 0.1685
+    }
+  },
+  "prior_val_10_rechecked_paired": {
+    "total": 10,
+    "old_ok": 9,
+    "new_ok": 9,
+    "paired_n": 8,
+    "old_failed": [
+      "tall-dancing"
+    ],
+    "new_failed": [
+      "horiz-rollerblade"
+    ],
+    "old_paired": {
+      "total_misses": 13,
+      "focus_rec": 0.7618,
+      "union_iou": 0.6771,
+      "adj_min": 0.5889,
+      "bg_leak": 0.0283,
+      "sharp_1x_focus": 0.759,
+      "sharp_2x_focus": 0.6883,
+      "sharp_2x_lower": 0.6614,
+      "sharp_2x_bg": 0.2198
+    },
+    "new_paired": {
+      "total_misses": 0,
+      "focus_rec": 0.6781,
+      "union_iou": 0.5962,
+      "adj_min": 0.6537,
+      "bg_leak": 0.021,
+      "sharp_1x_focus": 0.7535,
+      "sharp_2x_focus": 0.6762,
+      "sharp_2x_lower": 0.6459,
+      "sharp_2x_bg": 0.2183
+    }
+  },
+  "per_clip": [
+    {
+      "id": "fresh-bmx-bumps",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.4074,
+        "focus_rec": 0.9906,
+        "union_iou": 0.6415,
+        "adj_min": 0.4196,
+        "bg_leak": 0.3544,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.852,
+            "lower_sharp": 0.8423,
+            "bg_sharp": 0.2265
+          },
+          "2x": {
+            "focus_sharp": 0.8183,
+            "lower_sharp": 0.796,
+            "bg_sharp": 0.1778
+          }
+        },
+        "elapsed_s": 53.31
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.4074,
+        "focus_rec": 0.9906,
+        "union_iou": 0.6415,
+        "adj_min": 0.4196,
+        "bg_leak": 0.3544,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.852,
+            "lower_sharp": 0.8423,
+            "bg_sharp": 0.2265
+          },
+          "2x": {
+            "focus_sharp": 0.8183,
+            "lower_sharp": 0.796,
+            "bg_sharp": 0.1778
+          }
+        },
+        "elapsed_s": 52.37
+      }
+    },
+    {
+      "id": "fresh-horsejump-low",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.1369,
+        "focus_rec": 0.984,
+        "union_iou": 0.8635,
+        "adj_min": 0.6264,
+        "bg_leak": 0.032,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8399,
+            "lower_sharp": 0.8374,
+            "bg_sharp": 0.2174
+          },
+          "2x": {
+            "focus_sharp": 0.8181,
+            "lower_sharp": 0.8134,
+            "bg_sharp": 0.1526
+          }
+        },
+        "elapsed_s": 50.43
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.1361,
+        "focus_rec": 0.9776,
+        "union_iou": 0.8575,
+        "adj_min": 0.6216,
+        "bg_leak": 0.0347,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": "separate_union",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8385,
+            "lower_sharp": 0.8362,
+            "bg_sharp": 0.2175
+          },
+          "2x": {
+            "focus_sharp": 0.8164,
+            "lower_sharp": 0.8125,
+            "bg_sharp": 0.1527
+          }
+        },
+        "elapsed_s": 51.73
+      }
+    },
+    {
+      "id": "fresh-motocross-bumps",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.4517,
+        "focus_rec": 0.9979,
+        "union_iou": 0.9379,
+        "adj_min": 0.5911,
+        "bg_leak": 0.0451,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8238,
+            "lower_sharp": 0.8401,
+            "bg_sharp": 0.2926
+          },
+          "2x": {
+            "focus_sharp": 0.8025,
+            "lower_sharp": 0.8213,
+            "bg_sharp": 0.2276
+          }
+        },
+        "elapsed_s": 50.54
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.4517,
+        "focus_rec": 0.9979,
+        "union_iou": 0.9379,
+        "adj_min": 0.5911,
+        "bg_leak": 0.0451,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8238,
+            "lower_sharp": 0.8401,
+            "bg_sharp": 0.2926
+          },
+          "2x": {
+            "focus_sharp": 0.8025,
+            "lower_sharp": 0.8213,
+            "bg_sharp": 0.2276
+          }
+        },
+        "elapsed_s": 51.97
+      }
+    },
+    {
+      "id": "fresh-motorbike",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.5689,
+        "focus_rec": 0.9613,
+        "union_iou": 0.8459,
+        "adj_min": 0.2735,
+        "bg_leak": 0.1167,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8219,
+            "lower_sharp": 0.8263,
+            "bg_sharp": 0.214
+          },
+          "2x": {
+            "focus_sharp": 0.7946,
+            "lower_sharp": 0.799,
+            "bg_sharp": 0.1645
+          }
+        },
+        "elapsed_s": 47.26
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.5689,
+        "focus_rec": 0.9613,
+        "union_iou": 0.8459,
+        "adj_min": 0.2735,
+        "bg_leak": 0.1167,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8219,
+            "lower_sharp": 0.8263,
+            "bg_sharp": 0.214
+          },
+          "2x": {
+            "focus_sharp": 0.7946,
+            "lower_sharp": 0.799,
+            "bg_sharp": 0.1645
+          }
+        },
+        "elapsed_s": 47.58
+      }
+    },
+    {
+      "id": "fresh-dance-jump",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.8982,
+        "focus_rec": 0.9649,
+        "union_iou": 0.8982,
+        "adj_min": 0.6719,
+        "bg_leak": 0.0773,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8193,
+            "lower_sharp": 0.8137,
+            "bg_sharp": 0.2468
+          },
+          "2x": {
+            "focus_sharp": 0.727,
+            "lower_sharp": 0.7014,
+            "bg_sharp": 0.1883
+          }
+        },
+        "elapsed_s": 48.07
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.8982,
+        "focus_rec": 0.9649,
+        "union_iou": 0.8982,
+        "adj_min": 0.6719,
+        "bg_leak": 0.0773,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8193,
+            "lower_sharp": 0.8137,
+            "bg_sharp": 0.2468
+          },
+          "2x": {
+            "focus_sharp": 0.727,
+            "lower_sharp": 0.7014,
+            "bg_sharp": 0.1883
+          }
+        },
+        "elapsed_s": 47.96
+      }
+    },
+    {
+      "id": "fresh-mbike-trick",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0508,
+        "focus_rec": 0.1359,
+        "union_iou": 0.5522,
+        "adj_min": 0.4124,
+        "bg_leak": 0.0779,
+        "dist_f0_px": 7.1,
+        "joined": false,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.6308,
+            "lower_sharp": 0.5593,
+            "bg_sharp": 0.1941
+          },
+          "2x": {
+            "focus_sharp": 0.5425,
+            "lower_sharp": 0.462,
+            "bg_sharp": 0.1324
+          }
+        },
+        "elapsed_s": 46.8
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0508,
+        "focus_rec": 0.1359,
+        "union_iou": 0.5522,
+        "adj_min": 0.4124,
+        "bg_leak": 0.0779,
+        "dist_f0_px": 7.1,
+        "joined": false,
+        "action": "rejected",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.6308,
+            "lower_sharp": 0.5593,
+            "bg_sharp": 0.1941
+          },
+          "2x": {
+            "focus_sharp": 0.5425,
+            "lower_sharp": 0.462,
+            "bg_sharp": 0.1324
+          }
+        },
+        "elapsed_s": 50.07
+      }
+    },
+    {
+      "id": "fresh-snowboard",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9136,
+        "focus_rec": 0.9638,
+        "union_iou": 0.8707,
+        "adj_min": 0.5021,
+        "bg_leak": 0.0031,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8011,
+            "lower_sharp": 0.7584,
+            "bg_sharp": 0.1297
+          },
+          "2x": {
+            "focus_sharp": 0.7287,
+            "lower_sharp": 0.6639,
+            "bg_sharp": 0.0887
+          }
+        },
+        "elapsed_s": 44.91
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9136,
+        "focus_rec": 0.9638,
+        "union_iou": 0.8707,
+        "adj_min": 0.5021,
+        "bg_leak": 0.0031,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": "merged_fallback",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8011,
+            "lower_sharp": 0.7584,
+            "bg_sharp": 0.1297
+          },
+          "2x": {
+            "focus_sharp": 0.7287,
+            "lower_sharp": 0.6639,
+            "bg_sharp": 0.0887
+          }
+        },
+        "elapsed_s": 47.66
+      }
+    },
+    {
+      "id": "fresh-skate-park",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.8671,
+        "focus_rec": 0.9958,
+        "union_iou": 0.8937,
+        "adj_min": 0.4666,
+        "bg_leak": 0.0764,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.697,
+            "lower_sharp": 0.6959,
+            "bg_sharp": 0.2341
+          },
+          "2x": {
+            "focus_sharp": 0.6553,
+            "lower_sharp": 0.6479,
+            "bg_sharp": 0.1733
+          }
+        },
+        "elapsed_s": 50.54
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.8671,
+        "focus_rec": 0.9958,
+        "union_iou": 0.8937,
+        "adj_min": 0.4666,
+        "bg_leak": 0.0764,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.697,
+            "lower_sharp": 0.6959,
+            "bg_sharp": 0.2341
+          },
+          "2x": {
+            "focus_sharp": 0.6553,
+            "lower_sharp": 0.6479,
+            "bg_sharp": 0.1733
+          }
+        },
+        "elapsed_s": 49.64
+      }
+    },
+    {
+      "id": "fresh-boxing-fisheye",
+      "split": "fresh",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9512,
+        "focus_rec": 0.9743,
+        "union_iou": 0.2292,
+        "adj_min": 0.6466,
+        "bg_leak": 0.0222,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8306,
+            "lower_sharp": 0.8045,
+            "bg_sharp": 0.2757
+          },
+          "2x": {
+            "focus_sharp": 0.7928,
+            "lower_sharp": 0.7397,
+            "bg_sharp": 0.2108
+          }
+        },
+        "elapsed_s": 53.58
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9512,
+        "focus_rec": 0.9743,
+        "union_iou": 0.2292,
+        "adj_min": 0.6466,
+        "bg_leak": 0.0222,
+        "dist_f0_px": 0.0,
+        "joined": null,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8306,
+            "lower_sharp": 0.8045,
+            "bg_sharp": 0.2757
+          },
+          "2x": {
+            "focus_sharp": 0.7928,
+            "lower_sharp": 0.7397,
+            "bg_sharp": 0.2108
+          }
+        },
+        "elapsed_s": 53.28
+      }
+    },
+    {
+      "id": "fresh-crossing",
+      "split": "fresh",
+      "old": {
+        "status": "FAIL"
+      },
+      "new": {
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "tall-lady-running",
+      "split": "val_recheck",
+      "old": {
+        "status": "OK",
+        "miss": 13,
+        "focus_iou": 0.807,
+        "focus_rec": 0.8555,
+        "union_iou": 0.8048,
+        "adj_min": 0.1316,
+        "bg_leak": 0.0653,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.9222,
+            "lower_sharp": 0.9197,
+            "bg_sharp": 0.6238
+          },
+          "2x": {
+            "focus_sharp": 0.8897,
+            "lower_sharp": 0.8811,
+            "bg_sharp": 0.5709
+          }
+        },
+        "elapsed_s": 48.68
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.1302,
+        "focus_rec": 0.1304,
+        "union_iou": 0.1294,
+        "adj_min": 0.7183,
+        "bg_leak": 0.0138,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": "separate_union",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8835,
+            "lower_sharp": 0.8673,
+            "bg_sharp": 0.6086
+          },
+          "2x": {
+            "focus_sharp": 0.7947,
+            "lower_sharp": 0.761,
+            "bg_sharp": 0.5584
+          }
+        },
+        "elapsed_s": 48.68
+      }
+    },
+    {
+      "id": "horiz-scooter-black",
+      "split": "val_recheck",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2017,
+        "focus_rec": 0.992,
+        "union_iou": 0.9537,
+        "adj_min": 0.7137,
+        "bg_leak": 0.0266,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8062,
+            "lower_sharp": 0.823,
+            "bg_sharp": 0.1628
+          },
+          "2x": {
+            "focus_sharp": 0.783,
+            "lower_sharp": 0.8041,
+            "bg_sharp": 0.1135
+          }
+        },
+        "elapsed_s": 47.95
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.2017,
+        "focus_rec": 0.992,
+        "union_iou": 0.9537,
+        "adj_min": 0.7137,
+        "bg_leak": 0.0266,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": "merged_fallback",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8062,
+            "lower_sharp": 0.823,
+            "bg_sharp": 0.1628
+          },
+          "2x": {
+            "focus_sharp": 0.783,
+            "lower_sharp": 0.8041,
+            "bg_sharp": 0.1135
+          }
+        },
+        "elapsed_s": 50.12
+      }
+    },
+    {
+      "id": "horiz-rollerblade",
+      "split": "val_recheck",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0157,
+        "focus_rec": 0.0926,
+        "union_iou": 0.0157,
+        "adj_min": 0.6136,
+        "bg_leak": 0.9782,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.2202,
+            "lower_sharp": 0.1918,
+            "bg_sharp": 0.1725
+          },
+          "2x": {
+            "focus_sharp": 0.1706,
+            "lower_sharp": 0.1486,
+            "bg_sharp": 0.1355
+          }
+        },
+        "elapsed_s": 49.73
+      },
+      "new": {
+        "status": "FAIL"
+      }
+    },
+    {
+      "id": "horiz-judo",
+      "split": "val_recheck",
+      "old": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0095,
+        "focus_rec": 0.0212,
+        "union_iou": 0.5233,
+        "adj_min": 0.7907,
+        "bg_leak": 0.0156,
+        "dist_f0_px": 14.8,
+        "joined": false,
+        "action": null,
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7469,
+            "lower_sharp": 0.7034,
+            "bg_sharp": 0.2767
+          },
+          "2x": {
+            "focus_sharp": 0.6089,
+            "lower_sharp": 0.5459,
+            "bg_sharp": 0.2218
+          }
+        },
+        "elapsed_s": 52.57
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.0429,
+        "focus_rec": 0.0957,
+        "union_iou": 0.5576,
+        "adj_min": 0.7381,
+        "bg_leak": 0.0156,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": "separate_union",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.7428,
+            "lower_sharp": 0.6925,
+            "bg_sharp": 0.2778
+          },
+          "2x": {
+            "focus_sharp": 0.6089,
+            "lower_sharp": 0.5379,
+            "bg_sharp": 0.2222
+          }
+        },
+        "elapsed_s": 53.77
+      }
+    },
+    {
+      "id": "tall-dancing",
+      "split": "val_recheck",
+      "old": {
+        "status": "FAIL"
+      },
+      "new": {
+        "status": "OK",
+        "miss": 0,
+        "focus_iou": 0.9409,
+        "focus_rec": 0.9595,
+        "union_iou": 0.4083,
+        "adj_min": 0.56,
+        "bg_leak": 0.0207,
+        "dist_f0_px": 0.0,
+        "joined": true,
+        "action": "focus_priority",
+        "render": {
+          "1x": {
+            "focus_sharp": 0.8439,
+            "lower_sharp": 0.8618,
+            "bg_sharp": 0.3093
+          },
+          "2x": {
+            "focus_sharp": 0.7755,
+            "lower_sharp": 0.8149,
+            "bg_sharp": 0.2626
+          }
+        },
+        "elapsed_s": 48.68
+      }
+    }
+  ]
+}

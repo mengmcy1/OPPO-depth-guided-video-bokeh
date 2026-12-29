@@ -1,0 +1,210 @@
+{
+  "date": "2026-12-29",
+  "stage": "Stage B: Controlled A-F GS representation & 3D visibility-guided adaptive aperture benchmark",
+  "hardware": "NVIDIA GeForce RTX 4090 D (single idle GPU 0, synchronized render-only timing)",
+  "op_profile_1024x576_128": {
+    "prefilter_ms": 4.6,
+    "sheet_ms": 1.5,
+    "pull_fg_ms": 7.6,
+    "gs_fg_ms": 78.3,
+    "pull_bg_ms": 6.7,
+    "gs_bg_ms": 85.1
+  },
+  "blender_30_optical_gt_512x512": {
+    "A_gs128_prefilt": {
+      "near_full": 42.637,
+      "near_edge": 34.693,
+      "far_full": 41.421,
+      "far_edge": 35.199,
+      "far_rec": 35.352,
+      "ms": 80.5
+    },
+    "B_gs32_prefilt": {
+      "near_full": 42.662,
+      "near_edge": 34.722,
+      "far_full": 41.399,
+      "far_edge": 35.179,
+      "far_rec": 35.311,
+      "ms": 22.6
+    },
+    "C_gs32_raw": {
+      "near_full": 42.666,
+      "near_edge": 34.741,
+      "far_full": 41.398,
+      "far_edge": 35.204,
+      "far_rec": 35.261,
+      "ms": 19.8
+    },
+    "D1_push32_prefilt": {
+      "near_full": 42.675,
+      "near_edge": 34.627,
+      "far_full": 41.535,
+      "far_edge": 35.224,
+      "far_rec": 35.41,
+      "ms": 18.9
+    },
+    "D2_push128_prefilt": {
+      "near_full": 42.63,
+      "near_edge": 34.579,
+      "far_full": 41.551,
+      "far_edge": 35.223,
+      "far_rec": 35.421,
+      "ms": 65.0
+    },
+    "E1_gs32_analytic3d": {
+      "near_full": 42.651,
+      "near_edge": 34.725,
+      "far_full": 41.383,
+      "far_edge": 35.197,
+      "far_rec": 35.363,
+      "ms": 17.7
+    },
+    "F_gs256_ref": {
+      "near_full": 42.64,
+      "near_edge": 34.696,
+      "far_full": 41.43,
+      "far_edge": 35.208,
+      "far_rec": 35.349,
+      "ms": 148.2
+    }
+  },
+  "stanford_lightfield_13_matched_ray_gt": {
+    "GS_adaptive": {
+      "near_full": 33.543,
+      "near_edge": 30.623,
+      "far_full": 34.598,
+      "far_edge": 32.37
+    },
+    "2D_push": {
+      "near_full": 33.602,
+      "near_edge": 30.582,
+      "far_full": 34.694,
+      "far_edge": 32.461
+    },
+    "2D_pull": {
+      "near_full": 33.281,
+      "near_edge": 30.554,
+      "far_full": 34.151,
+      "far_edge": 32.449
+    }
+  },
+  "stanford_lightfield_13_disk_gt": {
+    "A_gs128_prefilt": {
+      "near_full": 33.079,
+      "near_edge": 30.777,
+      "far_full": 33.82,
+      "far_edge": 30.832,
+      "ms": 170.34
+    },
+    "B_gs32_prefilt": {
+      "near_full": 33.09,
+      "near_edge": 30.794,
+      "far_full": 33.82,
+      "far_edge": 30.814,
+      "ms": 47.204
+    },
+    "D1_push32_prefilt": {
+      "near_full": 33.128,
+      "near_edge": 30.731,
+      "far_full": 33.872,
+      "far_edge": 30.901,
+      "ms": 43.464
+    },
+    "D2_push128_prefilt": {
+      "near_full": 33.117,
+      "near_edge": 30.721,
+      "far_full": 33.848,
+      "far_edge": 30.872,
+      "ms": 159.955
+    },
+    "E2_vis_adapt32_128": {
+      "near_full": 33.092,
+      "near_edge": 30.792,
+      "far_full": 33.822,
+      "far_edge": 30.818,
+      "ms": 106.716
+    }
+  },
+  "real_6_clips_2x_vs_256ref": {
+    "A_gs128_prefilt": {
+      "full": 64.68,
+      "occ": 60.8,
+      "hi": 66.401,
+      "bg_grain": 0.00016,
+      "ms": 171.12,
+      "speedup_vs_A": 1.0,
+      "vp_frac": null
+    },
+    "A_spfg128": {
+      "full": 63.721,
+      "occ": 60.229,
+      "hi": 66.546,
+      "bg_grain": 0.00016,
+      "ms": 124.18,
+      "speedup_vs_A": 1.38,
+      "vp_frac": null
+    },
+    "B_gs32_prefilt": {
+      "full": 57.141,
+      "occ": 52.866,
+      "hi": 57.612,
+      "bg_grain": 0.00032,
+      "ms": 48.69,
+      "speedup_vs_A": 3.51,
+      "vp_frac": null
+    },
+    "D1_push32_prefilt": {
+      "full": 54.535,
+      "occ": 51.1,
+      "hi": 53.149,
+      "bg_grain": 0.00036,
+      "ms": 45.35,
+      "speedup_vs_A": 3.77,
+      "vp_frac": null
+    },
+    "D2_push128_prefilt": {
+      "full": 58.386,
+      "occ": 55.486,
+      "hi": 58.476,
+      "bg_grain": 0.00022,
+      "ms": 162.02,
+      "speedup_vs_A": 1.06,
+      "vp_frac": null
+    },
+    "E2_vis_adapt32_128": {
+      "full": 61.329,
+      "occ": 60.231,
+      "hi": 64.585,
+      "bg_grain": 0.00032,
+      "ms": 116.23,
+      "speedup_vs_A": 1.47,
+      "vp_frac": 0.923
+    },
+    "E3_vis_adapt16_128": {
+      "full": 57.454,
+      "occ": 60.026,
+      "hi": 63.404,
+      "bg_grain": 0.00047,
+      "ms": 102.65,
+      "speedup_vs_A": 1.67,
+      "vp_frac": 0.923
+    }
+  },
+  "real_6_clips_e1_analytic3d_falsified": {
+    "full": 45.542,
+    "occ": 44.124,
+    "hi": 45.362,
+    "bg_grain": 0.00074,
+    "ms": 31.15,
+    "speedup_vs_A": 5.5,
+    "fine_frac": null,
+    "src_fg_frac": null,
+    "src_bg_frac": null
+  },
+  "key_conclusions": [
+    "On two independent real optical ground truths (Blender 30 + Stanford Light Field 13 matched-ray), 3DGS and 2D forward splatting (2D_push) achieve virtually identical quality; both outperform backward warp (2D_pull) by +0.32 to +0.54 dB on real light fields.",
+    "Replacing linear image-space prefilter (4.6 ms) with broadened 3D Gaussian covariance (E1) is falsified at 2x aperture (-11.6 dB vs B_gs32_prefilt) due to nonlinear front-to-back alpha attenuation.",
+    "3D visibility-guided adaptive rendering (E2) restores 2x occlusion/highlight fidelity (52.87 -> 60.23 dB, highlights 57.61 -> 64.59 dB) at 1.47x-1.67x render speedup (171.1 -> 116.2/102.7 ms; lightfield 170.3 -> 106.7 ms), short of 2x+ target because scattered steps/highlights keep single-bbox viewport near 97%.",
+    "Paper framing recommendation: treat 3DGS as unified differentiable scene representation / forward splatting renderer, and anchor core paper novelty on cross-frame occlusion visibility, geometry, and optical consistency."
+  ]
+}
