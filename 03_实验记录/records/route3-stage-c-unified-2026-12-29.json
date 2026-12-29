@@ -1,0 +1,367 @@
+{
+  "date": "2026-12-29",
+  "stage": "Stage C: Unified latest-system paper evaluation (development benchmarks only; sealed test set untouched)",
+  "code_revision": "e998a15+22e826a",
+  "table1_3_5_blender30": {
+    "baselines": {
+      "ATB": {
+        "near_full": 28.273,
+        "near_edge": 21.645,
+        "far_full": 28.16,
+        "far_edge": 23.065,
+        "far_recoverable": 22.801
+      },
+      "ATB_strong": {
+        "near_full": 28.879,
+        "near_edge": 21.904,
+        "far_full": 28.647,
+        "far_edge": 22.9,
+        "far_recoverable": 22.364
+      },
+      "SHARP_fixed": {
+        "near_full": 34.572,
+        "near_edge": 27.659,
+        "far_full": 35.975,
+        "far_edge": 30.07,
+        "far_recoverable": 30.873
+      }
+    },
+    "ours_and_ablations": {
+      "no_query_net70": {
+        "near_full": 38.942,
+        "near_edge": 31.799,
+        "near_recoverable": 29.923,
+        "far_full": 39.232,
+        "far_edge": 32.367,
+        "far_recoverable": 30.951
+      },
+      "no_query_net100": {
+        "near_full": 39.156,
+        "near_edge": 32.022,
+        "near_recoverable": 29.952,
+        "far_full": 39.424,
+        "far_edge": 32.611,
+        "far_recoverable": 30.89
+      },
+      "flat_sharp": {
+        "near_full": 38.408,
+        "near_edge": 31.48,
+        "near_recoverable": 29.688,
+        "far_full": 38.449,
+        "far_edge": 31.864,
+        "far_recoverable": 32.479
+      },
+      "ours_net70_default": {
+        "near_full": 39.334,
+        "near_edge": 32.275,
+        "near_recoverable": 30.494,
+        "far_full": 39.244,
+        "far_edge": 32.79,
+        "far_recoverable": 32.804
+      },
+      "ours_net100_cand": {
+        "near_full": 39.456,
+        "near_edge": 32.476,
+        "near_recoverable": 30.56,
+        "far_full": 39.395,
+        "far_edge": 33.048,
+        "far_recoverable": 32.782
+      },
+      "ours_net100_2dpush": {
+        "near_full": 39.431,
+        "near_edge": 32.421,
+        "near_recoverable": 30.452,
+        "far_full": 39.433,
+        "far_edge": 33.017,
+        "far_recoverable": 32.823
+      }
+    },
+    "bootstrap_ci95": {
+      "net100_vs_net70": {
+        "near_full": {
+          "diff_db": 0.122,
+          "ci95": [
+            -0.214,
+            0.396
+          ],
+          "wins": "11/30"
+        },
+        "near_edge": {
+          "diff_db": 0.201,
+          "ci95": [
+            -0.089,
+            0.469
+          ],
+          "wins": "12/30"
+        },
+        "far_full": {
+          "diff_db": 0.151,
+          "ci95": [
+            -0.01,
+            0.334
+          ],
+          "wins": "16/30"
+        },
+        "far_recoverable": {
+          "diff_db": -0.021,
+          "ci95": [
+            -0.157,
+            0.099
+          ],
+          "wins": "16/30"
+        }
+      },
+      "net70_vs_flat": {
+        "near_full": {
+          "diff_db": 0.925,
+          "ci95": [
+            0.324,
+            1.468
+          ],
+          "wins": "18/30"
+        },
+        "near_edge": {
+          "diff_db": 0.795,
+          "ci95": [
+            0.291,
+            1.4
+          ],
+          "wins": "20/30"
+        },
+        "far_full": {
+          "diff_db": 0.794,
+          "ci95": [
+            0.311,
+            1.267
+          ],
+          "wins": "20/30"
+        },
+        "far_recoverable": {
+          "diff_db": 0.325,
+          "ci95": [
+            0.072,
+            0.853
+          ],
+          "wins": "19/30"
+        }
+      },
+      "net100_vs_flat": {
+        "near_full": {
+          "diff_db": 1.048,
+          "ci95": [
+            0.217,
+            1.804
+          ],
+          "wins": "17/30"
+        },
+        "near_edge": {
+          "diff_db": 0.996,
+          "ci95": [
+            0.265,
+            1.787
+          ],
+          "wins": "19/30"
+        },
+        "far_full": {
+          "diff_db": 0.946,
+          "ci95": [
+            0.36,
+            1.532
+          ],
+          "wins": "19/30"
+        },
+        "far_recoverable": {
+          "diff_db": 0.304,
+          "ci95": [
+            0.019,
+            0.802
+          ],
+          "wins": "19/30"
+        }
+      },
+      "net70_vs_noQuery": {
+        "near_full": {
+          "diff_db": 0.392,
+          "ci95": [
+            -0.247,
+            1.251
+          ],
+          "wins": "22/30"
+        },
+        "near_edge": {
+          "diff_db": 0.476,
+          "ci95": [
+            -0.03,
+            1.123
+          ],
+          "wins": "22/30"
+        },
+        "far_full": {
+          "diff_db": 0.011,
+          "ci95": [
+            -0.593,
+            0.696
+          ],
+          "wins": "21/30"
+        },
+        "far_recoverable": {
+          "diff_db": 1.852,
+          "ci95": [
+            1.274,
+            2.817
+          ],
+          "wins": "25/30"
+        }
+      },
+      "net100_vs_noQuery": {
+        "near_full": {
+          "diff_db": 0.301,
+          "ci95": [
+            -0.574,
+            1.216
+          ],
+          "wins": "20/30"
+        },
+        "near_edge": {
+          "diff_db": 0.454,
+          "ci95": [
+            -0.18,
+            1.219
+          ],
+          "wins": "21/30"
+        },
+        "far_full": {
+          "diff_db": -0.029,
+          "ci95": [
+            -0.713,
+            0.7
+          ],
+          "wins": "21/30"
+        },
+        "far_recoverable": {
+          "diff_db": 1.892,
+          "ci95": [
+            1.306,
+            2.85
+          ],
+          "wins": "25/30"
+        }
+      }
+    }
+  },
+  "table6_real12_net70_vs_net100": {
+    "net7": {
+      "1x": {
+        "fg_flicker": 6.7486,
+        "rim_flicker": 7.164,
+        "bg_flicker": 2.0914,
+        "fg_sharp": 0.7835,
+        "head_sharp": 0.7489,
+        "bg_sharp": 0.2464
+      },
+      "2x": {
+        "fg_flicker": 6.7383,
+        "rim_flicker": 7.1267,
+        "bg_flicker": 1.924,
+        "fg_sharp": 0.7036,
+        "head_sharp": 0.652,
+        "bg_sharp": 0.1895
+      }
+    },
+    "net10": {
+      "1x": {
+        "fg_flicker": 6.6838,
+        "rim_flicker": 7.1146,
+        "bg_flicker": 2.0839,
+        "fg_sharp": 0.7486,
+        "head_sharp": 0.7068,
+        "bg_sharp": 0.2433
+      },
+      "2x": {
+        "fg_flicker": 6.6214,
+        "rim_flicker": 7.0666,
+        "bg_flicker": 1.9207,
+        "fg_sharp": 0.6498,
+        "head_sharp": 0.5872,
+        "bg_sharp": 0.1867
+      }
+    }
+  },
+  "table7_efficiency_rtx4090d": {
+    "hardware": "NVIDIA GeForce RTX 4090 D (exclusive idle GPU 0, sm_89)",
+    "params": {
+      "ours_core": {
+        "ShutterPlate": 237229,
+        "ExposureQuery": 79224,
+        "ReliefNet": 193222,
+        "total_ours_learned": 509675
+      },
+      "frozen_frontends": {
+        "DepthPro2_L": 333958465,
+        "SAM2.1_Hiera_L": 224446642,
+        "DINOv2_ViT_S14": 22056576,
+        "RAFT_Large": 5257536
+      },
+      "total_with_raft": 5767211,
+      "total_full_system": 586228894
+    },
+    "wide_4_avg": {
+      "flow_s": 15.432,
+      "plate_query_s": 1.984,
+      "refine_border_s": 2.729,
+      "relief_s": 2.18,
+      "scene_build_s": 22.324,
+      "render_1x_32_s": 1.173,
+      "render_2x_128_s": 4.299,
+      "e2e_given_1x_s": 23.497,
+      "e2e_given_2x_s": 26.622,
+      "fps_given_1x": 1.06,
+      "fps_given_2x": 0.94,
+      "refocus_fps_1x": 21.31,
+      "refocus_fps_2x": 5.82,
+      "per_frame_ms_1x": 939.9,
+      "per_frame_ms_2x": 1064.9,
+      "peak_res_gib_max": 7.1
+    },
+    "tall_2_avg": {
+      "flow_s": 16.026,
+      "plate_query_s": 1.944,
+      "refine_border_s": 2.893,
+      "relief_s": 2.151,
+      "scene_build_s": 23.014,
+      "render_1x_32_s": 1.172,
+      "render_2x_128_s": 4.3,
+      "e2e_given_1x_s": 24.187,
+      "e2e_given_2x_s": 27.315,
+      "fps_given_1x": 1.03,
+      "fps_given_2x": 0.92,
+      "refocus_fps_1x": 21.33,
+      "refocus_fps_2x": 5.81,
+      "per_frame_ms_1x": 967.5,
+      "per_frame_ms_2x": 1092.6,
+      "peak_res_gib_max": 8.09
+    },
+    "frontend_25f": [
+      {
+        "clip": "wide-dog",
+        "dpL_25f_s": 4.12,
+        "dpL_gib": 6.88,
+        "sam2_linked_25f_s": 9.87,
+        "sam2_gib": 6.08
+      },
+      {
+        "clip": "tall-cat-girl",
+        "dpL_25f_s": 3.91,
+        "dpL_gib": 6.88,
+        "sam2_linked_25f_s": 9.36,
+        "sam2_gib": 6.08
+      }
+    ],
+    "atb_reference_same_gpu_25f": {
+      "seconds": 22.65,
+      "fps": 1.1,
+      "peak_reserved_gib": 22.82,
+      "source": "route3-overall-2026-12-22.json (dpL, RTX 4090 D)"
+    }
+  }
+}
