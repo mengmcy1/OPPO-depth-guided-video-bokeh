@@ -3,7 +3,8 @@
 Runs TWO strictly separated ATB input protocols on the same dpL depth, mask, focus & blur gauge:
   1. single : repeated f030 frame (8-frame still, matching archived atb_static.py)
   2. video  : fair continuous-video comparison using the actual 8 surrounding frames f026..f033
-              (0-based indices 8..15 of our 25-frame clip, with KEEP=4 == f030) and their real
+              (0-based indices 8..15 of our 25-frame clip: CENTER_OFFSET=4 places f030 at
+              0-based index 4, which is 1-based output index KEEP=5 in run_clip) and their real
               dpL depth calibrated in one shared clip gauge.
 
 For both protocols, evaluates fixed nominal strength (gain=1.0) and strength grid
@@ -31,8 +32,9 @@ from .sealed_eval_ours import load_gt_srgb, load_zones, score_image
 from .sealed_prepare_inputs import CENTER, list_sealed_units
 
 LENGTH = 8
-KEEP = 4
-VIDEO_SLICE = slice(CENTER - KEEP, CENTER - KEEP + LENGTH)  # indices 8..15 == f026..f033
+CENTER_OFFSET = 4  # 0-based position of f030 inside the 8-frame window f026..f033
+KEEP = CENTER_OFFSET + 1  # 5: 1-based output key returned by route3_v2data_baseline_dev3_video.run_clip
+VIDEO_SLICE = slice(CENTER - CENTER_OFFSET, CENTER - CENTER_OFFSET + LENGTH)  # indices 8..15 == f026..f033
 
 
 def load_atb(args):

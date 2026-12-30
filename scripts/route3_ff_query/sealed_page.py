@@ -1,10 +1,11 @@
 """Build the formal visual comparison webpage for the 30 sealed independent 3D test scenes.
 
 Creates outputs/route3-video-review-2026-12-21/web/sealed-test-30/ reusing the verified
-responsive viewer template, with three tabs:
-  1. optical  : Controlled optical f/1.4 comparison (GT, static-refine, net70, SHARP, ATB-Video, ATB-Single) across all 30 scenes (Near / Far toggle)
-  2. ablation : Method ablation comparison (GT, static-refine, net70, flat, no_query, input) across all 30 scenes (Near / Far toggle)
-  3. auto     : Fully automatic official CLI 25-frame continuous videos (Input, default net70, --static-refine) for representative scenes
+responsive viewer template, with four tabs:
+  1. optical   : Controlled optical f/1.4 main comparison (GT, static-refine, net70, SHARP, Dr.Bokeh, VBR)
+  2. baselines : Full external baseline comparison (GT, static-refine, ATB-Video KEEP=5, ATB-Single, MagicBokeh, Dr.Bokeh)
+  3. ablation  : Method ablation comparison (GT, static-refine, net70, flat, no_query, input)
+  4. auto      : Fully automatic official CLI 25-frame continuous videos (Input, default net70, --static-refine)
 """
 
 import argparse
@@ -34,6 +35,7 @@ def short_label(name: str):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--work-root", type=Path, required=True)
+    p.add_argument("--atb-video-dir", type=Path, required=True)
     p.add_argument("--record", type=Path, required=True)
     p.add_argument("--site", type=Path, required=True)
     args = p.parse_args()
@@ -45,11 +47,14 @@ def main():
     names = sorted(rec["per_scene"])
     ours_frames = args.work_root / "ours/frames"
     sharp_frames = args.work_root / "sharp/frames"
-    atb_frames = args.work_root / "atb/frames"
+    atb_sgl_frames = args.work_root / "atb/frames"
+    atb_vid_frames = args.atb_video_dir / "frames"
+    drb_frames = args.work_root / "drbokeh/frames"
+    mb_frames = args.work_root / "magicbokeh/frames"
+    vbr_frames = args.work_root / "vbr/frames"
     tb_runs = args.work_root / "track_b/runs"
 
-    optical_items = []
-    ablation_items = []
+    optical_items, baseline_items, ablation_items = [], [], []
 
     for name in names:
         info = rec["per_scene"][name]
@@ -65,15 +70,22 @@ def main():
                 for arm in ("static_refine", "net70", "flat", "no_query"):
                     save_png(item_dir / f"{shot}-{arm}.png", zo[f"{shot}-{arm}"])
 
-        with np.load(sharp_frames / f"{name}.npz") as zs:
-            for shot in ("near", "far"):
-                save_png(item_dir / f"{shot}-sharp.png", zs[f"{shot}-sharp"])
-
-        with np.load(atb_frames / f"{name}.npz") as za:
-            for shot in ("near", "far"):
-                for k_atb in ("atb_video_fixed", "atb_single_fixed"):
-                    if f"{shot}-{k_atb}" in za:
-                        save_png(item_dir / f"{shot}-{k_atb}.png", za[f"{shot}-{k_atb}"])
+        for src_dir, key_map in (
+            (sharp_frames, {"sharp": "sharp"}),
+            (atb_sgl_frames, {"atb_single_fixed": "atb_single_fixed"}),
+            (atb_vid_frames, {"atb_video_fixed": "atb_video_fixed"}),
+            (drb_frames, {"drbokeh": "drbokeh"}),
+            (mb_frames, {"magicbokeh": "magicbokeh"}),
+            (vbr_frames, {"vbr": "vbr"}),
+        ):
+            fp = src_dir / f"{name}.npz"
+            if not fp.is_file():
+                continue
+            with np.load(fp) as z:
+                for shot in ("near", "far"):
+                    for k_in, k_out in key_map.items():
+                        if f"{shot}-{k_in}" in z:
+                            save_png(item_dir / f"{shot}-{k_out}.png", z[f"{shot}-{k_in}"])
 
         def fmt(arm, shot):
             v_full = psnr.get(arm, {}).get(f"{shot}_full")
@@ -87,19 +99,26 @@ def main():
         sr_tag = f"精修采纳({meta['sr_accepted_kfs']}/{meta['sr_total_kfs']})" if meta["sr_used"] else "回退net70"
         note = (
             f"{name}｜分区 {meta['partition']}｜类别 {meta['category']}｜"
-            f"f/1.4虚化跨度 {meta['span']:.2f}px｜盲选SAM IoU {meta['sam_f030_iou']:.3f}｜{sr_tag}"
+            f"f/1.4虚化跨度 {meta['span']:.2f}px｜标注提示盲选SAM IoU {meta['sam_f030_iou']:.3f}｜{sr_tag}"
         )
 
-        opt_vals = {}
-        abl_vals = {}
+        opt_vals, base_vals, abl_vals = {}, {}, {}
         for shot in ("near", "far"):
             opt_vals[shot] = {
                 "gt": "Cycles 64×1024spp 物理真值",
                 "sr": fmt("static_refine", shot),
                 "net70": fmt("net70", shot),
                 "sharp": fmt("sharp", shot),
+                "drb": fmt("drbokeh", shot),
+                "vbr": fmt("vbr", shot),
+            }
+            base_vals[shot] = {
+                "gt": "Cycles 物理真值",
+                "sr": fmt("static_refine", shot),
                 "atb_vid": fmt("atb_video_fixed", shot),
                 "atb_sgl": fmt("atb_single_fixed", shot),
+                "mb": fmt("magicbokeh", shot),
+                "drb": fmt("drbokeh", shot),
             }
             abl_vals[shot] = {
                 "gt": "Cycles 物理真值",
@@ -112,9 +131,9 @@ def main():
 
         label = f"{short_label(name)} ({'采' if meta['sr_used'] else '退'})"
         optical_items.append(dict(id=name, name=label, frames=1, note=note, values=opt_vals))
+        baseline_items.append(dict(id=name, name=label, frames=1, note=note, values=base_vals))
         ablation_items.append(dict(id=name, name=label, frames=1, note=note, values=abl_vals))
 
-    # Tab 3: representative Track B continuous 25-frame auto-inference clips (up to 8 clips: top accepted + rejected + hardest)
     auto_items = []
     tb = rec.get("track_b")
     if tb and tb.get("per_scene"):
@@ -122,7 +141,6 @@ def main():
         ok_names = [n for n in names if tb_rows[n]["default_run"]["exit_code"] == 0 and tb_rows[n]["static_refine_run"]["exit_code"] == 0]
         acc = [n for n in ok_names if tb_rows[n].get("static_refine_used")]
         rej = [n for n in ok_names if not tb_rows[n].get("static_refine_used")]
-        # Pick up to 5 accepted + 3 rejected covering diverse categories
         chosen_auto = acc[:5] + rej[:3]
         for name in chosen_auto:
             r = tb_rows[name]
@@ -134,8 +152,7 @@ def main():
             dst = args.site / "auto" / name
             for sub, src_dir in (("in", clip_in), ("def", def_dir), ("sr", sr_dir)):
                 (dst / sub).mkdir(parents=True, exist_ok=True)
-                files = sorted(src_dir.glob("*.png"))
-                for k_f, fp in enumerate(files):
+                for k_f, fp in enumerate(sorted(src_dir.glob("*.png"))):
                     shutil.copyfile(fp, dst / sub / f"{k_f:05d}.png")
             sr_s = "采纳" if r.get("static_refine_used") else f"回退(最大像素差 {r.get('sr_vs_def_max_px_diff')})"
             auto_items.append(
@@ -143,10 +160,7 @@ def main():
                     id=name,
                     name=f"{short_label(name)} ({'采' if r.get('static_refine_used') else '退'})",
                     frames=25,
-                    note=(
-                        f"{name}｜全自动正式CLI（零真值零点击）｜自动linked IoU={r.get('auto_linked_f030_iou')}｜"
-                        f"精修{sr_s}｜边缘闪烁 def={r.get('flicker_default', {}).get('rim')} vs sr={r.get('flicker_static_refine', {}).get('rim')}"
-                    ),
+                    note=f"{name}｜Track B 全自动正式CLI（零真值零点击）｜自动linked IoU={r.get('auto_linked_f030_iou')}｜精修{sr_s}",
                     values={
                         "1x": {
                             "in": "25帧输入 f018..f042",
@@ -166,17 +180,37 @@ def main():
             columns=3,
             ratio="1/1",
             start=0,
-            note="第二版封存独立 30 场（A=unseen_assets, O=unseen_occlusions），相同 dpL 深度、盲选 SAM2 蒙版与固定 f/1.4 物理光圈。",
+            note="第二版封存独立 30 场（A=15场未见素材, O=15场未见遮挡关系），共享 dpL 深度、标注提示盲选 SAM2 蒙版与固定 f/1.4 物理光圈。",
             opts=[dict(id="near", name="近焦 f/1.4"), dict(id="far", name="远焦 f/1.4")],
             panels=[
                 dict(id="gt", name="Cycles 物理真值", path="scenes/{item}/{opt}-gt.png"),
                 dict(id="sr", name="Ours static-refine", path="scenes/{item}/{opt}-static_refine.png"),
                 dict(id="net70", name="Ours net70 (默认)", path="scenes/{item}/{opt}-net70.png"),
                 dict(id="sharp", name="SHARP", path="scenes/{item}/{opt}-sharp.png"),
-                dict(id="atb_vid", name="ATB 连续视频 (1.0x)", path="scenes/{item}/{opt}-atb_video_fixed.png"),
-                dict(id="atb_sgl", name="ATB 单帧重复 (1.0x)", path="scenes/{item}/{opt}-atb_single_fixed.png"),
+                dict(id="drb", name="Dr.Bokeh", path="scenes/{item}/{opt}-drbokeh.png"),
+                dict(id="vbr", name="VBR (14帧)", path="scenes/{item}/{opt}-vbr.png"),
             ],
             items=optical_items,
+        ),
+        dict(
+            id="baselines",
+            name="扩散与经典基线 (30场)",
+            label="测试场景",
+            optlabel="对焦",
+            columns=3,
+            ratio="1/1",
+            start=0,
+            note="外部基线补充对照（ATB 连续视频已修正为 KEEP=5 严格对齐 f030，同时展示 ATB 单帧重复、MagicBokeh 与 Dr.Bokeh）。",
+            opts=[dict(id="near", name="近焦 f/1.4"), dict(id="far", name="远焦 f/1.4")],
+            panels=[
+                dict(id="gt", name="Cycles 物理真值", path="scenes/{item}/{opt}-gt.png"),
+                dict(id="sr", name="Ours static-refine", path="scenes/{item}/{opt}-static_refine.png"),
+                dict(id="atb_vid", name="ATB 连续视频 (1.0x, f030)", path="scenes/{item}/{opt}-atb_video_fixed.png"),
+                dict(id="atb_sgl", name="ATB 单帧重复 (1.0x)", path="scenes/{item}/{opt}-atb_single_fixed.png"),
+                dict(id="mb", name="MagicBokeh", path="scenes/{item}/{opt}-magicbokeh.png"),
+                dict(id="drb", name="Dr.Bokeh", path="scenes/{item}/{opt}-drbokeh.png"),
+            ],
+            items=baseline_items,
         ),
         dict(
             id="ablation",
@@ -186,14 +220,14 @@ def main():
             columns=3,
             ratio="1/1",
             start=0,
-            note="冻结方法 eeced1e 的关键模块消融：跨帧 ExposureQuery、主体三维起伏（ReliefNet 0.7）与可信关键帧几何精修。",
+            note="冻结方法 eeced1e 消融：no_query 为关闭全部跨帧观测处理（Query+give_back+bank修复+Steady），flat 为关闭主体三维起伏。",
             opts=[dict(id="near", name="近焦 f/1.4"), dict(id="far", name="远焦 f/1.4")],
             panels=[
                 dict(id="gt", name="Cycles 物理真值", path="scenes/{item}/{opt}-gt.png"),
                 dict(id="sr", name="Ours static-refine", path="scenes/{item}/{opt}-static_refine.png"),
                 dict(id="net70", name="Ours net70", path="scenes/{item}/{opt}-net70.png"),
                 dict(id="flat", name="无三维起伏 (flat)", path="scenes/{item}/{opt}-flat.png"),
-                dict(id="nq", name="无跨帧Query (no_query)", path="scenes/{item}/{opt}-no_query.png"),
+                dict(id="nq", name="无跨帧观测处理 (no_query)", path="scenes/{item}/{opt}-no_query.png"),
                 dict(id="inp", name="输入原图 f030", path="scenes/{item}/input.png"),
             ],
             items=ablation_items,
@@ -220,8 +254,11 @@ def main():
             )
         )
 
-    dump(args.site / "data.json", dict(title="封存独立 30 场 3D 测试正式对照（冻结版本 eeced1e）", tabs=tabs))
-    print(f"Built sealed-test-30 webpage at {args.site} ({len(optical_items)} optical, {len(auto_items)} auto clips)", flush=True)
+    (args.site / "data.json").write_text(
+        json.dumps(dict(title="封存独立 30 场 3D 测试正式对照（冻结版本 eeced1e · 终评纠错版）", tabs=tabs), indent=1, ensure_ascii=False, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"Built sealed-test-30 webpage at {args.site} ({len(optical_items)} scenes, {len(tabs)} tabs)", flush=True)
 
 
 if __name__ == "__main__":
