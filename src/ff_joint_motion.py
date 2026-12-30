@@ -323,3 +323,134 @@ def correct_frame(scene, distance, frame, pictures, flows, weights, span, *, tru
     fixed, before, after = fit(scene, views, distance[None, None], ("front", "back"), whole=True)
     report |= dict(held_out=[before, after], change=fixed.d - scene.d, accepted=doubt <= trust and after <= (1 - gate) * before)
     return fixed, report
+
+
+def _warp_depth_change(change, flow):
+    h, w = change.shape[-2:]
+    y, x = torch.meshgrid(torch.arange(h, device=flow.device), torch.arange(w, device=flow.device), indexing="ij")
+    grid = (torch.stack([x, y], -1) + flow + 0.5) * flow.new_tensor([2 / w, 2 / h]) - 1
+    return F.grid_sample(change, grid[None].to(change), align_corners=False, padding_mode="border")
+
+
+def refine_clip(scenes, rgb, masks, span, raft, *, stride=4, trust=0.2, least=4, min_keyframes=2, use_held=False, gate=0.05):
+    """Unified static-scene cross-frame geometric refinement for official video inference.
+
+    Solves aperture-band keyframes every `stride` frames with depth-only optimization ("front", "back", whole=True)
+    gated by geometric multi-solution credibility (`doubt <= trust`; optionally also held-out `after <= (1-gate)*before`).
+    Accepted keyframes propagate depth corrections smoothly to intermediate frames via bidirectional optical-flow carry,
+    guaranteeing zero per-frame gate switching. Rejected clips return the untouched input scenes.
+    """
+    import cv2
+    from dataclasses import replace as dc_replace
+    from .ff_alpha import distance as signed_distance
+    from .ff_background_store import agreement, pixels
+    from .ff_query_flow import raw_flow
+
+    n = len(scenes)
+    h, w = scenes[0].d.shape[-2:]
+    rgb_work = (
+        rgb
+        if rgb.shape[1] == h and rgb.shape[2] == w
+        else np.stack([cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA) for im in rgb])
+    )
+    keyframes = sorted(set(range(0, n, stride)) | {n - 1})
+    cuda_im = lambda v: torch.as_tensor(v.copy(), device="cuda").permute(2, 0, 1).float() / 255
+    pictures = {j: cuda_im(rgb_work[j]) for j in range(n)}
+    uv = pixels(h, w, "cuda")
+    dists = {
+        j: torch.as_tensor(
+            signed_distance(cv2.resize(masks[j].astype("u1"), (w, h), interpolation=cv2.INTER_NEAREST_EXACT) > 0),
+            device="cuda",
+        ).float()
+        for j in range(n)
+    }
+
+    kf_logs, kf_changes, kf_fixed = [], {}, {}
+    torch.cuda.empty_cache()
+    for k in keyframes:
+        others = [i for i in range(n) if i != k]
+        with torch.no_grad():
+            flows_raw = raw_flow(*raft, rgb_work[k], rgb_work[others], pairs=2)
+            f_map, w_map = {}, {}
+            for i, (fwd, bwd) in zip(others, flows_raw):
+                fd, bd = fwd.double(), bwd.double()
+                f_map[i] = fd
+                w_map[i] = agreement(pictures[k], pictures[i], fd, bd, uv)
+            used, doubt = lens_frames(scenes[k], dists[k], k, pictures, f_map, w_map, span)
+            del flows_raw, f_map, w_map
+        doubt_val = float(doubt) if doubt is not None and np.isfinite(doubt) else None
+        ok_geo = doubt_val is not None and doubt_val <= trust and len(used) >= least
+        held_pair, ok_held = None, True
+        if ok_geo:
+            with torch.inference_mode(False), torch.enable_grad():
+                views = [
+                    (*(v.clone() for v in rectify(pictures[i].clone(), plane)), torch.as_tensor(p, device="cuda", dtype=torch.float32))
+                    for i, plane, p in used
+                ]
+                sc_det = dc_replace(
+                    scenes[k],
+                    **{f: getattr(scenes[k], f).detach().clone().float() for f in ("fg", "bg", "alpha", "d", "gs")},
+                )
+                d_k = dists[k].clone()[None, None]
+                fixed, before, after = fit(sc_det, views, d_k, ("front", "back"), whole=True)
+            held_pair = [round(float(before), 5), round(float(after), 5)]
+            ok_held = (not use_held) or (after <= (1.0 - gate) * before)
+            if ok_held:
+                kf_fixed[k] = dc_replace(scenes[k], d=fixed.d.detach().to(scenes[k].d))
+                kf_changes[k] = (fixed.d - sc_det.d).detach().cpu()
+            del views, sc_det, d_k, fixed
+            torch.cuda.empty_cache()
+        kf_logs.append(
+            dict(
+                frame=int(k),
+                neighbours=len(used),
+                doubt=round(doubt_val, 4) if doubt_val is not None else None,
+                held_out=held_pair,
+                accepted=bool(ok_geo and ok_held),
+            )
+        )
+
+    accepted_kfs = sorted(kf_changes)
+    need = min(min_keyframes, len(keyframes))
+    used_clip = len(accepted_kfs) >= need
+    summary = dict(
+        used=bool(used_clip),
+        stride=int(stride),
+        trust=float(trust),
+        use_held=bool(use_held),
+        accepted_keyframes=accepted_kfs,
+        total_keyframes=len(keyframes),
+        keyframes=kf_logs,
+    )
+    if not used_clip:
+        return scenes, summary
+
+    out = []
+    with torch.no_grad():
+        for j in range(n):
+            if j in kf_fixed:
+                out.append(kf_fixed[j])
+                continue
+            left = [k for k in accepted_kfs if k < j]
+            right = [k for k in accepted_kfs if k > j]
+            if left and right:
+                kl, kr = left[-1], right[0]
+                wl = (kr - j) / float(kr - kl)
+                chosen = [(wl, kl), (1.0 - wl, kr)]
+            elif left:
+                chosen = [(1.0, left[-1])]
+            else:
+                chosen = [(1.0, right[0])]
+            targets = [k for _, k in chosen]
+            flows_to = raw_flow(*raft, rgb_work[j], rgb_work[targets], pairs=len(targets))
+            moved = sum(
+                wt * _warp_depth_change(kf_changes[k].cuda(), fl[0].float())
+                for (wt, k), fl in zip(chosen, flows_to)
+            )
+            front = scenes[j].d[:, :1] + moved[:, :1].to(scenes[j].d)
+            back = torch.minimum(
+                scenes[j].d[:, 1:] + moved[:, 1:].to(scenes[j].d),
+                torch.maximum(front - 0.02, scenes[j].d[:, 1:]),
+            )
+            out.append(dc_replace(scenes[j], d=torch.cat([front, back], 1)))
+    return out, summary

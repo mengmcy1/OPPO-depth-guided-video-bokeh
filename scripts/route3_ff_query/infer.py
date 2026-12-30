@@ -363,6 +363,39 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
     log["border_repair"] = not getattr(args, "raw_borders", False)
     log["refine"] = bool(getattr(args, "refine", False))
     log["keep_background"] = bool(getattr(args, "keep_background", False))
+    if getattr(args, "static_refine", False):
+        from src.ff_alpha import distance as signed_distance
+        from src.ff_joint_motion import refine_clip
+        from src.ff_video_models import load_raft
+
+        built_list = list(scenes)
+        raw_scenes = [sc for _, sc in built_list]
+        raft = load_raft(args.raft_checkpoint)
+        refined_scenes, sr_log = refine_clip(
+            raw_scenes, rgb, ctrl.masks, UNIT_RADIUS, raft,
+            use_held=getattr(args, "static_refine_held", False),
+        )
+        log["static_refine"] = sr_log
+        print("static cross-frame refine:", "used" if sr_log["used"] else "not used",
+              f"({len(sr_log['accepted_keyframes'])}/{sr_log['total_keyframes']} keyframes)", flush=True)
+        if real and sr_log["used"] and focus is not None:
+            from src.ff_focus import Focus
+            from src.ff_query_flow import raw_flow
+
+            focus_new = Focus(focus.click)
+            h_sc, w_sc = refined_scenes[0].d.shape[-2:]
+            rgb_sc = (
+                rgb
+                if rgb.shape[1] == h_sc and rgb.shape[2] == w_sc
+                else np.stack([cv2.resize(im, (w_sc, h_sc), interpolation=cv2.INTER_AREA) for im in rgb])
+            )
+            for j_idx, sc_ref in enumerate(refined_scenes):
+                m_sc = cv2.resize(ctrl.masks[j_idx].astype("u1"), (w_sc, h_sc), interpolation=cv2.INTER_NEAREST_EXACT) > 0
+                d_field = torch.as_tensor(signed_distance(m_sc).clip(-120, 120), device="cuda")[None, None].float()
+                fl_step = raw_flow(*raft, rgb_sc[j_idx], rgb_sc[j_idx - 1 : j_idx], pairs=1)[0] if j_idx > 0 else None
+                focus_new.observe(sc_ref, d_field, fl_step)
+            focus = focus_new
+        scenes = ((j_idx, sc_ref) for (j_idx, _), sc_ref in zip(built_list, refined_scenes))
     if real:
         from src.ff_focus import in_focus
 
@@ -740,6 +773,10 @@ if __name__ == "__main__":
     p.add_argument("--relief-weights", type=Path, default=ROOT / "models/ours/relief/soft17-20261224/relief.pt")
     p.add_argument("--own-motion", action="store_true",
                    help="Research: a subject that moves as one piece, such as a car, takes its relief from that motion. Checked on frames kept aside, otherwise nothing changes. Adds about 6 seconds for every fourth frame")
+    p.add_argument("--static-refine", action="store_true",
+                   help="Research: opt-in aperture-aware cross-frame depth refinement for static subjects under a moving camera (keyframes + geometric credibility doubt<=0.2 + bidirectional carry; rejected clips fall back to net70 unchanged)")
+    p.add_argument("--static-refine-held", action="store_true",
+                   help="With --static-refine, additionally require held-out view mismatch drop <= 0.95 per keyframe")
     p.add_argument("--rigid-parts", action="store_true",
                    help="Research: with --own-motion, try the largest part that moves as one piece where the subject as a whole does not, the body of a walking animal")
     p.add_argument("--hold", choices=["near", "far"])
@@ -818,6 +855,10 @@ if __name__ == "__main__":
         p.error("--rigid-parts belongs to --own-motion")
     if args.own_motion and args.lens == "sharp":
         p.error("--own-motion needs --lens real, a flat subject has no relief")
+    if args.static_refine and args.engine != "motion":
+        p.error("--static-refine applies only to the motion engine")
+    if args.static_refine_held and not args.static_refine:
+        p.error("--static-refine-held belongs to --static-refine")
     if args.prepared and args.point:
         p.error("Choose cached controls or a point")
     if args.limit is not None and args.limit < 5:
