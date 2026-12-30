@@ -278,24 +278,154 @@ def summarize_lf_video(root: Path):
     return out
 
 
+def summarize_p1_depth_selection(root: Path, raw_prefix: str, depth_prefix: str):
+    """P1 complete depth-only selection ablation (reuses D_aperture_depth from raw_prefix + B/C1/C2 from depth_prefix)."""
+    raw_files = sorted(root.glob(f"{raw_prefix}-*.json"))
+    dep_files = sorted(root.glob(f"{depth_prefix}-*.json"))
+    if not raw_files or not dep_files:
+        return None
+    raw, log = {}, {}
+    for f in raw_files:
+        d = json.loads(f.read_text())
+        for n, v in d["scenes"].items():
+            raw.setdefault(n, {}).update(v)
+        for n, v in d["log"].items():
+            log[n] = v
+    for f in dep_files:
+        d = json.loads(f.read_text())
+        for n, v in d["scenes"].items():
+            for a, sc in v.items():
+                if a != "A_net70":
+                    raw[n][a] = sc
+        for n, v in d["log"].items():
+            log[n]["arms"].update(v["arms"])
+    names = sorted(raw)
+    zones = ("near_full", "near_edge", "far_full", "far_edge", "far_recoverable")
+    arms = ("B_nearest_depth", "C1_uniform_depth", "C2_wide_depth", "D_aperture_depth")
+    cred = [n for n in names if log[n]["k_aperture"] >= 4 and log[n]["doubt_ap"] is not None and log[n]["doubt_ap"] <= 0.2]
+    diff_bd = [n for n in cred if set(log[n]["arms"]["D_aperture_depth"]["frames"]) != set(log[n]["arms"]["B_nearest_depth"]["frames"])]
+
+    sel_own, full_arms = {}, {}
+    for a in arms:
+        acc, sel = [], {}
+        for n in names:
+            info = log[n]["arms"].get(a, {})
+            ok = (a in raw[n]) and (info.get("doubt") is not None and info["doubt"] <= 0.2)
+            if ok:
+                acc.append(n)
+            sel[n] = raw[n][a] if ok else raw[n]["A_net70"]
+        sel_own[a] = sel
+        full_arms[a] = {
+            "accepted": len(acc),
+            "total": len(names),
+            "metrics_vs_net70": {z: boot_pooled_diff([sel[n][z] for n in names], [raw[n]["A_net70"][z] for n in names]) for z in zones},
+        }
+    full_pairs = {
+        f"D_aperture_depth-vs-{b}": {z: boot_pooled_diff([sel_own["D_aperture_depth"][n][z] for n in names], [sel_own[b][n][z] for n in names]) for z in zones}
+        for b in ("B_nearest_depth", "C1_uniform_depth", "C2_wide_depth")
+    }
+    cred_arms = {
+        a: {z: boot_pooled_diff([raw[n][a][z] for n in cred], [raw[n]["A_net70"][z] for n in cred]) for z in zones}
+        for a in arms
+    }
+    cred_pairs = {
+        f"D_aperture_depth-vs-{b}": {z: boot_pooled_diff([raw[n]["D_aperture_depth"][z] for n in cred], [raw[n][b][z] for n in cred]) for z in zones}
+        for b in ("B_nearest_depth", "C1_uniform_depth", "C2_wide_depth")
+    }
+    diff_pair = (
+        {z: boot_pooled_diff([raw[n]["D_aperture_depth"][z] for n in diff_bd], [raw[n]["B_nearest_depth"][z] for n in diff_bd]) for z in zones}
+        if diff_bd
+        else None
+    )
+    return {
+        "total_scenes": len(names),
+        "aperture_credible_scenes": len(cred),
+        "differing_BD_in_credible": len(diff_bd),
+        "full_dataset_own_doubt": full_arms,
+        "full_dataset_pairs": full_pairs,
+        "matched_credible_vs_net70": cred_arms,
+        "matched_credible_pairs": cred_pairs,
+        "differing_BD_pair": diff_pair,
+    }
+
+
+def summarize_lf_official(root: Path):
+    odir = root / "official"
+    if not odir.exists():
+        return None
+    files = sorted(odir.glob("*.json"))
+    if not files:
+        return None
+    lf = {f.stem: json.loads(f.read_text()) for f in files}
+    names = sorted(lf)
+    scenes = [lf[n]["scene"] for n in names]
+    arms = ("net70", "official_ref64", "official_clipspan")
+    out = {"subjects": len(names), "unique_scenes": len(set(scenes)), "arms": {}, "pairs": {}, "per_subject": {}}
+    for a in arms:
+        nf_p = [lf[n]["summary_near_pooled"][a] for n in names]
+        ff_p = [lf[n]["summary_far_pooled"][a] for n in names]
+        nf_m = [float(np.mean([db(r["scores"][a]["near"]["full"]) for r in lf[n]["rows"]])) for n in names]
+        ff_m = [float(np.mean([db(r["scores"][a]["far"]["full"]) for r in lf[n]["rows"]])) for n in names]
+        rim_n = [lf[n]["flicker"][a]["near"]["rim"] for n in names]
+        rim_mx = [lf[n]["flicker"][a]["near"]["rim_max"] for n in names]
+        f85 = [lf[n]["focus_stats"][a]["official85_smooth_max_jump_px"] for n in names]
+        f90 = [lf[n]["focus_stats"][a]["proxy90_max_jump_px"] for n in names]
+        out["arms"][a] = {
+            "near_subj_pooled_mean": round(float(np.mean(nf_p)), 3),
+            "near_subj_pooled_median": round(float(np.median(nf_p)), 3),
+            "near_frame_mean": round(float(np.mean(nf_m)), 3),
+            "far_subj_pooled_mean": round(float(np.mean(ff_p)), 3),
+            "far_frame_mean": round(float(np.mean(ff_m)), 3),
+            "near_rim_flicker_mean": round(float(np.mean(rim_n)), 3),
+            "near_rim_max_mean": round(float(np.mean(rim_mx)), 3),
+            "near_rim_global_max": round(float(np.max(rim_mx)), 3),
+            "focus_off85_max_jump_mean_px": round(float(np.mean(f85)), 4),
+            "focus_off85_global_max_px": round(float(np.max(f85)), 4),
+            "focus_off85_global_max_subject": names[int(np.argmax(f85))],
+            "focus_proxy90_max_jump_mean_px": round(float(np.mean(f90)), 4),
+            "focus_proxy90_global_max_px": round(float(np.max(f90)), 4),
+        }
+    for a, b in [("official_ref64", "net70"), ("official_clipspan", "net70"), ("official_ref64", "official_clipspan")]:
+        na = [lf[n]["summary_near_pooled"][a] for n in names]
+        nb = [lf[n]["summary_near_pooled"][b] for n in names]
+        fa = [lf[n]["summary_far_pooled"][a] for n in names]
+        fb = [lf[n]["summary_far_pooled"][b] for n in names]
+        out["pairs"][f"{a}-vs-{b}"] = {
+            "near": boot_grouped_diff(na, nb, scenes),
+            "far": boot_grouped_diff(fa, fb, scenes),
+        }
+    for n in names:
+        out["per_subject"][n] = {
+            "scene": lf[n]["scene"],
+            "span": lf[n]["span"],
+            "near_pooled": lf[n]["summary_near_pooled"],
+            "far_pooled": lf[n]["summary_far_pooled"],
+            "focus_off85_max_px": {a: lf[n]["focus_stats"][a]["official85_smooth_max_jump_px"] for a in arms},
+            "focus_proxy90_max_px": {a: lf[n]["focus_stats"][a]["proxy90_max_jump_px"] for a in arms},
+        }
+    return out
+
+
 def main():
     c = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     c.add_argument("--p0-dir", type=Path, default=Path("outputs/route3-p0-select-2026-12-30"))
     c.add_argument("--lf-dir", type=Path, default=Path("outputs/route3-lf-video25-2026-12-30"))
     c.add_argument("--lf-auto-dir", type=Path, default=Path("outputs/route3-lf-video25-auto-2026-12-30"))
-    c.add_argument("--e2e-summary", type=Path, default=Path("outputs/route3-static-refine-e2e-2026-12-30/v2/summary.json"))
+    c.add_argument("--lf-official-dir", type=Path, default=Path("outputs/route3-prefreeze-2026-12-30/lf_official"))
+    c.add_argument("--e2e-summary", type=Path, default=Path("outputs/route3-prefreeze-2026-12-30/e2e_p2_p3.json"))
     c.add_argument("--out", type=Path, required=True)
     a = c.parse_args()
 
     result = {
         "date": "2026-12-30",
-        "protocol": "Finalization round: P0 aperture-aware neighbour selection ablation, P1 depth-only vs 4-var unification, P2 continuous 25-frame light-field carry/flicker/focus/auto-mask verification, and exclusive RTX 4090 D official CLI E2E verification. Both per-frame/per-scene mean PSNR and per-subject/pooled-SSE PSNR reported.",
-        "p0_held30_raw": summarize_p0_select(a.p0_dir, "held-raw"),
-        "p0_fresh29_raw": summarize_p0_select(a.p0_dir, "fresh-raw"),
+        "protocol": "Pre-freeze verification audit: P0 Focus fix, P1 complete depth-only selection ablation (4 views), P2 unified official refine_clip + official Focus + reference-aperture 6.4px reuse, and P3 exclusive RTX 4090 D pairs=2 E2E timing & peak VRAM.",
+        "p1_depth_selection_held30": summarize_p1_depth_selection(a.p0_dir, "held-raw", "held-depth"),
+        "p1_depth_selection_fresh29": summarize_p1_depth_selection(a.p0_dir, "fresh-raw", "fresh-depth"),
         "p0_held30_blind_masks": summarize_p0_select(a.p0_dir, "held-blind"),
-        "p2_lf_25f_official_masks": summarize_lf_video(a.lf_dir),
+        "p2_lf_25f_unified_official": summarize_lf_official(a.lf_official_dir),
+        "p2_lf_25f_official_masks_7arm": summarize_lf_video(a.lf_dir),
         "p2_lf_25f_auto_masks": summarize_lf_video(a.lf_auto_dir),
-        "p1_p2_e2e_rtx4090d": json.loads(a.e2e_summary.read_text()) if a.e2e_summary.exists() else None,
+        "p3_e2e_rtx4090d_pairs2": json.loads(a.e2e_summary.read_text()) if a.e2e_summary.exists() else None,
     }
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")

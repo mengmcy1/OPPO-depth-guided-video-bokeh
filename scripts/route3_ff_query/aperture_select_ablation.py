@@ -49,6 +49,9 @@ OPT_ARMS = (
     ("C1_uniform_mvs", "uniform", PARTS_4),
     ("C2_wide_mvs", "wide", PARTS_4),
     ("D_aperture_4var", "aperture", PARTS_4),
+    ("B_nearest_depth", "nearest", PARTS_2),
+    ("C1_uniform_depth", "uniform", PARTS_2),
+    ("C2_wide_depth", "wide", PARTS_2),
     ("D_aperture_depth", "aperture", PARTS_2),
 )
 

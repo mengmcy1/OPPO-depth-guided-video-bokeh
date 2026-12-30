@@ -379,10 +379,9 @@ def motion(args, rgb, ctrl, disk, log, *, surface_video=None):
         print("static cross-frame refine:", "used" if sr_log["used"] else "not used",
               f"({len(sr_log['accepted_keyframes'])}/{sr_log['total_keyframes']} keyframes)", flush=True)
         if real and sr_log["used"] and focus is not None:
-            from src.ff_focus import Focus
             from src.ff_query_flow import raw_flow
 
-            focus_new = Focus(focus.click)
+            focus_new = chosen_part(ctrl, args)
             h_sc, w_sc = refined_scenes[0].d.shape[-2:]
             rgb_sc = (
                 rgb

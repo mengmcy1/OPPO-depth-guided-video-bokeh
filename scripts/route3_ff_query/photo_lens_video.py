@@ -29,12 +29,14 @@ from torch.nn import functional as F
 
 from src.ff_alpha import distance as signed_distance
 from src.ff_background_store import agreement, pixels
-from src.ff_joint_motion import lens_frames
+from src.ff_focus import Focus
+from src.ff_joint_motion import lens_frames, refine_clip
 from src.ff_optical_gs import display
 from src.ff_parallax import carry as carry_depth
 from src.ff_parallax import fit, rectify
 from src.ff_quadrature import pupil
 from src.ff_query_flow import raw_flow
+from src.ff_query_inference import RADIUS as UNIT_RADIUS
 from src.ff_relief_shape import render
 from src.ff_shutter import feasible
 from src.ff_video_io import dump
@@ -89,10 +91,104 @@ def carry_joint4_blend(scene, deltas_and_flows):
 
 
 def focus_readout(scene, distance):
-    """Effective focus depth of the near part of the subject (matching official in_focus convention)."""
+    """Legacy 90%-quantile unsmoothed proxy (kept only for apples-to-apples comparison with official Focus)."""
     inside = distance > 4
     vals = scene.d[0, 0][inside] if inside.sum() > 20 else scene.d[0, 0][distance > 0]
     return float(torch.quantile(vals.float(), 0.9)) if vals.numel() > 0 else 1.0
+
+
+def official_focus_track(scenes_map, dists, clip, point=None):
+    """Exact official Focus() track: 85% quantile (or tracked click) + Gaussian temporal smoothing (spread=2.0)."""
+    f = Focus(point)
+    n = len(scenes_map)
+    for j in range(n):
+        fl = raw_flow(*clip.raft, clip.rgb[j], clip.rgb[j - 1 : j], pairs=1)[0] if (point is not None and j > 0) else None
+        f.observe(scenes_map[j], dists[j][None, None], fl)
+    raw = [float(x) for x in f.found]
+    smoothed = [float(f.at(j)) for j in range(n)]
+    return raw, smoothed
+
+
+def run_official_protocol(args, name, case):
+    """Unified P2 evaluation: directly calls official `refine_clip()` and official `Focus()` on 25 continuous frames,
+    comparing reference-aperture selection (`span=UNIT_RADIUS=6.4`) vs scene-aperture selection (`span=clip.span`)
+    across both 1x (6.4 px) and clip.span (or 2x=12.8 px) rendered apertures."""
+    t0 = time.perf_counter()
+    clip = Clip(argparse.Namespace(out=args.before, data=args.data), name, case)
+    q = np.load(args.depth / f"{name}-dpL.npy")
+    disk32 = pupil(32, 1.0, device="cuda", dtype=torch.float32, scheme="split")
+    with torch.no_grad():
+        copy = lambda s: replace(s, blocker=None, **{k: getattr(s, k).detach().clone().float() for k in ("fg", "bg", "alpha", "d", "gs")})
+        scenes_list = [copy(scene) for _, _, scene, _ in built(args, clip.rgb, q, clip.masks, False)]
+        dists = {j: torch.as_tensor(signed_distance(cv2.resize(clip.masks[j].astype("u1"), (1024, 576), interpolation=cv2.INTER_NEAREST_EXACT) > 0), device="cuda").float() for j in range(len(WALK))}
+        motion = clip.measure(scenes_list[MIDDLE], dists[MIDDLE])
+        adj_flow = {}
+        for j in range(1, len(WALK)):
+            fwd, bwd = raw_flow(*clip.raft, clip.rgb[j], clip.rgb[j - 1 : j], pairs=1)[0]
+            adj_flow[j] = (fwd.float(), agreement(cuda(clip.rgb[j]), cuda(clip.rgb[j - 1]), fwd.double(), bwd.double(), clip.uv).float())
+
+    # Run official refine_clip with fixed reference aperture (UNIT_RADIUS=6.4) AND with clip.span
+    ref_list, ref_log = refine_clip(scenes_list, clip.rgb, clip.masks, float(UNIT_RADIUS), clip.raft)
+    if abs(clip.span - float(UNIT_RADIUS)) > 0.1:
+        span_list, span_log = refine_clip(scenes_list, clip.rgb, clip.masks, float(clip.span), clip.raft)
+    else:
+        span_list, span_log = ref_list, ref_log
+
+    arms = {
+        "net70": {j: scenes_list[j] for j in range(len(WALK))},
+        "official_ref64": {j: ref_list[j] for j in range(len(WALK))},
+        "official_clipspan": {j: span_list[j] for j in range(len(WALK))},
+    }
+    focus_stats = {}
+    for a, sc_map in arms.items():
+        proxy90 = np.array([focus_readout(sc_map[j], dists[j]) for j in range(len(WALK))]) * clip.span
+        off_raw, off_sm = official_focus_track(sc_map, dists, clip, None)
+        off_raw_px = np.array(off_raw) * clip.span
+        off_sm_px = np.array(off_sm) * clip.span
+        focus_stats[a] = {
+            "proxy90_std_px": round(float(proxy90.std()), 4),
+            "proxy90_max_jump_px": round(float(np.abs(np.diff(proxy90)).max()), 4),
+            "proxy90_max_jump_frame": int(np.argmax(np.abs(np.diff(proxy90))) + 1),
+            "official85_raw_max_jump_px": round(float(np.abs(np.diff(off_raw_px)).max()), 4),
+            "official85_smooth_std_px": round(float(off_sm_px.std()), 4),
+            "official85_smooth_max_jump_px": round(float(np.abs(np.diff(off_sm_px)).max()), 4),
+            "official85_smooth_series": [round(float(x), 4) for x in off_sm],
+            "proxy90_series": [round(float(x / clip.span), 4) for x in proxy90],
+        }
+
+    # Evaluate optical PSNR at real clip.span (near & far) + warped rim flicker
+    rows = []
+    prev = {a: {} for a in arms}
+    flk = {a: {s: {"fg": [], "rim": [], "bg": []} for s in FOCUS} for a in arms}
+    with torch.no_grad():
+        for j in range(len(WALK)):
+            truth, _ = clip.lens(motion, j)
+            row = {"frame": j, "scores": {}}
+            fg_m, rim_m, bg_m = (dists[j] > 2).float(), (dists[j].abs() <= 6).float(), (dists[j] < -2).float()
+            for a, sc_map in arms.items():
+                row["scores"][a] = {}
+                for shot, fval in FOCUS.items():
+                    im = display(render(sc_map[j], torch.tensor([[fval, clip.span]], device="cuda"), disk32, fill=True)[0]).reshape(truth[shot].shape).clamp(0, 1)
+                    row["scores"][a][shot] = tally(im, truth[shot], dists[j])
+                    if j > 0:
+                        fl, wt = adj_flow[j]
+                        diff = (im - warp_img(prev[a][shot], fl)).abs().mean(0) * 255.0
+                        for zn, zm in (("fg", fg_m), ("rim", rim_m), ("bg", bg_m)):
+                            m = zm * wt
+                            flk[a][shot][zn].append(float((diff * m).sum() / m.sum().clamp_min(1.0)))
+                    prev[a][shot] = im
+            rows.append(row)
+    db = lambda v: -10.0 * np.log10(v[1] / v[0])
+    out = dict(
+        clip=name, scene=case["scene"], span=clip.span, elapsed_s=round(time.perf_counter() - t0, 1),
+        ref64_log=ref_log, clipspan_log=span_log, focus_stats=focus_stats,
+        flicker={a: {s: {k: round(float(np.mean(v)), 3) for k, v in sd.items()} | {"rim_max": round(float(np.max(sd["rim"])), 3)} for s, sd in ad.items()} for a, ad in flk.items()},
+        summary_near_pooled={a: round(db(np.sum([r["scores"][a]["near"]["full"] for r in rows], 0)), 3) for a in arms},
+        summary_far_pooled={a: round(db(np.sum([r["scores"][a]["far"]["full"] for r in rows], 0)), 3) for a in arms},
+        rows=rows,
+    )
+    dump(args.out / "official" / f"{name}.json", out)
+    print(f"OFFICIAL {name:14s} (span={clip.span:4.1f}): near={out['summary_near_pooled']} far={out['summary_far_pooled']} | fMax(90/off85)={focus_stats['official_ref64']['proxy90_max_jump_px']:.3f}/{focus_stats['official_ref64']['official85_smooth_max_jump_px']:.3f} px", flush=True)
 
 
 def warp_img(prev_img, flow):
@@ -331,12 +427,18 @@ if __name__ == "__main__":
         c.add_argument("--" + k, type=Path, required=True)
     c.add_argument("--auto-masks", type=Path, default=None, help="Directory with automatic linked controls.npz per subject")
     c.add_argument("--depth-only-run", action="store_true", help="Skip 4-var arms for faster auto-mask verification")
+    c.add_argument("--official-protocol", action="store_true", help="Run unified official refine_clip() + official Focus() + ref64 vs clipspan check")
+    c.add_argument("--only", nargs="*", default=None)
     c.add_argument("--start", type=int, default=0)
     c.add_argument("--step", type=int, default=1)
     a = c.parse_args()
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
     table = {k: v for k, v in json.loads(a.cases.read_text())["cases"].items() if "excluded" not in v}
-    for key in list(table)[a.start :: a.step]:
-        if not (a.out / "scores" / f"{key}.json").exists():
+    keys = [k for k in table if not a.only or k in a.only][a.start :: a.step]
+    for key in keys:
+        if a.official_protocol:
+            if not (a.out / "official" / f"{key}.json").exists():
+                run_official_protocol(a, key, table[key])
+        elif not (a.out / "scores" / f"{key}.json").exists():
             run_subject(a, key, table[key])
