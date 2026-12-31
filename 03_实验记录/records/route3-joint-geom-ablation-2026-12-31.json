@@ -1825,7 +1825,8 @@
           "true_abs_relief": 0.137
         }
       ]
-    }
+    },
+    "disparity_source": "VDA_cached_route3_ff_optics"
   },
   "fresh_29": {
     "n_scenes": 29,
@@ -3650,7 +3651,8 @@
           "true_abs_relief": 0.1704
         }
       ]
-    }
+    },
+    "disparity_source": "VDA_cached_route3_ff_optics"
   },
   "light_field_13": {
     "n_subjects": 13,
@@ -4621,6 +4623,18 @@
           "F_net70_fix90": 31.377
         }
       }
-    }
+    },
+    "disparity_source": "official_DP2_L"
+  },
+  "audit_correction_2026_12_31": {
+    "note": "Provenance & statistical audit fixes applied; see route3-joint-geom-2x2-2026-12-31.json for corrected P0 Spearman/step-budget audit, P1 2x2 ablation, and P2 official DP2 L verification.",
+    "held_30_disparity_source": "Early VDA cache (route3_ff_optics/prepare.py -> vda()), NOT DP2 L.",
+    "fresh_29_disparity_source": "Early VDA cache (route3_ff_optics/prepare.py -> vda()), NOT DP2 L; split is split.json['train'][4::9] (base training partition subsample).",
+    "synthetic_mask_protocol": "raw-masks (relief_inputs.py --raw): GT box + <=5 interior points prompting SAM 2.1, picking best-of-3 by GT IoU (0 simulated fallbacks).",
+    "light_field_13_disparity_source": "Official Depth Pro 2 L (dpL).",
+    "superseded_fields": [
+      "held_30.gate_diagnostic & fresh_29.gate_diagnostic (used index-order tie breaking without constant-array exclusion; replaced by p0_audit.p0_2_gate_diagnostic_fixed in route3-joint-geom-2x2-2026-12-31.json)",
+      "45-step 1.5-2x speedup interpretation (retracted; see p0_audit.p0_3_step_budget_audit in route3-joint-geom-2x2-2026-12-31.json)"
+    ]
   }
 }

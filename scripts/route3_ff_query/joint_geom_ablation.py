@@ -2,12 +2,19 @@
 on existing development 3D scenes (held-30 and fresh-29). Strictly read-only with respect to
 frozen src/ code and does not touch the sealed test set.
 
+Data & Disparity Provenance (audited 2026-12-31):
+  - Disparity source: early VDA cache (route3_ff_optics/prepare.py -> vda(key, frames)), NOT DP2 L.
+  - Splits: held-30 = split.json['validation'] (30 internal dev units); fresh-29 = split.json['train'][4::9]
+    (29-scene subsample of the 265-scene base training partition; not unseen by base networks).
+  - Mask protocol: raw-masks (relief_inputs.py --raw), SAM 2.1 prompted with GT actor box + <=5 interior
+    points on f030, picking best-of-3 by GT IoU (mask-assisted protocol; 0 simulated fallbacks).
+
 Groups:
   A_flat          : flat subject (relief=0), no refine
-  B_prior         : DP2 L raw prior relief (amount=1.0), no refine
+  B_prior         : VDA cached raw prior relief (amount=1.0), no refine
   C_net70         : ReliefNet (amount=0.7), no refine
   D_flat_refine   : flat + depth-only multi-view refine (front, back, whole=True)
-  E_prior_refine  : prior + depth-only multi-view refine
+  E_prior_refine  : VDA cached prior + depth-only multi-view refine
   F_net70_refine  : net70 + depth-only multi-view refine
 
 For D/E/F, evaluates BOTH:
