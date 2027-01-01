@@ -7,10 +7,11 @@ across ALL arms so Steady / ReliefNet NEVER confounds the cross-frame background
 
 Six arms:
   Q0_single          : Single-frame ShutterPlate only (no neighbor frames) + identical ReliefNet 0.7
-  Q1_mono_mpv_ref    : Clearly labeled mechanism reference inspired by Layered Multiplane Videos
-                       (ICCV 2021, Sec 3.4 & Alg 1): bidirectional RAFT flow + cycle-consistency
-                       occlusion mask + iterative splat/diffuse background flow F_bg + confidence-weighted
-                       neighbor aggregation (fixed alpha, pinhole-conserving feasible fg/bg)
+  Q1_mono_mpv_ref    : Flow-based Background Aggregation reference (inspired by Layered Multiplane
+                       Videos, Research Project 2021 / ICCV submission manuscript): mask-guided
+                       multi-scale neighborhood diffusion of visible background flow + cycle-confidence
+                       weighted neighbor aggregation (fixed alpha, pinhole-conserving feasible fg/bg;
+                       distinct from the manuscript's flow-projection & iterative consistency search).
   Q2_bank_weighted   : Our exact global+local background bank + credible() check + fixed confidence-weighted
                        aggregation (fixed alpha, isolates candidate generation vs Q1 AND learned matching vs Q3)
   Q3_query_fixed_a   : Frozen ExposureQuery(mode="fixed_coverage") with d & gs held fixed to base
@@ -75,11 +76,13 @@ def _warp_np(arr, flow):
 
 
 def mono_mpv_alg1_aggregate(rgb, masks, j, ids, flows_j):
-    """Clearly labeled mechanism reference following Layered Multiplane Videos (ICCV 2021, Sec 3.4 & Alg 1):
+    """Flow-based Background Aggregation mechanism reference (inspired by Layered Multiplane
+    Videos, Research Project 2021; uses mask-guided multi-scale neighborhood flow diffusion +
+    cycle-confidence weighting rather than the original iterative consistency search):
     For each neighbor k in ids (exact same 4 neighbor frames as bank):
       1. Compute forward-backward flow cycle occlusion map Occ_k
       2. Initialize background flow F_bg^0 on visible non-occluded background (~mask_j & ~occ)
-      3. Iteratively diffuse/refine F_bg (3 iterations, normalized multi-scale convolution into occluded holes)
+      3. Multi-scale normalized diffusion of background flow into occluded holes (3 box scales)
       4. Backward-warp neighbor I_k with F_bg, mask out pixels landing on foreground mask_k or OOB
       5. Aggregate valid neighbor contexts by inverse cycle/distance confidence weights.
     Returns (bg_lin [1,3,H,W], valid_weight [1,1,H,W]) on CUDA.

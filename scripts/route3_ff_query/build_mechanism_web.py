@@ -129,7 +129,7 @@ def build_web(audit_root: Path, web_dir: Path):
         for label, fname, arm_k in (
             ("原图 Input (f030)", "input.png", None),
             ("Q0: 单帧 ShutterPlate (远焦)", "Q0_single_far.png", "Q0_single"),
-            ("Q1: mono_mpv Alg.1 参考 (远焦)", "Q1_mono_mpv_ref_far.png", "Q1_mono_mpv_ref"),
+            ("Q1: 传统光流背景聚合 Flow-Agg (远焦)", "Q1_mono_mpv_ref_far.png", "Q1_mono_mpv_ref"),
             ("Q2: 全局+局部库固定聚合 (远焦)", "Q2_bank_weighted_far.png", "Q2_bank_weighted"),
             ("Q3: ExposureQuery 固定α (远焦)", "Q3_query_fixed_a_far.png", "Q3_query_fixed_a"),
             ("Q5: 完整跨帧冻结版 (远焦)", "Q5_full_frozen_far.png", "Q5_full_frozen"),
@@ -150,10 +150,10 @@ def build_web(audit_root: Path, web_dir: Path):
         t2_items.append({
             "id": f"t2-{sc[9:12]}",
             "title": f"{sc[:12]} | FarRecov: Q1={db(r['arms']['Q1_mono_mpv_ref']['scores']['far']['recoverable']):.2f} → Q3={db(r['arms']['Q3_query_fixed_a']['scores']['far']['recoverable']):.2f} → Q5={db(r['arms']['Q5_full_frozen']['scores']['far']['recoverable']):.2f} dB",
-            "meta": f"来源: B-v2 held-30 | 视差: 官方 DP2 L | 全组严格共享相同 ReliefNet 0.7 + Steady 深度，仅变跨帧背景恢复机制（Q1 为基于 ICCV'21 Alg.1 的自实现机制参考，非官方预训练模型）",
+            "meta": f"来源: B-v2 held-30 | 视差: 官方 DP2 L | 全组严格共享相同 ReliefNet 0.7 + Steady 深度，仅变跨帧背景恢复机制（Q1 为传统光流背景聚合机制参考 Flow-based Background Aggregation，采用掩码引导多尺度流扩散与置信度加权）",
             "cards": cards,
         })
-    tabs.append({"id": "p2", "name": "2. 跨帧背景聚合 vs Query", "desc": "严格固定相同深度与 ReliefNet 起伏，对比单帧 (Q0)、mono_mpv Alg.1 机制参考 (Q1)、全局+局部库固定聚合 (Q2)、学习式匹配固定α (Q3) 与完整冻结跨帧处理 (Q5)，并附中间隐藏背景层可视化。", "items": t2_items})
+    tabs.append({"id": "p2", "name": "2. 跨帧背景聚合 vs Query", "desc": "严格固定相同深度与 ReliefNet 起伏，对比单帧 (Q0)、传统光流背景聚合 Flow-based Aggregation (Q1)、全局+局部库固定聚合 (Q2)、学习式观测融合固定α (Q3) 与完整冻结跨帧处理 (Q5)，并附中间隐藏背景层可视化。", "items": t2_items})
 
     # ---- TAB 3: P2 Fixed Alpha (Q3) vs Joint Alpha Revision (Q4) ----
     p2_alpha_sorted = sorted(
@@ -234,7 +234,7 @@ def build_web(audit_root: Path, web_dir: Path):
             "meta": f"来源: Stanford Light Field 真实相机阵列多视角积分参考 | 视差: 官方 DP2 L | 中间帧 f12 (doubt={mid_row['doubt']:.3f}, 射影-近轴差 {mid_row['paraxial_discrepancy']['mean_px']:.4f} px)",
             "cards": cards,
         })
-    tabs.append({"id": "lf", "name": "4. 真实光场与三维真值", "desc": "真实 Stanford 光场相机阵列多照片积分对照（DP2 L）。中等光圈下强单层 B1 已获得主体内部大部分深度收益，双层优化 (C/D) 在轮廓处进一步微升；二维双线性前投优化 C 略高于 3DGS 优化 D。", "items": t4_items})
+    tabs.append({"id": "lf", "name": "4. 真实光场与三维真值", "desc": "真实 Stanford 光场相机阵列多照片积分对照（DP2 L；13 主体中 8 个参考半径 6.4 px、5 个 12 px）。中等光圈下强单层 B1 已获得主体内部大部分深度收益，双层优化 (C/D) 在轮廓处进一步提升（9 场景聚类下 C−B1 近焦全图 +0.21、近焦边缘 +0.38 dB 均显著）。", "items": t4_items})
 
     # ---- TAB 5: P3 Failure Case Diagnosis ----
     p3_diag = json.loads((audit_root / "p3_diag/p3_failure_diag.json").read_text())
@@ -327,7 +327,7 @@ def build_web(audit_root: Path, web_dir: Path):
             for label, fname, arm_k in (
                 ("动态视频原图 f12", "input_f12.png", None),
                 ("Q0: 单帧拉焦 f12", "Q0_single_f12.png", "Q0_single"),
-                ("Q1: mono_mpv 参考 f12", "Q1_mono_mpv_ref_f12.png", "Q1_mono_mpv_ref"),
+                ("Q1: 传统光流背景聚合 f12", "Q1_mono_mpv_ref_f12.png", "Q1_mono_mpv_ref"),
                 ("Q3: Query 固定α f12", "Q3_query_fixed_a_f12.png", "Q3_query_fixed_a"),
                 ("Q4: Query 联合α f12", "Q4_query_joint_a_f12.png", "Q4_query_joint_a"),
                 ("Q5: 完整冻结版 f12", "Q5_full_frozen_f12.png", "Q5_full_frozen"),

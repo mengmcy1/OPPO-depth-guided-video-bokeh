@@ -107,7 +107,9 @@ def summarize_p1_held30(root: Path):
         "paraxial_discrepancy_px": {
             "mean": round(float(np.mean([r["paraxial_discrepancy"]["mean_px"] for r in ok])), 4),
             "max_view_mean": round(float(np.max([r["paraxial_discrepancy"]["max_view_mean_px"] for r in ok])), 4),
+            "note": "Exact rectified projection u'=(u+d*g_xy)/(1+d*g_z) (g=H^-1 e) differs from fixed-center equivalent-aperture approximation by a spatially varying d*g_z*(u-c) term; measured sub-pixel error validates it as a local approximation around reference center c.",
         },
+        "depth_mae_note": "D_ours_gs improves fg_mae (0.0520 vs 0.0688) and beats single-layer B1 on bg_vis/bg_occ MAE (0.0644/0.5638 vs 0.0815/0.6212), while bg MAE does not improve over unrefined A_net70 (0.0572/0.5611), showing global depth MAE diverges from finite-aperture imaging quality.",
         "credible_subset_gs_renderer": build(ok, "gs"),
         "full_dataset_gs_renderer": build(recs, "gs"),
         "credible_subset_tent_renderer": build(ok, "tent"),
@@ -163,12 +165,16 @@ def summarize_p1_lf(root: Path):
             tv = [db(r["arms"]["D_ours_gs"]["scores"]["tent"][shot][reg]) for _, _, r in acc_rows]
             iso_ren[key] = {"gs_mean": round(float(np.mean(gv)), 3), "tent_mean": round(float(np.mean(tv)), 3), "GS_vs_Tent": paired_boot(gv, tv, groups=r_grp)}
 
+    spans = [round(float(s["span"]), 2) for s in subs]
+    n_span_6p4 = sum(1 for sp in spans if abs(sp - 6.4) < 0.5)
+    n_span_12 = sum(1 for sp in spans if abs(sp - 12.0) < 0.5)
     return {
         "disparity_source": "official_DP2_L",
         "n_subjects": len(subs),
         "n_scenes": len(set(groups)),
         "n_frames": len(all_rows),
         "n_credible_frames": len(acc_rows),
+        "reference_aperture_radii_px": {"count_6p4_px": n_span_6p4, "count_12p0_px": n_span_12, "per_subject_spans": sorted(spans)},
         "paraxial_discrepancy_px_mean": round(float(np.mean([r["paraxial_discrepancy"]["mean_px"] for _, _, r in acc_rows])), 4),
         "subject_level_full": sub_tbl,
         "accepted_frames_only": acc_tbl,
@@ -222,7 +228,11 @@ def summarize_p2(root: Path):
     dyn = json.loads(dyn_p.read_text()) if dyn_p.is_file() else None
     return {
         "disparity_source": "official_DP2_L",
-        "note": "All arms share identical dpL depth, blind SAM 2.1 masks, and identical ReliefNet 0.7 + Steady depth offset. Q1_mono_mpv_ref is a clearly labeled mechanism reference implementing ICCV 2021 Sec 3.4 / Alg 1 (official limacv/mono_mpv repo has no pretrained weights).",
+        "display_labels": {
+            "Q1_mono_mpv_ref": "Flow-based Background Aggregation",
+            "Q3_vs_Q2_learned_match": "Learned Observation Fusion (matching + null-slot rejection + blend)",
+        },
+        "note": "All arms share identical dpL depth, blind SAM 2.1 masks, and identical ReliefNet 0.7 + Steady depth offset. Q1_mono_mpv_ref (table label: Flow-based Background Aggregation) is a mask-guided multi-scale flow diffusion + confidence-weighted aggregation reference inspired by Layered Multiplane Videos (Research Project, 2021; ICCV submission manuscript, no pretrained weights released), distinct from the manuscript's flow-projection & iterative consistency search. Q3-Q2 combines learned matching, null-slot rejection, and blend strength (learned observation fusion). Q5-Q0 (+5.38 dB full cross-frame pipeline on dev held-30) is strictly separated from the sealed-test cross-frame observation processing gain (+0.85 dB).",
         "optical_psnr": opt,
         "direct_layer_gt": direct,
         "dynamic_8clips_25f": dyn,
@@ -244,10 +254,15 @@ def main():
         "p1_exclusive_4090d_efficiency": json.loads((args.audit_root / "p1_efficiency.json").read_text()),
         "p2_query_isolation": summarize_p2(args.audit_root),
         "p3_failure_diagnosis_dpL_held30": json.loads((args.audit_root / "p3_diag/p3_failure_diag.json").read_text()),
+        "literature_audit_corrections": {
+            "Layered_Multiplane_Videos": "Research Project, 2021 (public PDF is an ICCV submission manuscript; official repo has no pretrained weights). Q1 in P2 is reported as Flow-based Background Aggregation.",
+            "Synthesizing_Light_Field_Video_ECCV2022": "Uses adaptive low-rank light field representation and tensor display layers.",
+            "Vid2Bokeh_ECCV2026": "Reconstructs light fields from videos to synthesize training data, then trains an image bokeh editing model.",
+        },
         "p4_k16_protocol_audit": {
-            "source_scripts": ["scripts/route3_blender_b2_geometry.py", "scripts/route3_v2data_B_labels.py", "scripts/route3_v2data_B_sources.py", "scripts/route3_v2data_B_front.py"],
+            "source_scripts": ["scripts/route3_blender_b2_geometry.py", "scripts/route3_v2data_B_labels.py", "scripts/route3_v2data_B_sources.py", "scripts/route3_v2data_B_front.py", "scripts/route3_ff_query/k16_visibility_trace.py", "scripts/route3_ff_query/k16_stratified_rescore.py"],
             "hidden_definition": "K=16 antipodal Fibonacci-spiral thin-lens rays cast via Embree onto 3D mesh; shadow visibility ray to current pinhole camera hits a closer occluder (~vis, tol=1e-4m) while projecting inside image.",
-            "recoverable_definition": "For each hidden 3D hit (obj, local), transformed into world space at every other input frame (all 60 video frames; note inference window sees +-12 frames) and tested for pinhole visibility; recoverable=True if unoccluded in >=1 other input frame.",
+            "recoverable_definition": "Original K16 checks visibility across all 60 video frames (Recoverable-60). Follow-up stratified audit (records/route3-k16-recoverability-2027-01-01.json) decomposes Recoverable-60 into Recoverable-25 (actual f018..f042 input), Recoverable-4 (Query's 4 reference frames {18,26,34,42}), background occlusion vs foreground self-occlusion, and per-frame observation count (0..4).",
             "difference_vs_mpib": "MPIB uses heuristic 2D morphological edge dilation; K16 provides physically ray-traced, optically weighted, video-observable disocclusion, strictly separating video-recoverable vs permanently-hidden background.",
             "public_release_license_boundary": "Protocol code, ray-tracing evaluator, and Poly Haven / ambientCG (CC0-1.0) + CC-BY-4.0 asset scenes can be released publicly; scenes using 3D-FRONT / 3D-FUTURE meshes cannot redistribute raw meshes and must distribute deterministic builder scripts requiring users to accept Alibaba academic license terms.",
         },
